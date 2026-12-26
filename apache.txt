@@ -1,18 +1,22 @@
 success
+HTTPS OK: https://localhost:8443/overal-bot/panel/
++ php -l overal/panel/certificate.php
+No syntax errors detected in overal/panel/certificate.php
++ php tests/bridge.php
 Smile sale 4 failed: RuntimeException
 Smile sale 4 failed: RuntimeException
 Bridge tests passed
 + mariadb smile_master -e 'INSERT INTO tenants(id,title,bot_token,bot_id,bot_username,bot_name,admin_id,plan,status,expires_at,webhook_secret) VALUES(1,'\''Smil
-+ curl -kfsS https://localhost/overal-bot/t/1/settings/miniapp.php -o /tmp/page
++ curl -kfsS https://localhost:8443/overal-bot/t/1/settings/miniapp.php -o /tmp/page
 + grep smileBadges /tmp/page
 function smileBadges(p){
   if(PV2==='tab'&&c.plans.length>1)h+='<div class="glass" style="padding:0;overflow:hidden"><table class="ctab"><tr><th>حجم</th><th>زمان</th><th>کارب
   else h+='<div class="plans stag">'+c.plans.map(function(p){return '<button class="plan glass'+(p.id==B.plan?' on':'')+(p.full?' off':'')+'" data-plan="'+p.id+
-+ curl -kfsS https://localhost/overal-bot/t/1/assets/smile/wg.png -o /dev/null
-++ curl -ks -o /dev/null -w '%{http_code}' https://localhost/overal-bot/t/1/bot.php
++ curl -kfsS https://localhost:8443/overal-bot/t/1/assets/smile/wg.png -o /dev/null
+++ curl -ks -o /dev/null -w '%{http_code}' https://localhost:8443/overal-bot/t/1/bot.php
 + test 403 = 403
-[Sat Dec 26 21:06:58.038007 2026] [ssl:warn] [pid 15117] AH01909: 172.17.0.2:443:0 server certificate does NOT include an ID which matches the server name
-[Sat Dec 26 21:06:58.066003 2026] [ssl:warn] [pid 15118] AH01909: 172.17.0.2:443:0 server certificate does NOT include an ID which matches the server name
-[Sat Dec 26 21:06:58.071680 2026] [mpm_prefork:notice] [pid 15118] AH00163: Apache/2.4.58 (Ubuntu) OpenSSL/3.0.13 configured -- resuming normal operations
-[Sat Dec 26 21:06:58.071698 2026] [core:notice] [pid 15118] AH00094: Command line: '/usr/sbin/apache2'
-[Sat Dec 26 21:06:58.077894 2026] [authz_core:error] [pid 15122] [client 127.0.0.1:41108] AH01630: client denied by server configuration: /var/www/html/overal-bot/core/master_schem
+[Sat Dec 26 21:17:51.639353 2026] [ssl:warn] [pid 14865] AH01873: Init: Session Cache is not configured [hint: SSLSessionCache]
+[Sat Dec 26 21:17:51.640282 2026] [ssl:warn] [pid 14865] AH01906: localhost:443:0 server certificate is a CA certificate (BasicConstraints: CA == TRUE !?)
+[Sat Dec 26 21:17:51.658074 2026] [mpm_prefork:notice] [pid 14865] AH00163: Apache/2.4.58 (Ubuntu) OpenSSL/3.0.13 configured -- resuming normal operations
+[Sat Dec 26 21:17:51.658085 2026] [core:notice] [pid 14865] AH00094: Command line: '/usr/sbin/apache2 -f /etc/overal/apache.conf'
+[Sat Dec 26 21:17:52.662375 2026] [authz_core:error] [pid 14867] [client 127.0.0.1:49226] AH01630: client denied by server configuration: /opt/smile-shop/www/overal-bot/core/master
