@@ -2,6 +2,16 @@
 
 پنل مدیریت اشتراک Smile VPN برای لینوکس AMD64، بر پایهٔ [vpn-ui 1.9.4](https://github.com/Sir-MmD/vpn-ui/tree/9b5b5b1d18a8999aedceb5ba1756fb15194c84e2)
 
+## Quick Install | نصب سریع
+
+برای ارتقای پنل فعال **vpn-ui 1.9.4** روی لینوکس **AMD64** با **systemd**، دستور زیر را روی سرور اجرا کنید. به Python 3 و curl نیاز دارید. نصب روی سرور خالی پشتیبانی نمی‌شود.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-installer/smile-auto.py | sudo python3 -
+```
+
+[نصب‌کننده](https://github.com/smilec0der/Smile_panel/blob/smile-installer/smile-auto.py) مسیر پنل و دیتابیس را پیدا می‌کند، نسخهٔ کامپایل‌شده را بدون توکن دانلود می‌کند و پیش از جایگزینی فایل اجرایی، از آن و دیتابیس پشتیبان می‌گیرد. هنگام ارتقا سرویس برای مدت کوتاهی متوقف می‌شود.
+
 ## مدیریت مشتری
 
 در تنظیمات، Subscription را با نشانی HTTPS فعال کنید. در Clients برای مشتری شناسهٔ اشتراک یکتا بسازید و «کپی لینک ساب» را بزنید. این نشانی اجازهٔ دانلود فایل‌های شخصی و کلیدهای اتصال را می‌دهد. آن را محرمانه نگه دارید.
