@@ -170,3 +170,21 @@ func TestWgcHonoursItsStoredRangeNotTheIdFallback(t *testing.T) {
 		t.Errorf("GetSubnetForInbound = %q, want 10.7.7.0/24", got)
 	}
 }
+
+func TestSmileWGDeviceCaps(t *testing.T) {
+	for _, tc := range []struct { cap, want int }{{1,1},{2,2},{3,3},{0,10}} {
+		ib := &model.Inbound{Id:12, Port:51820, Protocol:model.WGC, Enable:true,
+			Settings:strings.ReplaceAll(`{"userLimit":10,"ipRanges":["10.7.7.2-10.7.7.254"],"clients":[{"email":"test","enable":true,"userLimitOverride":N}]}`,"N",string(rune('0'+tc.cap)))}
+		s := &WgcService{}
+		if _,err:=s.ReconcileKeys(ib); err!=nil { t.Fatal(err) }
+		cfg,err:=s.RenderClientConfigs(ib,"test","2001:db8::1")
+		if err!=nil || len(cfg)!=tc.want { t.Fatalf("limit %d: %d files, %v",tc.cap,len(cfg),err) }
+		if !strings.Contains(cfg[0].Config,"[2001:db8::1]:51820") { t.Fatal("IPv6 endpoint") }
+		p,err:=s.RenderClientParams(ib,"test","node.example.org")
+		if err!=nil || len(p)!=tc.want { t.Fatal("wrong link count",err) }
+	}
+	two:=2
+	client:=wgcClient{Devices:make([]wgcDevice,10),UserLimitOverride:&two}
+	if len(client.deviceList())!=2 || len(client.Devices)!=10 { t.Fatal("inactive key retention") }
+	if _,err:=smileEndpoint("node.example.org",65536);err==nil {t.Fatal("invalid port")}
+}

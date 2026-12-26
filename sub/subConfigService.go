@@ -35,6 +35,7 @@ type SubConfigFile struct {
 
 // SubConfigLink is the page-facing half: what to show and where to fetch it.
 type SubConfigLink struct {
+	Protocol string
 	Label    string
 	Filename string
 	Url      string
@@ -45,6 +46,7 @@ type SubConfigLink struct {
 // what the renderers fall back to when no external proxy is configured (the same rule
 // the panel's own buttons follow, where it is the admin's browser host).
 func (s *SubService) ConfigFiles(subId string, host string) []SubConfigFile {
+	s = s.forResponse()
 	s.address = host
 	inbounds, err := s.getInboundsBySubId(subId)
 	if err != nil {
@@ -107,6 +109,7 @@ func (s *SubService) ConfigLinks(subId, host, scheme, hostWithPort, subPath stri
 	links := make([]SubConfigLink, 0, len(files))
 	for _, f := range files {
 		links = append(links, SubConfigLink{
+			Protocol: f.Protocol,
 			Label:    f.Label,
 			Filename: f.Filename,
 			Url:      strings.TrimRight(base, "/") + "/configs/" + f.Key,

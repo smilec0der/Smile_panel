@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mhsanaei/3x-ui/v2/config"
 
@@ -102,7 +103,17 @@ func (a *SUBController) initRouter(g *gin.RouterGroup) {
 func (a *SUBController) subs(c *gin.Context) {
 	subId := c.Param("subid")
 	scheme, host, hostWithPort, hostHeader := a.subService.ResolveRequest(c)
-	subs, lastOnline, traffic, err := a.subService.GetSubs(subId, host)
+	game := c.Query("theme") == "game" && c.Query("html") == "1"
+	subs, lastOnline, traffic, err := a.subService.smileUsage(subId, host, !game)
+	if game && c.Query("stats") == "1" {
+		c.Header("Cache-Control","private, no-store")
+		if err != nil { c.Status(404); return }
+		p := a.subService.BuildPageData(subId,hostHeader,traffic,lastOnline,nil,"","","","/")
+		c.JSON(200,gin.H{"totalByte":p.TotalByte,"usedByte":p.DownloadByte+p.UploadByte,
+			"total":p.Total,"remained":p.Remained,"used":p.Used,"up":p.Upload,"down":p.Download,
+			"last":lastOnline,"now":time.Now().UnixMilli()})
+		return
+	}
 	// An empty link list is NOT an error: an account whose only inbounds are wg-c/awg
 	// has real usage and a real expiry to report, but no single-line raw form (its
 	// config comes from the Clash sub). Erroring here would hide the traffic/days page
@@ -144,6 +155,24 @@ func (a *SUBController) subs(c *gin.Context) {
 			// config files as downloads. Rendered only for the browser view, since a
 			// subscription client has no use for them.
 			page.Configs = a.subService.ConfigLinks(subId, host, scheme, hostWithPort, a.subPath)
+			c.Header("Cache-Control", "private, no-store")
+			c.Header("Referrer-Policy", "no-referrer")
+			if c.Query("theme") == "game" {
+				hasWG, hasOV := false, false
+				for _, file := range page.Configs {
+					hasWG = hasWG || file.Protocol == "wg-c"
+					hasOV = hasOV || file.Protocol == "openvpn"
+				}
+				c.HTML(200, "pulse.html", gin.H{
+					"hasWG": hasWG, "hasOV": hasOV,
+					"configs": page.Configs, "serverNow": time.Now().UnixMilli(),
+					"download": page.Download, "upload": page.Upload, "used": page.Used,
+					"total": page.Total, "remained": page.Remained, "lastOnline": page.LastOnline,
+					"downloadByte": page.DownloadByte, "uploadByte": page.UploadByte,
+					"totalByte": page.TotalByte,
+				})
+				return
+			}
 			c.HTML(200, "subpage.html", gin.H{
 				"title":        "subscription.title",
 				"cur_ver":      config.GetVersion(),
@@ -193,6 +222,7 @@ func (a *SUBController) subs(c *gin.Context) {
 // says nothing about inbounds the caller has no subId for.
 func (a *SUBController) subConfig(c *gin.Context) {
 	subId := c.Param("subid")
+	c.Header("Cache-Control", "private, no-store")
 	_, host, _, _ := a.subService.ResolveRequest(c)
 	cfg, ok := a.subService.ConfigFile(subId, host, c.Param("key"))
 	if !ok {

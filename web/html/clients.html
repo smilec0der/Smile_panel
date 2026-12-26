@@ -162,6 +162,11 @@
                       </a-tooltip>
                       <div class="bo-lg-names">
                         <div class="bo-lg-name">[[ row.email ]]</div>
+                        <button type="button" v-if="subSettings.enable && subSettings.subURI && row.subId"
+                          style="cursor:pointer;border:1px solid #407c81;border-radius:6px;color:#ffd1ad;background:#39195b;padding:2px 8px;font-size:12px"
+                          @click.stop="copyPulse(row)">
+                          <a-icon type="copy"></a-icon> کپی لینک ساب
+                        </button>
                         <div class="bo-lg-note" v-if="row.comment" :title="row.comment">[[ row.comment ]]</div>
                       </div>
                     </div>
@@ -964,6 +969,16 @@
         const k = String(p || '').toLowerCase();
         const xrayNative = ['vless', 'vmess', 'trojan', 'shadowsocks', 'socks', 'http', 'dokodemo-door', 'wireguard'];
         return xrayNative.includes(k) ? 'xray' : 'vpn';
+      },
+      async copyPulse(row) {
+        const url = this.subSettings.subURI + encodeURIComponent(row.subId) + '?html=1&theme=game';
+        try {
+          if (await ClipboardManager.copyText(url)) {
+            this.$message.success('{{ i18n "copied" }}');
+            return;
+          }
+        } catch (_) {}
+        window.prompt('لینک خصوصی اشتراک', url);
       },
       async copyText(value) {
         if (!value) return;

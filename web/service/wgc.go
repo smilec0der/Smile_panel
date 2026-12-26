@@ -112,6 +112,7 @@ func (o *wgcSettings) mtu() int {
 // Email (no username/password — the public key is the credential). A dedicated struct
 // (like ikev2Client) so the UI's extra string fields don't break json.Unmarshal.
 type wgcClient struct {
+	UserLimitOverride *int `json:"userLimitOverride"`
 	Email   string      `json:"email"`
 	Enable  bool        `json:"enable"`
 	PrivKey string      `json:"privKey"`
@@ -140,7 +141,7 @@ type wgcDevice struct {
 // single-keypair fields so accounts created before per-device keys keep their working key.
 func (c *wgcClient) deviceList() []wgcDevice {
 	if len(c.Devices) > 0 {
-		return c.Devices
+		return c.Devices[:resolveUserLimitOverride(len(c.Devices), c.UserLimitOverride)]
 	}
 	if strings.TrimSpace(c.PubKey) != "" {
 		return []wgcDevice{{PrivKey: c.PrivKey, PubKey: c.PubKey, Psk: c.Psk}}
@@ -702,35 +703,8 @@ func (s *WgcService) RenderClientConfigs(inbound *model.Inbound, email, endpoint
 		return nil, err
 	}
 
-	// Endpoint targets: one per configured external proxy (a zero port inherits the
-	// inbound's listen port); with none, a single target at the panel-access host.
-	type endpointTarget struct {
-		host   string
-		port   int
-		remark string
-	}
-	var targets []endpointTarget
-	for _, ep := range settings.ExternalProxy {
-		dest := strings.TrimSpace(ep.Dest)
-		if dest == "" {
-			continue
-		}
-		port := ep.Port
-		if port <= 0 {
-			port = inbound.Port
-		}
-		targets = append(targets, endpointTarget{host: dest, port: port, remark: strings.TrimSpace(ep.Remark)})
-	}
-	if len(targets) == 0 {
-		// Parity with OpenVPN: an explicit non-wildcard Listen address wins over the
-		// panel host, so an operator who pins the inbound to a public IP gets it.
-		host := endpointHost
-		if l := strings.TrimSpace(inbound.Listen); l != "" && l != "0.0.0.0" {
-			host = l
-		}
-		targets = append(targets, endpointTarget{host: host, port: inbound.Port})
-	}
-
+	targets, err := smileTargets(settings, inbound, endpointHost)
+	if err != nil { return nil, err }
 	var out []WgcClientConfig
 	for i, client := range settings.Clients {
 		if client.Email != email {
@@ -768,7 +742,7 @@ func (s *WgcService) RenderClientConfigs(inbound *model.Inbound, email, endpoint
 				if psk != "" {
 					b.WriteString("PresharedKey = " + psk + "\n")
 				}
-				b.WriteString(fmt.Sprintf("Endpoint = %s:%d\n", t.host, t.port))
+				b.WriteString(fmt.Sprintf("Endpoint = %s\n", net.JoinHostPort(t.host, fmt.Sprint(t.port))))
 				b.WriteString("AllowedIPs = 0.0.0.0/0\n")
 				b.WriteString("PersistentKeepalive = 25\n")
 				remark := ""
@@ -822,30 +796,8 @@ func (s *WgcService) RenderClientParams(inbound *model.Inbound, email, endpointH
 	if err != nil {
 		return nil, err
 	}
-	type endpointTarget struct {
-		host   string
-		port   int
-		remark string
-	}
-	var targets []endpointTarget
-	for _, ep := range settings.ExternalProxy {
-		dest := strings.TrimSpace(ep.Dest)
-		if dest == "" {
-			continue
-		}
-		port := ep.Port
-		if port <= 0 {
-			port = inbound.Port
-		}
-		targets = append(targets, endpointTarget{host: dest, port: port, remark: strings.TrimSpace(ep.Remark)})
-	}
-	if len(targets) == 0 {
-		host := endpointHost
-		if l := strings.TrimSpace(inbound.Listen); l != "" && l != "0.0.0.0" {
-			host = l
-		}
-		targets = append(targets, endpointTarget{host: host, port: inbound.Port})
-	}
+	targets, err := smileTargets(settings, inbound, endpointHost)
+	if err != nil { return nil, err }
 	dns := strings.Split(settings.dnsList(), ", ")
 	mtu := settings.mtu()
 
@@ -938,8 +890,13 @@ func (s *WgcService) ReconcileKeys(inbound *model.Inbound) (bool, error) {
 	}
 	// One keypair PER DEVICE SLOT, sized to the User Limit. Device 0 adopts the account's
 	// pre-existing key so accounts created before per-device keys keep their working config.
-	k := wgcEffectiveK(userLimitPtrFromRaw(raw))
+	poolSize := wgcEffectiveK(userLimitPtrFromRaw(raw))
 	for _, c := range clients {
+		var override *int
+		if b, ok := c["userLimitOverride"]; ok {
+			if err := json.Unmarshal(b, &override); err != nil { return false, err }
+		}
+		k := resolveUserLimitOverride(poolSize, override)
 		var devices []map[string]json.RawMessage
 		if db, ok := c["devices"]; ok {
 			_ = json.Unmarshal(db, &devices)
@@ -965,8 +922,9 @@ func (s *WgcService) ReconcileKeys(inbound *model.Inbound) (bool, error) {
 			devices = append(devices, d)
 			changed = true
 		}
-		if len(devices) > k {
-			devices = devices[:k]
+		// Preserve inactive keys on a downgrade. deviceList restricts both peers and exports.
+		if len(devices) > poolSize {
+			devices = devices[:poolSize]
 			changed = true
 		}
 		for _, d := range devices {
@@ -1237,4 +1195,45 @@ func jsonBool(raw json.RawMessage) bool {
 func setRawString(raw map[string]json.RawMessage, key, s string) {
 	b, _ := json.Marshal(s)
 	raw[key] = b
+}
+
+type smileTarget struct { host string; port int; remark string }
+
+func smileEndpoint(raw string, port int) (string,error) {
+	h := strings.TrimSpace(raw)
+	if strings.HasPrefix(h,"[") && strings.HasSuffix(h,"]") { h = h[1:len(h)-1] }
+	if port < 1 || port > 65535 || h == "" { return "",fmt.Errorf("invalid VPN endpoint or port") }
+	if ip := net.ParseIP(h); ip != nil {
+		if ip.IsUnspecified() { return "",fmt.Errorf("wildcard VPN endpoint") }
+		return ip.String(),nil
+	}
+	for _, c := range h {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '.' || c == '_') { return "",fmt.Errorf("invalid VPN hostname") }
+	}
+	return strings.ToLower(h),nil
+}
+
+func smileTargets(s *wgcSettings, ib *model.Inbound, fallback string) ([]smileTarget,error) {
+	var out []smileTarget
+	seen := map[string]bool{}
+	for _, e := range s.ExternalProxy {
+		if strings.TrimSpace(e.Dest)=="" { continue }
+		port := e.Port
+		if port==0 { port=ib.Port }
+		h,err := smileEndpoint(e.Dest,port)
+		if err!=nil { return nil,err }
+		key := net.JoinHostPort(h,fmt.Sprint(port))
+		if !seen[key] {
+			seen[key]=true
+			out=append(out,smileTarget{h,port,strings.TrimSpace(e.Remark)})
+		}
+	}
+	if len(out)==0 {
+		h:=strings.TrimSpace(ib.Listen)
+		if h=="" || h=="0.0.0.0" || h=="::" || h=="[::]" { h=fallback }
+		h,err:=smileEndpoint(h,ib.Port)
+		if err!=nil { return nil,err }
+		out=append(out,smileTarget{h,ib.Port,""})
+	}
+	return out,nil
 }

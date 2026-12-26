@@ -66,6 +66,15 @@
            customer sets the quota in the same breath as the name. -->
       <template v-if="clientMembershipModal.tab === 'identity'">
         <div class="bo-cf-field">
+          <label>تعداد دستگاه همزمان برای هر ورودی</label>
+          <a-select v-model="clientMembershipModal.limitDevices" style="width:100%">
+            <a-select-option v-if="clientMembershipModal.isEdit && !['1','2','3'].includes(clientMembershipModal.storedLimit(clientMembershipModal.row && clientMembershipModal.row.userLimitOverride))"
+              :value="clientMembershipModal.storedLimit(clientMembershipModal.row && clientMembershipModal.row.userLimitOverride)">حفظ تنظیم قبلی</a-select-option>
+            <a-select-option v-for="n in [1,2,3]" :key="n" :value="String(n)">[[ n ]] دستگاه</a-select-option>
+          </a-select>
+          <div class="bo-cf-hint">سقف ورودی اولویت دارد. در وایرگارد به هر دستگاه یک کلید جدا بدهید.</div>
+        </div>
+        <div class="bo-cf-field">
           <label>{{ i18n "pages.inbounds.email" }}</label>
           <a-input v-model.trim="clientMembershipModal.client.email"
                    :disabled="clientMembershipModal.isEdit">
@@ -359,10 +368,7 @@
           </a-col>
           <a-col :span="12">
             <div class="bo-cf-field">
-              <label>{{ i18n "pages.clients.limitDevices" }}</label>
-              <a-input v-model.trim="clientMembershipModal.limitDevices"
-                placeholder='{{ i18n "pages.clients.limitInherit" }}'></a-input>
-              <div class="bo-cf-hint">{{ i18n "pages.clients.limitDevicesDesc" }}</div>
+              <div class="bo-cf-hint">تعداد دستگاه‌ها را در بخش مشخصات مشتری انتخاب کنید.</div>
             </div>
           </a-col>
         </a-row>
@@ -553,7 +559,7 @@
         // A new account inherits everything, so the whole tab starts empty.
         this.limitDown = '';
         this.limitUp = '';
-        this.limitDevices = '';
+        this.limitDevices = '1';
       }
       this.visible = true;
     },

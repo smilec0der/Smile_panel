@@ -5609,7 +5609,7 @@ Inbound.WgcSettings.WgUser = class extends XrayCommonClass {
       return [new Inbound.WgcSettings.WgUser()];
     return json.map(
       (j) =>
-        new Inbound.WgcSettings.WgUser(
+        Object.assign(new Inbound.WgcSettings.WgUser(
           j.email,
           j.enable ?? true,
           j.privKey ?? "",
@@ -5626,7 +5626,7 @@ Inbound.WgcSettings.WgUser = class extends XrayCommonClass {
           j.slot,
           j.created_at,
           j.updated_at,
-        ),
+        ), { userLimitOverride: j.userLimitOverride }),
     );
   }
 
@@ -5642,6 +5642,7 @@ Inbound.WgcSettings.WgUser = class extends XrayCommonClass {
       privKey: this.privKey,
       pubKey: this.pubKey,
       psk: this.psk,
+      userLimitOverride: this.userLimitOverride,
       devices: this.devices,
       expiryTime: this.expiryTime,
       tgId: this.tgId,

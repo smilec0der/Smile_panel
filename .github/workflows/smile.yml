@@ -1,0 +1,49 @@
+name: Smile Linux
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: smile-linux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GOPROXY: https://proxy.golang.org|direct
+      GOMAXPROCS: "2"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Validate source and runner
+        run: |
+          docker info >/dev/null
+          node --check web/assets/js/model/inbound.js
+          python3 -m py_compile smile-upgrade.py
+          git submodule status
+          df -h .
+      - name: Build panel and embedded daemons
+        run: bash build.sh
+      - name: Verify subscriptions and WireGuard limits
+        run: |
+          go test ./web/service -run '^TestSmile' -count=1
+          go test ./sub ./web -run 'Smile|Template|SubConfig' -count=1
+          test "$(build/out/vpn-ui-amd64 -v)" = "1.9.4"
+          cp smile-upgrade.py LICENSE build/out/
+          cd build/out
+          sha256sum vpn-ui-amd64 > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Smile_panel-linux-amd64
+          path: build/out/
+          if-no-files-found: error
+          compression-level: 1

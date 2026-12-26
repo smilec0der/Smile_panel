@@ -946,6 +946,7 @@ func (s *OpenVpnService) GenerateClientConfig(inbound *model.Inbound, proto stri
 		port int
 	}
 	var remotes []remote
+	seen := map[remote]bool{}
 	for _, ep := range settings.ExternalProxy {
 		dest := strings.TrimSpace(ep.Dest)
 		if dest == "" {
@@ -955,7 +956,10 @@ func (s *OpenVpnService) GenerateClientConfig(inbound *model.Inbound, proto stri
 		if epPort == 0 {
 			epPort = port
 		}
-		remotes = append(remotes, remote{dest, epPort})
+		h, err := smileEndpoint(dest, epPort)
+		if err != nil { return "", err }
+		r := remote{h, epPort}
+		if !seen[r] { remotes = append(remotes, r); seen[r] = true }
 	}
 	if len(remotes) == 0 {
 		// No external proxy configured: point the profile at the host the operator
@@ -964,7 +968,7 @@ func (s *OpenVpnService) GenerateClientConfig(inbound *model.Inbound, proto stri
 		// non-wildcard inbound listen wins (mirrors the xray link rule); the
 		// default-route probe is only a last resort (it's wrong behind NAT / a domain).
 		host := strings.TrimSpace(inbound.Listen)
-		if host == "" || host == "0.0.0.0" {
+		if host == "" || host == "0.0.0.0" || host == "::" || host == "[::]" {
 			host = strings.TrimSpace(panelHost)
 		}
 		if host == "" {
@@ -973,7 +977,9 @@ func (s *OpenVpnService) GenerateClientConfig(inbound *model.Inbound, proto stri
 		if host == "" {
 			return "", fmt.Errorf("could not determine server address")
 		}
-		remotes = append(remotes, remote{host, port})
+		h, err := smileEndpoint(host, port)
+		if err != nil { return "", err }
+		remotes = append(remotes, remote{h, port})
 	}
 
 	var b strings.Builder
