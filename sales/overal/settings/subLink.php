@@ -16,7 +16,13 @@ $connection->set_charset("utf8mb4");
 $token = (string)($_GET['token'] ?? '');
 if (!preg_match('/^[A-Za-z0-9._\-]{20,600}$/', $token)) sub_fail('لینک اشتراک نامعتبر است.');
 
-if($dest=smile_link_by_token($token)){header('Cache-Control: no-store');header('Location: '.$dest,true,302);exit;}
+if($dest=smile_link_by_token($token)){header('Cache-Control: no-store');if(($_GET['qr']??'')==='sub'){
+    require_once __DIR__.'/../phpqrcode/qrlib.php';
+    header('Content-Type: image/png');
+    QRcode::png($dest,false,QR_ECLEVEL_M,7,2);
+    exit;
+}
+header('Location: '.$dest,true,302);exit;}
 $stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE `token` = ? LIMIT 1");
 $stmt->bind_param("s", $token);
 $stmt->execute();
