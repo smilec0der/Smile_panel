@@ -25,6 +25,9 @@
                        add is the same act as a single add repeated - including
                        landing the batch on several inbounds at once, which the
                        pick-first menu could never express. -->
+                  <a-button v-if="subSettings.enable && subSettings.subURI" icon="download" :loading="exportingSubs" @click="exportSubs">
+                    [[ selectedEmails.length ? 'خروجی ساب انتخاب‌شده‌ها' : 'خروجی ساب نتایج' ]]
+                  </a-button>
                   <a-button icon="usergroup-add" v-if="assignable.length"
                     @click="openBulkAdd()">{{ i18n "pages.client.bulk" }}</a-button>
 
@@ -495,6 +498,7 @@
       density: localStorage.getItem("clientsDensity") === "compact" ? "compact" : "comfortable",
       isRefreshEnabled: localStorage.getItem("isRefreshEnabled") === "true",
       refreshInterval: Number(localStorage.getItem("refreshInterval")) || 5000,
+      exportingSubs:false,
       onlineClients: [],
       // The same liveness, per (inbound, account): "<inboundId>:<email>", with
       // inbound 0 for a session whose source inbound the collector could not name.
@@ -970,8 +974,34 @@
         const xrayNative = ['vless', 'vmess', 'trojan', 'shadowsocks', 'socks', 'http', 'dokodemo-door', 'wireguard'];
         return xrayNative.includes(k) ? 'xray' : 'vpn';
       },
+      async exportSubs() {
+        this.exportingSubs=true;
+        const links=new Set(), selected=new Set(this.selectedEmails);
+        const query='&size=500&sort='+encodeURIComponent(this.sortKey)+'&search='+encodeURIComponent(this.search||'');
+        const append=r=>{if(r.subId)links.add(this.subSettings.subURI+encodeURIComponent(r.subId))};
+        try {
+          if(selected.size) this.clients.filter(r=>selected.has(r.email)).forEach(append);
+          else {
+            let count=0,total=Infinity;
+            for(let page=1;count<total;page++){
+              const msg=await HttpUtil.get('/panel/api/clients/list?page='+page+query);
+              if(!msg?.success || !Array.isArray(msg.obj?.rows)) throw Error();
+              const rows=msg.obj.rows;
+              total=msg.obj.total;
+              if(!rows.length&&count<total) throw Error();
+              rows.forEach(append); count+=rows.length;
+            }
+          }
+          if(!links.size)return this.$message.warning('لینک سابی پیدا نشد');
+          const a=document.createElement('a');
+          a.href=URL.createObjectURL(new Blob([Array.from(links).join('\n')+'\n'],{type:'text/plain;charset=utf-8'}));
+          a.download='smile-subscriptions.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+          this.$message.success(links.size+' لینک خصوصی ذخیره شد');
+        } catch(e){this.$message.error('دریافت فهرست کامل نشد')}
+        finally{this.exportingSubs=false}
+      },
       async copyPulse(row) {
-        const url = this.subSettings.subURI + encodeURIComponent(row.subId) + '?html=1&theme=game';
+        const url = this.subSettings.subURI + encodeURIComponent(row.subId);
         try {
           if (await ClipboardManager.copyText(url)) {
             this.$message.success('{{ i18n "copied" }}');

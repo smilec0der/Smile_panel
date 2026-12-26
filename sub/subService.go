@@ -121,10 +121,10 @@ func (s *SubService) resolveTraffic(inbound *model.Inbound, email string) (traff
 
 // GetSubs retrieves subscription links for a given subscription ID and host.
 func (s *SubService) GetSubs(subId string, host string) ([]string, int64, xray.ClientTraffic, error) {
-	return s.smileUsage(subId,host,true)
+	return s.smileUsage(subId,host,true,nil)
 }
 
-func (s *SubService) smileUsage(subId, host string, links bool) ([]string,int64,xray.ClientTraffic,error) {
+func (s *SubService) smileUsage(subId, host string, links bool, view *smileView) ([]string,int64,xray.ClientTraffic,error) {
 	s = s.forResponse()
 	s.address = host
 	var result []string
@@ -166,7 +166,9 @@ func (s *SubService) smileUsage(subId, host string, links bool) ([]string,int64,
 				ct, accountBacked, _ := s.resolveTraffic(inbound, client.Email)
 				usage.add(client.Email, ct, accountBacked)
 				if !links { continue }
-				if link := s.getLink(inbound, client.Email); link != "" {
+				link := s.getLink(inbound, client.Email)
+				if view != nil { view.collect(inbound,client.ID,client.Email,client.Password,host,link) }
+				if link != "" {
 					result = append(result, link)
 				}
 			}

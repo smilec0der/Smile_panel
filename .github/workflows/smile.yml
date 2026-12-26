@@ -1,7 +1,7 @@
 name: Smile Linux
 on:
   push:
-    branches: [main]
+    branches: [main, smile-sales]
   workflow_dispatch:
 permissions:
   contents: read

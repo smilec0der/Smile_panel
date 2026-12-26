@@ -103,9 +103,17 @@ func (a *SUBController) initRouter(g *gin.RouterGroup) {
 func (a *SUBController) subs(c *gin.Context) {
 	subId := c.Param("subid")
 	scheme, host, hostWithPort, hostHeader := a.subService.ResolveRequest(c)
-	game := c.Query("theme") == "game" && c.Query("html") == "1"
-	subs, lastOnline, traffic, err := a.subService.smileUsage(subId, host, !game)
-	if game && c.Query("stats") == "1" {
+	c.Header("Cache-Control","private, no-store")
+	c.Header("Referrer-Policy","no-referrer")
+	c.Header("Vary","Accept, User-Agent")
+	if strings.TrimSpace(subId)=="" { c.Status(404); return }
+	ua := strings.ToLower(c.GetHeader("User-Agent"))
+	importer := strings.Contains(ua,"v2box") || strings.Contains(ua,"streisand") || strings.Contains(ua,"npvtunnel") || strings.Contains(ua,"v2ray")
+	stats := c.Query("stats")=="1"
+	browser := !importer && strings.Contains(strings.ToLower(c.GetHeader("Accept")),"text/html")
+	var view smileView
+	subs, lastOnline, traffic, err := a.subService.smileUsage(subId,host,!stats,&view)
+	if stats {
 		c.Header("Cache-Control","private, no-store")
 		if err != nil { c.Status(404); return }
 		p := a.subService.BuildPageData(subId,hostHeader,traffic,lastOnline,nil,"","","","/")
@@ -121,14 +129,14 @@ func (a *SUBController) subs(c *gin.Context) {
 	if err != nil {
 		c.String(400, "Error!")
 	} else {
+		if len(view.V2)>0 { subs=view.V2 }
 		result := ""
 		for _, sub := range subs {
 			result += sub + "\n"
 		}
 
 		// If the request expects HTML (e.g., browser) or explicitly asked (?html=1 or ?view=html), render the info page here
-		accept := c.GetHeader("Accept")
-		if strings.Contains(strings.ToLower(accept), "text/html") || c.Query("html") == "1" || strings.EqualFold(c.Query("view"), "html") {
+		if browser || c.Query("html") == "1" || strings.EqualFold(c.Query("view"), "html") {
 			// Build page data in service
 			subURL, subJsonURL, subClashURL := a.subService.BuildURLs(scheme, hostWithPort, a.subPath, a.subJsonPath, a.subClashPath, subId)
 			if !a.jsonEnabled {
@@ -157,14 +165,16 @@ func (a *SUBController) subs(c *gin.Context) {
 			page.Configs = a.subService.ConfigLinks(subId, host, scheme, hostWithPort, a.subPath)
 			c.Header("Cache-Control", "private, no-store")
 			c.Header("Referrer-Policy", "no-referrer")
-			if c.Query("theme") == "game" {
-				hasWG, hasOV := false, false
+			if c.Query("theme") != "classic" {
+				hasWG, hasOV, hasAWG := false, false, false
 				for _, file := range page.Configs {
 					hasWG = hasWG || file.Protocol == "wg-c"
 					hasOV = hasOV || file.Protocol == "openvpn"
+                    hasAWG = hasAWG || file.Protocol == "awg"
 				}
 				c.HTML(200, "pulse.html", gin.H{
-					"hasWG": hasWG, "hasOV": hasOV,
+					"logins":view.Logins,"v2":view.V2,"awg":view.AWG,"hasAWG":hasAWG,"expire":page.Expire,
+                    "hasWG": hasWG, "hasOV": hasOV,
 					"configs": page.Configs, "serverNow": time.Now().UnixMilli(),
 					"download": page.Download, "upload": page.Upload, "used": page.Used,
 					"total": page.Total, "remained": page.Remained, "lastOnline": page.LastOnline,
@@ -201,14 +211,14 @@ func (a *SUBController) subs(c *gin.Context) {
 		}
 
 		// Add headers
-		header := fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", traffic.Up, traffic.Down, traffic.Total, traffic.ExpiryTime/1000)
+		header := fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", traffic.Up, traffic.Down, traffic.Total, max(int64(0),traffic.ExpiryTime/1000))
 		profileUrl := a.subProfileUrl
 		if profileUrl == "" {
 			profileUrl = fmt.Sprintf("%s://%s%s", scheme, hostWithPort, c.Request.RequestURI)
 		}
 		a.ApplyCommonHeaders(c, header, a.updateInterval, a.subTitle, a.subSupportUrl, profileUrl, a.subAnnounce, a.subEnableRouting, a.subRoutingRules)
 
-		if a.subEncrypt {
+		if a.subEncrypt || len(view.V2)>0 {
 			c.String(200, base64.StdEncoding.EncodeToString([]byte(result)))
 		} else {
 			c.String(200, result)
