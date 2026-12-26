@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Upgrade a running Smile/vpn-ui 1.9.4 installation, without reinitializing its database."""
+import hashlib, os, platform, re, shutil, signal, sqlite3, subprocess, sys, tempfile, time, zipfile
+from contextlib import closing
+from pathlib import Path
+from urllib.parse import urlparse
+
+REPO = "smilec0der/Smile_panel"
+ARTIFACT = "17930060147"
+ZIP_SHA = "3ac48bad7d50f694fc4f6e07c8d82408ddf536bcad5919e291c7d803deec0aea"
+
+def require(ok, msg):
+    if not ok:
+        raise RuntimeError(msg)
+
+def output(*args):
+    return subprocess.check_output(args, text=True, timeout=30).strip()
+
+def prop(unit, key):
+    return output("systemctl", "show", "-p", key, "--value", unit)
+
+def digest(p):
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024*1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def inspect_process(proc):
+    exe = (proc/"exe").resolve(strict=True)
+    env = dict(x.split(b"=", 1) for x in (proc/"environ").read_bytes().split(b"\0") if b"=" in x)
+    folder = os.fsdecode(env.get(b"VPNUI_DB_FOLDER") or os.fsencode(exe.parent))
+    db = ((proc/"cwd").resolve(strict=True)/folder/"vpn-ui.db").resolve(strict=True)
+    sockets = set()
+    opened = False
+    for fd in (proc/"fd").iterdir():
+        try:
+            target = os.readlink(fd)
+            if target.startswith("socket:"):
+                sockets.add(target)
+            elif target.startswith("/") and fd.samefile(db):
+                opened = True
+        except FileNotFoundError:
+            continue
+    require(opened, "Live database does not match VPNUI_DB_FOLDER or executable folder")
+    ports = set()
+    for name in ("tcp","tcp6"):
+        table = proc/"net"/name
+        if table.exists():
+            for line in table.read_text().splitlines()[1:]:
+                v = line.split()
+                if v[3]=="0A" and "socket:["+v[9]+"]" in sockets:
+                    ports.add(int(v[1].split(":")[1],16))
+    require(ports, "No live TCP listener")
+    return exe, db, ports
+
+def discover():
+    found = []
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            if not any(os.path.basename(os.readlink(f)) in ("vpn-ui.db","vpn-ui.db (deleted)")
+                       for f in (proc/"fd").iterdir() if f.is_symlink()):
+                continue
+            units = re.findall(r"/([A-Za-z0-9_][A-Za-z0-9_.@-]*\.service)(?:/|$)", (proc/"cgroup").read_text(), re.M)
+            if not units or prop(units[0],"MainPID") != proc.name:
+                continue
+            found.append((units[0],proc))
+        except (FileNotFoundError,PermissionError,ProcessLookupError):
+            continue
+    require(len(found)==1, "Expected exactly one running systemd panel with vpn-ui.db open. Found "+str(len(found))+". No changes.")
+    unit, proc = found[0]
+    exe, db, ports = inspect_process(proc)
+    require(exe.is_file() and exe.stat().st_uid==0 and not exe.stat().st_mode & 0o022 and exe.stat().st_nlink==1, "Unsafe executable ownership or links")
+    require(exe.name in ("vpn-ui","vpn-ui-amd64","x-ui","Smile_panel","smile-panel","smile-panel-amd64"),"Unexpected executable name: "+exe.name)
+    require(db.is_file() and db.stat().st_size>0 and db.name=="vpn-ui.db", "Invalid database")
+    require(prop(unit,"NeedDaemonReload")=="no", "Unit configuration has pending changes")
+    require(output(exe,"-v").lstrip("v")=="1.9.4","Only version 1.9.4 is compatible")
+    return unit,exe,db,ports
+
+def snapshot(db):
+    with closing(sqlite3.connect(db.as_uri()+"?mode=ro",uri=True,timeout=12)) as c:
+        require(c.execute("PRAGMA quick_check").fetchall()==[("ok",)],"Database integrity check failed")
+        tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        require({"inbounds","settings","client_traffics"}<=tables,"Unexpected database schema")
+        return {t:c.execute("SELECT count(*) FROM "+t).fetchone()[0] for t in
+                ("inbounds","accounts","account_inbounds","client_traffics") if t in tables}
+
+def download(tmp, token):
+    require(re.fullmatch(r"[a-zA-Z0-9_]+",token),"Missing or malformed GitHub token")
+    api = "https://api.github.com/repos/"+REPO+"/actions/artifacts/"+ARTIFACT+"/zip"
+    curl = ["curl","-q","-fsS","--proto","=https","--connect-timeout","20","-K","-"]
+    url = subprocess.check_output(curl+["-o","/dev/null","-w","%{redirect_url}",api],
+           input='header = "Authorization: Bearer '+token+'"\n',text=True,timeout=60).strip()
+    require(urlparse(url).scheme=="https" and '"' not in url and '\n' not in url,"Private artifact unavailable or expired")
+    archive = tmp/"panel.zip"
+    subprocess.run(curl+["--retry","3","--max-time","900","-L","--proto-redir","=https","-o",archive],
+                   text=True,input='url = "'+url+'"\n',check=True)
+    require(digest(archive)==ZIP_SHA,"Unexpected build digest")
+    new = tmp/"vpn-ui-amd64"
+    with zipfile.ZipFile(archive) as z:
+        with z.open(new.name) as src,new.open("xb") as dst:
+            shutil.copyfileobj(src,dst)
+        require(digest(new)==z.read("SHA256SUMS").decode().split()[0],"Executable digest mismatch")
+    new.chmod(0o700)
+    require(output(new,"-v").lstrip("v")=="1.9.4","Incompatible build")
+    return new
+
+def backup_copy(src,dest):
+    shutil.copy2(src,dest)
+    require(digest(src)==digest(dest),"Backup verification failed for "+src.name)
+
+def ready(unit,exe,db,ports):
+    pid = prop(unit,"MainPID")
+    if not pid.isdigit() or int(pid)<2:
+        return False
+    try:
+        actual, live, listening = inspect_process(Path("/proc")/pid)
+        return actual==exe and live==db and ports<=listening
+    except (OSError,RuntimeError):
+        return False
+
+def upgrade(unit,exe,db,ports,new,backup):
+    old = backup/"previous-binary"
+    backup_copy(exe,old)
+    st = exe.stat()
+    os.chown(old,st.st_uid,st.st_gid)
+    new.chmod(st.st_mode & 0o777)
+    os.chown(new,st.st_uid,st.st_gid)
+    (backup/"paths.txt").write_text(f"{unit}\n{exe}\n{db}\n")
+    require(ready(unit,exe,db,ports) and digest(old)==digest(exe),"Panel changed during preparation")
+    db_id = (db.stat().st_dev, db.stat().st_ino)
+    swapped = False
+    try:
+        subprocess.run(["systemctl","stop",unit],check=True)
+        require(prop(unit,"MainPID")=="0" and prop(unit,"ActiveState")=="inactive","Service did not stop")
+        for suffix in ("","-wal","-shm","-journal"):
+            src = Path(str(db)+suffix)
+            if src.exists():
+                require(not src.is_symlink(),"Unexpected SQLite sidecar symlink")
+                backup_copy(src,backup/src.name)
+        counts = snapshot(backup/db.name)
+        require(counts==snapshot(db),"Backup differs from live database")
+        os.sync()
+        require(db_id==(db.stat().st_dev,db.stat().st_ino),"Database changed")
+        swapped = True
+        os.replace(new,exe)
+        subprocess.run(["systemctl","start",unit],check=True)
+        for _ in range(40):
+            time.sleep(2)
+            if ready(unit,exe,db,ports):
+                break
+        else:
+            raise RuntimeError("New service failed listener or database checks")
+        time.sleep(5)
+        require(ready(unit,exe,db,ports),"Service not stable")
+        after = snapshot(db)
+        require(db_id==(db.stat().st_dev,db.stat().st_ino) and all(after.get(t,-1)>=n for t,n in counts.items()),"Data check failed")
+    except BaseException:
+        print("Restoring original service. Database will not be overwritten.",flush=True)
+        if swapped:
+            subprocess.run(["systemctl","stop",unit],check=True)
+            restore=backup/"restore"
+            os.link(old,restore)
+            os.replace(restore,exe)
+        subprocess.run(["systemctl","start",unit],check=True)
+        raise
+    print("Smile_panel installed. Live database and client counts verified.")
+
+def main():
+    require(os.geteuid()==0 and platform.machine()=="x86_64","Requires root and Linux amd64")
+    os.umask(0o077)
+    import fcntl
+    lock=open("/run/smile-vpn.lock","a")
+    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    unit,exe,db,ports=discover()
+    print("Unit:",unit,"\nExecutable:",exe,"\nDatabase:",db,"\nCounts:",snapshot(db),flush=True)
+    if "--check" in sys.argv:
+        return
+    require(shutil.disk_usage(exe.parent).free>2*exe.stat().st_size+2*db.stat().st_size+1073741824,"Insufficient disk space")
+    token=sys.stdin.readline().strip()
+    with tempfile.TemporaryDirectory(dir=exe.parent,prefix=".smile-stage-") as directory:
+        new=download(Path(directory),token)
+        if digest(new)==digest(exe):
+            print("Already installed.")
+            return
+        backup=Path(tempfile.mkdtemp(dir=exe.parent,prefix=".smile-backup-"))
+        print("Private backup:",backup,flush=True)
+        signal.signal(signal.SIGTERM,lambda *_:sys.exit(1))
+        upgrade(unit,exe,db,ports,new,backup)
+if __name__=="__main__":
+    try:
+        main()
+    except Exception as e:
+        sys.exit("Smile upgrade stopped: "+str(e))
