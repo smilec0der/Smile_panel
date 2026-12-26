@@ -20,9 +20,9 @@ jobs:
           apt-get install -y -qq apache2 ssl-cert ca-certificates
           a2enmod ssl
           a2ensite default-ssl
-          service apache2 start
+          apache2ctl configtest
           cd /tmp/sales
-          sed -i '/^systemctl is-active/d;s/^systemctl enable --now mariadb cron/service mariadb start/;s/^systemctl restart apache2/service apache2 restart/;s/curl -/curl -k -/g;/^php activate.php/d' install.sh
+          sed -i '/^systemctl is-active/d;s/^systemctl enable --now mariadb cron/service mariadb start/;s/^systemctl restart apache2/apache2ctl start/;s/curl -/curl -k -/g;/^php activate.php/d' install.sh
           bash install.sh https://localhost
           php tests/bridge.php
           mariadb smile_master -e "INSERT INTO tenants(id,title,bot_token,bot_id,bot_username,bot_name,admin_id,plan,status,expires_at,webhook_secret) VALUES(1,'Smile','dummy',1,'test','test',1,'premium','active','2099-12-31','fixture')"
@@ -34,8 +34,9 @@ jobs:
       - if: always()
         run: |
           echo "${{ job.status }}" > apache.txt
-          tail -10 /tmp/testlog | cut -c1-160 >> apache.txt
+          tail -12 /tmp/testlog | cut -c1-160 >> apache.txt
           docker exec web tail -5 /var/log/apache2/error.log | cut -c1-180 >> apache.txt || true
           git add apache.txt
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report web checks [skip ci]"
           git push
+
