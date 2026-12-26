@@ -1,0 +1,16 @@
+[Unit]
+Description=Smile Telegram Store
+After=network.target mariadb.service
+Wants=mariadb.service
+[Service]
+Type=simple
+RuntimeDirectory=smile-shop
+LogsDirectory=smile-shop
+ExecStartPre=/usr/sbin/apache2 -f /etc/overal/apache.conf -t
+ExecStart=/usr/sbin/apache2 -f /etc/overal/apache.conf -DFOREGROUND
+ExecReload=/usr/sbin/apache2 -f /etc/overal/apache.conf -k graceful
+Restart=on-failure
+PrivateTmp=true
+NoNewPrivileges=true
+[Install]
+WantedBy=multi-user.target
