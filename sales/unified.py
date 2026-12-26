@@ -27,6 +27,7 @@ def free(port):
         if e.errno not in (97,99):return False
     return True
 def matches(host,cert,key):
+    if not shutil.which('openssl'):return False
     if not (cert and key and Path(cert).is_file() and Path(key).is_file()):return False
     return subprocess.run(['openssl','verify','-verify_hostname',host,'-purpose','sslserver','-untrusted',cert,cert],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0
 def configuration(db):
@@ -83,6 +84,9 @@ def main():
             for path in ['/etc/overal','/var/lib/overal','/etc/cron.d/smile-sales','/etc/systemd/system/smile-shop.service','/etc/apache2/apache2.conf','/var/lib/mysql/mysql.ibd']:
                 check(not os.path.lexists(path),'Existing service or installation detected: '+path+' . No overwrite.')
             check(not ROOT.is_symlink(),'Unexpected shop link')
+            if not shutil.which('openssl'):
+                cmd('apt-get','update','-qq')
+                cmd('apt-get','install','-y','openssl','ca-certificates')
             conf=configuration(db)
             bundle=work/'sales.tar.gz'
             fetch(BASE+ARCHIVE,SHA,bundle)

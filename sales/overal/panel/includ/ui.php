@@ -503,9 +503,6 @@ function sales_sum($from = 0, $to = null)
 const OV_SUPPORT_HANDLE = '@OveralTeam';
 const OV_SUPPORT_URL = 'https://t.me/OveralTeam';
 const OV_LOCKED = [
-    'minitheme.php' => ['تم مینی‌اپ', '🎨'],
-    'certificate.php' => ['گواهی دامنه', '🔐'],
-    'miniui.php'    => ['ظاهر مینی‌اپ', '📱'],
     'buttons.php'   => ['ظاهر دکمه‌ها', '🔘'],
     'texts.php'     => ['متن‌های ربات', '✍️'],
     'offers.php'    => ['تخفیف ویژه و شگفت‌انگیز', '⚡'],

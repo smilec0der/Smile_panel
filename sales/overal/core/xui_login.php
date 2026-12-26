@@ -8,7 +8,7 @@ function xui_test_login($url, $user, $pass, $type = 'sanaei')
 {
     $url = rtrim((string)$url, '/');
     $base = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 6,
-             CURLOPT_SSL_VERIFYPEER => false, CURLOPT_SSL_VERIFYHOST => 0, CURLOPT_FOLLOWLOCATION => false];
+             CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_FOLLOWLOCATION => false];
     if ($type === 'marzban') {
         $ch = curl_init($url . '/api/admin/token');
         curl_setopt_array($ch, $base + [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['username' => $user, 'password' => $pass]),
