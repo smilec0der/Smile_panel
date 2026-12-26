@@ -4,13 +4,23 @@
 
 ## Quick Install | نصب سریع
 
+تا وقتی مخزن خصوصی است، دانلود با curl بدون توکن خطای ۴۰۴ می‌دهد. برای نصب آفلاین، با حساب مجاز [بستهٔ لینوکس](https://github.com/smilec0der/Smile_panel/releases/tag/v1.9.4-smile.2) و [smile-auto.py](https://github.com/smilec0der/Smile_panel/blob/smile-installer/smile-auto.py) را دانلود کنید. روی رایانه با Python 3.11 یا جدیدتر دستور زیر را اجرا کنید.
+
+```bash
+python3 sales/build_offline.py smile-auto.py Smile_panel-linux-amd64.zip Smile-2.pyz
+```
+
+فایل Smile-2.pyz را به /root سرور منتقل کنید و `sudo python3 /root/Smile-2.pyz` را اجرا کنید.
+
+### روش دانلود مستقیم در مخزن عمومی
+
 برای ارتقای پنل فعال **vpn-ui 1.9.4** روی لینوکس **AMD64** با **systemd**، دستور زیر را روی سرور اجرا کنید. به Python 3 و curl نیاز دارید. نصب روی سرور خالی پشتیبانی نمی‌شود.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-installer/smile-auto.py | sudo python3 -
 ```
 
-[نصب‌کننده](https://github.com/smilec0der/Smile_panel/blob/smile-installer/smile-auto.py) مسیر پنل و دیتابیس را پیدا می‌کند، نسخهٔ کامپایل‌شده را بدون توکن دانلود می‌کند و پیش از جایگزینی فایل اجرایی، از آن و دیتابیس پشتیبان می‌گیرد. هنگام ارتقا سرویس برای مدت کوتاهی متوقف می‌شود.
+[نصب‌کننده](https://github.com/smilec0der/Smile_panel/blob/smile-installer/smile-auto.py) مسیر پنل و دیتابیس را پیدا می‌کند، نسخهٔ کامپایل‌شده را در صورت عمومی بودن مخزن بدون توکن دانلود می‌کند و پیش از جایگزینی فایل اجرایی، از آن و دیتابیس پشتیبان می‌گیرد. هنگام ارتقا سرویس برای مدت کوتاهی متوقف می‌شود.
 
 ## بات فروش و مینی‌اپ تلگرام
 

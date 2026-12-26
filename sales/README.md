@@ -7,12 +7,12 @@
 مناسب سرور جدا با Ubuntu 24.04، Apache فعال، دامنه با گواهی معتبر روی ۴۴۳ و DocumentRoot برابر /var/www/html است. از دامنه اختصاصی استفاده کنید. اسکریپت Apache را ری‌استارت می‌کند و PHP و MariaDB و cron را نصب می‌کند. روی سرور فعلی یک گیگابایتی پنل بدون بررسی منابع و پورت‌ها اجرا نکنید. روی نصب قبلی Overal اجرا نمی‌شود.
 
 ```bash
-git clone --depth 1 --branch smile-sales https://github.com/smilec0der/Smile_panel.git
-cd Smile_panel/sales
+tar -xzf Smile-Store-2.tar.gz
+cd sales
 sudo bash install.sh https://shop.example.com
 ```
 
-دامنهٔ خودتان را جایگزین کنید. شناسه عددی مدیر و توکن یک بات جدید بدون وب‌هوک را در ترمینال وارد کنید. توکن را در چت نفرستید. پس از ساخت دیتابیس و موفقیت تست وب، اگر فقط فعال‌سازی تلگرام قطع شد، از همان پوشه sudo php activate.php را اجرا کنید. پسورد چاپ‌شده را خصوصی نگه دارید. از /etc/overal، /var/lib/overal و هر دو دیتابیس smile_master و smile_t_1 پشتیبان رمزگذاری‌شده بگیرید.
+فایل Smile-Store-2.tar.gz را روی میزبان فروشگاه بگذارید. برای ساخت این بسته در ریشهٔ مخزن می‌توانید از `git archive --format=tar.gz -o Smile-Store-2.tar.gz HEAD sales` استفاده کنید. دامنهٔ خودتان را جایگزین کنید. شناسه عددی مدیر و توکن یک بات جدید بدون وب‌هوک را در ترمینال وارد کنید. توکن را در چت نفرستید. پس از ساخت دیتابیس و موفقیت تست وب، اگر فقط فعال‌سازی تلگرام قطع شد، از همان پوشه sudo php activate.php را اجرا کنید. پسورد چاپ‌شده را خصوصی نگه دارید. از /etc/overal، /var/lib/overal و هر دو دیتابیس smile_master و smile_t_1 پشتیبان رمزگذاری‌شده بگیرید.
 
 ## تنظیم فروش
 
