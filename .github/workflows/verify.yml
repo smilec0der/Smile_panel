@@ -1,24 +1,26 @@
-name: Public release check
+name: Check distribution
 on:
   push:
     branches: [publish-smile-v2]
 permissions:
   contents: write
+  actions: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          set -eo pipefail
-          curl -q -fsSL "https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-installer/smile-auto.py" > /tmp/auto
-          grep -E "^(RELEASE|ZIP_SHA) =" /tmp/auto > public.txt
-          curl -q -fsSL "https://github.com/smilec0der/Smile_panel/releases/download/v1.9.4-smile.2/Smile_panel-linux-amd64.zip" -o /tmp/release
-          sha256sum /tmp/release >> public.txt
-          grep -q "$(sha256sum /tmp/release | cut -d' ' -f1)" /tmp/auto
-      - if: always()
+      - env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "${{ job.status }}" >> public.txt
-          git add public.txt
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report public download [skip ci]"
+          gh api repos/$GITHUB_REPOSITORY --jq '.visibility' > access.txt
+          gh api repos/$GITHUB_REPOSITORY/releases/tags/v1.9.4-smile.2 --jq '.assets[] | [.name,.digest,.browser_download_url]|@tsv' >> access.txt
+          gh run list -L 6 --json name,status,databaseId,conclusion -q '.[]|[.name,.status,.databaseId,.conclusion]|@tsv' >> access.txt
+          for url in "https://github.com/$GITHUB_REPOSITORY" "https://api.github.com/repos/$GITHUB_REPOSITORY" "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/smile-installer/smile-auto.py" "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.9.4-smile.2/Smile_panel-linux-amd64.zip"; do
+            echo "$url" >> access.txt
+            curl -q -sSL -w '%{http_code}\n' "$url" -o /tmp/file >> access.txt
+            sha256sum /tmp/file >> access.txt
+          done
+          git add access.txt
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report access [skip ci]"
           git push
