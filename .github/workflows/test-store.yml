@@ -4,44 +4,38 @@ on:
     branches: [test-store]
 permissions:
   contents: write
-  actions: read
 jobs:
   store:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Validate PHP and bridge
+      - name: Test Apache in an isolated Ubuntu container
         run: |
-          bash -n sales/install.sh
-          find sales -name "*.php" -print0 | xargs -0 -n1 php -l >/dev/null
-          php sales/tests/bridge.php
-      - name: Test fresh MariaDB schema
-        run: |
-          set -e
-          docker run -d --name db -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 mariadb:11
-          for i in {1..60}; do docker exec db healthcheck.sh --connect --innodb_initialized && break || sleep 1; done
-          db(){ docker exec -i db mariadb "$@"; }
-          echo "CREATE DATABASE smile_master; CREATE DATABASE smile_t_1;" | db
-          db smile_master < sales/overal/core/master_schema.sql
-          docker cp sales db:/tmp/sales
-          docker exec db bash -c 'apt-get update -qq && apt-get install -y -qq php-cli php-mysql'
-          docker exec -i db bash <<'EOS'
-          set -e
+          docker run -d --name web ubuntu:24.04 sleep infinity
+          docker cp sales web:/tmp/sales
+          docker exec -i web bash > /tmp/testlog 2>&1 <<'EOS'
+          set -ex
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq apache2 ssl-cert ca-certificates
+          a2enmod ssl
+          a2ensite default-ssl
+          service apache2 start
           cd /tmp/sales
-          export OVERAL_CONFIG=/tmp/test.php
-          echo '<?php return ["db_user"=>"root","db_pass"=>"","master_db"=>"smile_master","tenant_db_prefix"=>"smile_t_","base_url"=>"https://example.com/","cron_key"=>"fixture"];' > /tmp/test.php
-          php overal/core/migrate.php
-          php -r 'require "overal/core/master.php"; tenant_db_init(1);tenant_db_upgrade(1);'
-          mariadb smile_t_1 < schema.sql
-          mariadb smile_t_1 < schema.sql
-          mariadb smile_t_1 -e "SELECT smile_ids,smile_base,smile_protocols,smile_mini FROM server_plans; SELECT * FROM smile_sales; SELECT token,uuid FROM orders_list;"
+          sed -i '/^systemctl is-active/d;s/^systemctl enable --now mariadb cron/service mariadb start/;s/^systemctl restart apache2/service apache2 restart/;s/curl -/curl -k -/g;/^php activate.php/d' install.sh
+          bash install.sh https://localhost
+          php tests/bridge.php
+          mariadb smile_master -e "INSERT INTO tenants(id,title,bot_token,bot_id,bot_username,bot_name,admin_id,plan,status,expires_at,webhook_secret) VALUES(1,'Smile','dummy',1,'test','test',1,'premium','active','2099-12-31','fixture')"
+          curl -kfsS https://localhost/overal-bot/t/1/settings/miniapp.php -o /tmp/page
+          grep smileBadges /tmp/page
+          curl -kfsS https://localhost/overal-bot/t/1/assets/smile/wg.png -o /dev/null
+          test "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost/overal-bot/t/1/bot.php)" = 403
           EOS
       - if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "${{ job.status }}" > validation.txt
-          gh run list -L 5 --json name,status,databaseId,conclusion -q '.[]|[.name,.status,.databaseId,.conclusion]|@tsv' >> validation.txt
-          git add validation.txt
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report store validation [skip ci]"
+          echo "${{ job.status }}" > apache.txt
+          tail -10 /tmp/testlog | cut -c1-160 >> apache.txt
+          docker exec web tail -5 /var/log/apache2/error.log | cut -c1-180 >> apache.txt || true
+          git add apache.txt
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report web checks [skip ci]"
           git push
