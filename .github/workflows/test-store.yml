@@ -33,12 +33,35 @@ jobs:
           grep smileBadges /tmp/page
           curl -kfsS https://localhost:8443/overal-bot/t/1/assets/smile/wg.png -o /dev/null
           test "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:8443/overal-bot/t/1/bot.php)" = 403
+          set +x
+          php -r 'require "overal/core/master.php";echo tenant_panel_creds(1)[1];' >/tmp/fixture
+          url=https://localhost:8443/overal-bot/panel
+          curl -fsS -c /tmp/cookie -d username=test --data-urlencode password@/tmp/fixture "$url/login.php" >/dev/null
+          curl -fsS -b /tmp/cookie "$url/certificate.php" -o /tmp/ui
+          csrf=$(grep -o 'name="csrf" value="[a-f0-9]*"' /tmp/ui|head -1|cut -d'"' -f4)
+          test -n "$csrf" || { echo "No certificate form"; exit 1; }
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout /tmp/second -out /usr/local/share/ca-certificates/new.crt 2>/dev/null
+          update-ca-certificates
+          curl -fsS -b /tmp/cookie -F action=tls -F csrf="$csrf" -F chain=@/usr/local/share/ca-certificates/new.crt -F key=@/tmp/second "$url/certificate.php" >/dev/null
+          test -f /var/lib/overal/t1/tls-request
+          set -x
+          python3 -I tls.py
+          grep '"manual": true' /etc/overal/tls-status.json
+          /usr/sbin/apache2 -f /etc/overal/apache.conf -k graceful
+          sleep 1
+          curl -fsS https://localhost:8443/overal-bot/panel/login.php >/dev/null
+          echo invalid >/var/lib/overal/t1/tls-request
+          chown www-data /var/lib/overal/t1/tls-request
+          if python3 -I tls.py; then exit 1; fi
+          cmp /etc/overal/tls/active/cert.pem /usr/local/share/ca-certificates/new.crt
+          echo 'Verified owner form, valid replacement and rejected invalid input'
           EOS
       - if: always()
         run: |
           echo "${{ job.status }}" > apache.txt
           tail -16 /tmp/testlog | cut -c1-160 >> apache.txt
           docker exec web tail -5 /var/log/smile-shop/error.log | cut -c1-180 >> apache.txt || true
+          docker exec web tail -3 /var/lib/overal/php-errors.log | cut -c1-180 >> apache.txt || true
           git add apache.txt
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report web checks [skip ci]"
           git push
