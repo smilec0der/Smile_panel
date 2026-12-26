@@ -101,7 +101,7 @@ function ov_config_keys($links, $sub = '', $back = true)
 
 function ov_qr_font()
 {
-    $f = __DIR__ . '/../assets/IRANSans.ttf';
+    $f = __DIR__ . '/../assets/smile/space.ttf';
     return is_file($f) ? $f : null;
 }
 /** Only what GD can draw correctly (Latin text, digits, symbols): Persian letters and emoji are left out. */

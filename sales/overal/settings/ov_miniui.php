@@ -6,6 +6,7 @@
 
 /** Ready colour sets: [name, dark background, accent 1, accent 2]. */
 const OV_MINI_THEMES = [
+    'smile'    => ['Smile VPN', '#0C0819', '#9044FF', '#FF881F'],
     'orbit'    => ['شب بنفش',     '#0F1230', '#8B6CFF', '#2FE0D0'],
     'ocean'    => ['اقیانوس',      '#06182C', '#2F80FF', '#22D3EE'],
     'emerald'  => ['زمرد',         '#05201A', '#10B981', '#A3E635'],
@@ -71,9 +72,9 @@ function ov_mini_ui_defaults()
 {
     $icons = [];
     foreach (OV_MINI_ICONS as $k => [, $e]) $icons[$k] = $e;
-    return ['name' => '', 'tagline' => 'اینترنت آزاد، سریع و پایدار', 'logo' => '', 'theme' => 'orbit', 'c1' => '#8B6CFF', 'c2' => '#2FE0D0',
-        'mode' => 'auto', 'notice' => '', 'welcome' => '', 'banners' => [], 'icons' => $icons, 'show' => array_fill_keys(array_keys(OV_MINI_SHOW), 1),
-        'faq' => [], 'channel' => '', 'support' => '', 'featured' => 0, 'bgfx' => 'glow', 'cards' => 'glass', 'radius' => 'round', 'texts' => [], 'fx' => ['border' => 1, 'shine' => 1, 'neon' => 0, 'pulse' => 1, 'float' => 0, 'glint' => 0]];
+    return ['name' => '', 'tagline' => 'اینترنت آزاد، سریع و پایدار', 'logo' => '', 'theme' => 'smile', 'c1' => '#9044FF', 'c2' => '#FF881F',
+        'mode' => 'dark', 'notice' => '', 'welcome' => '', 'banners' => [], 'icons' => $icons, 'show' => array_fill_keys(array_keys(OV_MINI_SHOW), 1),
+        'faq' => [], 'channel' => 'https://t.me/SmileXray', 'support' => 'https://t.me/SmileC0der', 'featured' => 0, 'bgfx' => 'glow', 'cards' => 'glass', 'radius' => 'round', 'texts' => [], 'fx' => ['border' => 1, 'shine' => 1, 'neon' => 0, 'pulse' => 1, 'float' => 0, 'glint' => 0]];
 }
 
 /** Saved config merged over the defaults, every field checked. */
