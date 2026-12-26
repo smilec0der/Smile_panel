@@ -3,10 +3,9 @@
 import hashlib, os, platform, re, shutil, signal, sqlite3, subprocess, sys, tempfile, time, zipfile
 from contextlib import closing
 from pathlib import Path
-from urllib.parse import urlparse
 
 REPO = "smilec0der/Smile_panel"
-ARTIFACT = "17930060147"
+RELEASE = "v1.9.4-smile.1"
 ZIP_SHA = "3ac48bad7d50f694fc4f6e07c8d82408ddf536bcad5919e291c7d803deec0aea"
 
 def require(ok, msg):
@@ -85,16 +84,12 @@ def snapshot(db):
         return {t:c.execute("SELECT count(*) FROM "+t).fetchone()[0] for t in
                 ("inbounds","accounts","account_inbounds","client_traffics") if t in tables}
 
-def download(tmp, token):
-    require(re.fullmatch(r"[a-zA-Z0-9_]+",token),"Missing or malformed GitHub token")
-    api = "https://api.github.com/repos/"+REPO+"/actions/artifacts/"+ARTIFACT+"/zip"
-    curl = ["curl","-q","-fsS","--proto","=https","--connect-timeout","20","-K","-"]
-    url = subprocess.check_output(curl+["-o","/dev/null","-w","%{redirect_url}",api],
-           input='header = "Authorization: Bearer '+token+'"\n',text=True,timeout=60).strip()
-    require(urlparse(url).scheme=="https" and '"' not in url and '\n' not in url,"Private artifact unavailable or expired")
+def download(tmp):
+    url = f"https://github.com/{REPO}/releases/download/{RELEASE}/Smile_panel-linux-amd64.zip"
     archive = tmp/"panel.zip"
-    subprocess.run(curl+["--retry","3","--max-time","900","-L","--proto-redir","=https","-o",archive],
-                   text=True,input='url = "'+url+'"\n',check=True)
+    print("Downloading verified Linux build", RELEASE, flush=True)
+    subprocess.run(["curl","-q","-fSL","--progress-bar","--proto","=https","--proto-redir","=https",
+                    "--retry","3","--connect-timeout","30","--max-time","900","-o",archive,url],check=True)
     require(digest(archive)==ZIP_SHA,"Unexpected build digest")
     new = tmp/"vpn-ui-amd64"
     with zipfile.ZipFile(archive) as z:
@@ -177,10 +172,11 @@ def main():
     print("Unit:",unit,"\nExecutable:",exe,"\nDatabase:",db,"\nCounts:",snapshot(db),flush=True)
     if "--check" in sys.argv:
         return
-    require(shutil.disk_usage(exe.parent).free>2*exe.stat().st_size+2*db.stat().st_size+1073741824,"Insufficient disk space")
-    token=sys.stdin.readline().strip()
+    wal = Path(str(db)+"-wal")
+    need = 2*exe.stat().st_size+2*db.stat().st_size+1073741824+(wal.stat().st_size if wal.exists() else 0)
+    require(shutil.disk_usage(exe.parent).free>need,"Insufficient disk space")
     with tempfile.TemporaryDirectory(dir=exe.parent,prefix=".smile-stage-") as directory:
-        new=download(Path(directory),token)
+        new=download(Path(directory))
         if digest(new)==digest(exe):
             print("Already installed.")
             return
