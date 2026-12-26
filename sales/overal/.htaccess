@@ -1,0 +1,7 @@
+# Apache mode: /overal-bot/t/{id}/file.php -> /overal-bot/file.php?_t={id}
+RewriteEngine On
+RewriteRule ^t/([0-9]+)/(.*)$ $2?_t=$1 [QSA,L]
+RewriteRule ^(core|install|phpqrcode|panel/includ|panel/langs)(/|$) - [F,L]
+<FilesMatch "^(baseInfo\.php|.*\.sh|.*\.sql|\.git.*)$">
+    Require all denied
+</FilesMatch>

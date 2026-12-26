@@ -1,0 +1,577 @@
+/* Over-Bot Panel & Login Pro UI (v37) - Dynamic Accent & Light/Dark/Auto Sync */
+:root {
+  --op-ac: #f5c451;
+  --op-ac-rgb: 245, 196, 81;
+  --op-ac-dark: #d97706;
+  --op-ac-light: #fde68a;
+  --op-ac-text: #0b1120;
+  --op-l-bg: #080d18;
+  --op-l-grid: rgba(255, 255, 255, 0.024);
+  --op-l-card: linear-gradient(165deg, rgba(21, 30, 48, 0.90) 0%, rgba(11, 17, 29, 0.96) 100%);
+  --op-l-border: rgba(255, 255, 255, 0.11);
+  --op-l-shadow: 0 26px 64px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --op-l-bar: rgba(13, 20, 34, 0.88);
+  --op-l-pop: rgba(13, 20, 35, 0.98);
+  --op-l-text: #f1f5f9;
+  --op-l-muted: rgba(203, 213, 225, 0.78);
+  --op-l-inp-bg: #0b1220;
+  --op-l-inp-bd: rgba(255, 255, 255, 0.12);
+  --op-l-inp-txt: #f8fafc;
+  --op-s-ico-bg: rgba(255, 255, 255, 0.048);
+  --op-s-ico-bd: rgba(255, 255, 255, 0.075);
+  --op-s-hover: rgba(255, 255, 255, 0.06);
+  --op-s-text: rgba(226, 232, 240, 0.88);
+}
+
+html.op-v37-light {
+  --op-l-bg: #eef2f8;
+  --op-l-grid: rgba(15, 23, 42, 0.04);
+  --op-l-card: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.98) 100%);
+  --op-l-border: rgba(15, 23, 42, 0.11);
+  --op-l-shadow: 0 22px 54px rgba(15, 23, 42, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --op-l-bar: rgba(255, 255, 255, 0.92);
+  --op-l-pop: rgba(255, 255, 255, 0.99);
+  --op-l-text: #0f172a;
+  --op-l-muted: #475569;
+  --op-l-inp-bg: #f8fafc;
+  --op-l-inp-bd: rgba(15, 23, 42, 0.16);
+  --op-l-inp-txt: #0f172a;
+  --op-s-ico-bg: rgba(15, 23, 42, 0.045);
+  --op-s-ico-bd: rgba(15, 23, 42, 0.09);
+  --op-s-hover: rgba(15, 23, 42, 0.05);
+  --op-s-text: #1e293b;
+}
+
+/* =====================================================================
+   PART 1: OVER-BOT DASHBOARD SIDEBAR (MATCHING OVER-PANEL LUXURY MENU)
+   ===================================================================== */
+.op-v37-sidebar .op-v37-nav-item {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  min-height: 36px !important;
+  padding: 5px 10px !important;
+  margin: 2.5px 6px !important;
+  border-radius: 10px !important;
+  border: 1px solid transparent !important;
+  color: var(--op-s-text) !important;
+  font-size: 12.6px !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+  box-sizing: border-box !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease !important;
+}
+
+.op-v37-sidebar .op-v37-nav-item:hover {
+  background: var(--op-s-hover) !important;
+  border-color: rgba(var(--op-ac-rgb), 0.20) !important;
+  color: var(--op-l-text) !important;
+}
+
+.op-v37-sidebar .op-v37-nav-item.op-v37-nav-active {
+  background: linear-gradient(270deg, rgba(var(--op-ac-rgb), 0.22) 0%, rgba(var(--op-ac-rgb), 0.08) 70%, rgba(var(--op-ac-rgb), 0.02) 100%) !important;
+  border: 1px solid rgba(var(--op-ac-rgb), 0.40) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 4px 12px rgba(0, 0, 0, 0.20) !important;
+  color: var(--op-ac) !important;
+  font-weight: 700 !important;
+}
+html[dir="ltr"] .op-v37-sidebar .op-v37-nav-item.op-v37-nav-active {
+  background: linear-gradient(90deg, rgba(var(--op-ac-rgb), 0.22) 0%, rgba(var(--op-ac-rgb), 0.08) 70%, rgba(var(--op-ac-rgb), 0.02) 100%) !important;
+}
+
+.op-v37-sidebar .op-v37-nav-item.op-v37-nav-active::before {
+  content: "" !important;
+  position: absolute !important;
+  inset-inline-start: 2px !important;
+  top: 7px !important;
+  bottom: 7px !important;
+  width: 3px !important;
+  border-radius: 99px !important;
+  background: var(--op-ac) !important;
+  box-shadow: 0 0 9px rgba(var(--op-ac-rgb), 0.80) !important;
+}
+
+/* 26x26 Glass Icon Badge matching Over-Panel */
+.op-v37-sidebar .op-v37-ico-box {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  border-radius: 8px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: var(--op-s-ico-bg) !important;
+  border: 1px solid var(--op-s-ico-bd) !important;
+  color: inherit !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease !important;
+}
+.op-v37-sidebar .op-v37-ico-box svg {
+  width: 14px !important;
+  height: 14px !important;
+  display: block !important;
+  margin: 0 !important;
+}
+.op-v37-sidebar .op-v37-nav-item:hover .op-v37-ico-box {
+  background: rgba(var(--op-ac-rgb), 0.16) !important;
+  border-color: rgba(var(--op-ac-rgb), 0.38) !important;
+  color: var(--op-ac) !important;
+}
+.op-v37-sidebar .op-v37-nav-item.op-v37-nav-active .op-v37-ico-box {
+  background: rgba(var(--op-ac-rgb), 0.24) !important;
+  border-color: rgba(var(--op-ac-rgb), 0.56) !important;
+  color: var(--op-ac) !important;
+  box-shadow: 0 0 11px rgba(var(--op-ac-rgb), 0.28) !important;
+}
+
+/* =====================================================================
+   PART 2: OVER-PANEL STYLE LANGUAGE SWITCHER (SIDEBAR + LOGIN TOPBAR)
+   ===================================================================== */
+.op-v37-hidden-orig {
+  display: none !important;
+}
+
+.op-v37-flag {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 19px !important;
+  height: 13px !important;
+  border-radius: 3px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+  flex-shrink: 0 !important;
+}
+.op-v37-flag svg { width: 100% !important; height: 100% !important; display: block !important; }
+
+/* Sidebar Language Bar (bottom of Over-Bot sidebar) */
+.op-v37-sider-lang-wrap {
+  position: relative !important;
+  margin: 6px 8px 6px !important;
+  z-index: 60 !important;
+}
+.op-v37-sider-lang-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  width: 100% !important;
+  height: 36px !important;
+  padding: 0 11px !important;
+  border-radius: 11px !important;
+  background: var(--op-s-ico-bg) !important;
+  border: 1px solid rgba(var(--op-ac-rgb), 0.36) !important;
+  color: var(--op-l-text) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  box-sizing: border-box !important;
+  transition: background 0.15s ease, border-color 0.15s ease !important;
+}
+.op-v37-sider-lang-bar:hover,
+.op-v37-sider-lang-bar.is-open {
+  background: rgba(var(--op-ac-rgb), 0.14) !important;
+  border-color: rgba(var(--op-ac-rgb), 0.62) !important;
+}
+.op-v37-sl-left,
+.op-v37-sl-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.op-v37-sl-right {
+  color: var(--op-ac) !important;
+  font-weight: 700 !important;
+  font-size: 11.5px !important;
+}
+.op-v37-chev {
+  display: inline-flex !important;
+  transition: transform 0.16s ease !important;
+}
+.is-open .op-v37-chev { transform: rotate(180deg) !important; }
+
+/* Shared 2-Column Floating Language Popup */
+.op-v37-lang-pop {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: calc(100% + 7px) !important;
+  min-width: 215px !important;
+  padding: 8px !important;
+  border-radius: 14px !important;
+  background: var(--op-l-pop) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border: 1px solid rgba(var(--op-ac-rgb), 0.42) !important;
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.45), 0 12px 32px rgba(0, 0, 0, 0.35) !important;
+  display: none !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  z-index: 9999 !important;
+  box-sizing: border-box !important;
+}
+.op-v37-lang-pop.is-open { display: flex !important; }
+.op-v37-lang-pop.drop-down {
+  bottom: auto !important;
+  top: calc(100% + 8px) !important;
+  left: auto !important;
+  right: 0 !important;
+  min-width: 246px !important;
+}
+.op-v37-lp-hd {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 2px 4px 6px !important;
+  border-bottom: 1px solid var(--op-l-border) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: var(--op-ac) !important;
+}
+.op-v37-lp-hd b {
+  padding: 1px 7px !important;
+  border-radius: 999px !important;
+  background: rgba(var(--op-ac-rgb), 0.16) !important;
+  border: 1px solid rgba(var(--op-ac-rgb), 0.34) !important;
+  font-size: 10px !important;
+}
+.op-v37-lp-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+  direction: ltr !important;
+}
+.op-v37-lp-opt {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 8px !important;
+  border-radius: 9px !important;
+  background: var(--op-s-ico-bg) !important;
+  border: 1px solid transparent !important;
+  color: var(--op-l-text) !important;
+  font-size: 11.2px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease !important;
+}
+.op-v37-lp-opt:hover {
+  background: rgba(var(--op-ac-rgb), 0.15) !important;
+  border-color: rgba(var(--op-ac-rgb), 0.44) !important;
+  transform: translateY(-1px) !important;
+}
+.op-v37-lp-opt.is-active {
+  background: linear-gradient(135deg, rgba(var(--op-ac-rgb), 0.24), rgba(var(--op-ac-rgb), 0.10)) !important;
+  border-color: rgba(var(--op-ac-rgb), 0.60) !important;
+  color: var(--op-ac) !important;
+  font-weight: 700 !important;
+}
+.op-v37-lp-lbl {
+  flex: 1 1 auto !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* =====================================================================
+   PART 3: PRO DYNAMIC-THEME LOGIN PAGE (over-bot/panel/login.php)
+   ===================================================================== */
+@keyframes opV37FadeIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+body.op-v37-login-page {
+  min-height: 100dvh !important;
+  background-color: var(--op-l-bg) !important;
+  background-image:
+    radial-gradient(circle at 16% 16%, rgba(var(--op-ac-rgb), 0.16), transparent 40%),
+    radial-gradient(circle at 84% 84%, rgba(var(--op-ac-rgb), 0.11), transparent 44%),
+    linear-gradient(var(--op-l-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--op-l-grid) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px !important;
+  background-attachment: fixed !important;
+  color: var(--op-l-text) !important;
+  transition: background-color 0.25s ease, color 0.25s ease !important;
+}
+
+/* Unified Top-Right Glass Capsule: Theme Palette + Language Dropdown */
+#op-v37-login-topbar {
+  position: fixed !important;
+  top: 16px !important;
+  right: 18px !important;
+  z-index: 9990 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  padding: 5px 6px !important;
+  border-radius: 14px !important;
+  background: var(--op-l-bar) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid var(--op-l-border) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  direction: ltr !important;
+}
+@media (max-width: 520px) {
+  #op-v37-login-topbar {
+    top: 12px !important;
+    right: 50% !important;
+    transform: translateX(50%) !important;
+  }
+}
+
+.op-v37-tb-theme {
+  position: relative !important;
+  height: 34px !important;
+  padding: 0 11px !important;
+  border-radius: 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  background: rgba(var(--op-ac-rgb), 0.13) !important;
+  border: 1px solid rgba(var(--op-ac-rgb), 0.40) !important;
+  color: var(--op-ac) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.16s ease !important;
+}
+.op-v37-tb-theme:hover {
+  background: rgba(var(--op-ac-rgb), 0.22) !important;
+  border-color: rgba(var(--op-ac-rgb), 0.68) !important;
+  transform: translateY(-1px) !important;
+}
+.op-v37-ac-dot {
+  width: 9px !important;
+  height: 9px !important;
+  border-radius: 50% !important;
+  background: var(--op-ac) !important;
+  box-shadow: 0 0 8px rgba(var(--op-ac-rgb), 0.85) !important;
+  display: inline-block !important;
+}
+
+.op-v37-tb-lang-wrap {
+  position: relative !important;
+  display: inline-flex !important;
+}
+.op-v37-tb-lang-btn {
+  height: 34px !important;
+  padding: 0 11px !important;
+  border-radius: 10px !important;
+  background: var(--op-s-ico-bg) !important;
+  border: 1px solid var(--op-l-border) !important;
+  color: var(--op-l-text) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+.op-v37-tb-lang-btn:hover,
+.op-v37-tb-lang-btn.is-open {
+  background: rgba(var(--op-ac-rgb), 0.14) !important;
+  border-color: rgba(var(--op-ac-rgb), 0.50) !important;
+}
+
+/* Position native theme popover cleanly below top-right capsule on login page */
+body.op-v37-login-page .op-v37-pinned-theme-pop {
+  position: fixed !important;
+  top: 64px !important;
+  right: 18px !important;
+  left: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  z-index: 9998 !important;
+  border-color: rgba(var(--op-ac-rgb), 0.40) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* Polished Compact Glass Login Card */
+body.op-v37-login-page .op-v37-login-card {
+  position: relative !important;
+  background: var(--op-l-card) !important;
+  backdrop-filter: blur(22px) !important;
+  -webkit-backdrop-filter: blur(22px) !important;
+  border: 1px solid var(--op-l-border) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--op-l-shadow) !important;
+  color: var(--op-l-text) !important;
+  animation: opV37FadeIn 0.35s ease both !important;
+  overflow: hidden !important;
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease !important;
+}
+body.op-v37-login-page .op-v37-login-card::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 12% !important;
+  right: 12% !important;
+  height: 2.5px !important;
+  background: linear-gradient(90deg, transparent, var(--op-ac) 50%, transparent) !important;
+  box-shadow: 0 0 14px rgba(var(--op-ac-rgb), 0.75) !important;
+  pointer-events: none !important;
+}
+
+/* Emblem Ring & Status Pill */
+.op-v37-logo-ring {
+  width: 72px !important;
+  height: 72px !important;
+  margin: 4px auto 12px !important;
+  border-radius: 22px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: radial-gradient(circle at 30% 25%, rgba(var(--op-ac-rgb), 0.24), rgba(var(--op-ac-rgb), 0.04)) !important;
+  border: 1px solid rgba(var(--op-ac-rgb), 0.48) !important;
+  box-shadow: 0 10px 28px rgba(var(--op-ac-rgb), 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  padding: 8px !important;
+  box-sizing: border-box !important;
+}
+.op-v37-logo-ring img,
+.op-v37-logo-ring svg {
+  width: 48px !important;
+  height: 48px !important;
+  object-fit: contain !important;
+  border-radius: 50% !important;
+  margin: 0 !important;
+}
+.op-v37-status-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 3px 11px !important;
+  margin-bottom: 6px !important;
+  border-radius: 999px !important;
+  background: rgba(var(--op-ac-rgb), 0.11) !important;
+  border: 1px solid rgba(var(--op-ac-rgb), 0.34) !important;
+  color: var(--op-ac) !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.9px !important;
+}
+.op-v37-online-dot {
+  width: 6px !important;
+  height: 6px !important;
+  border-radius: 50% !important;
+  background: #34d399 !important;
+  box-shadow: 0 0 8px #34d399 !important;
+}
+
+/* Inputs with Icons & Eye Toggle + Dynamic Focus Ring */
+.op-v37-inp-shell {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+}
+.op-v37-inp-ico {
+  position: absolute !important;
+  inset-inline-start: 13px !important;
+  color: var(--op-l-muted) !important;
+  display: inline-flex !important;
+  pointer-events: none !important;
+  z-index: 2 !important;
+  transition: color 0.15s ease !important;
+}
+.op-v37-inp-shell:focus-within .op-v37-inp-ico {
+  color: var(--op-ac) !important;
+}
+body.op-v37-login-page .op-v37-login-card input[type="text"],
+body.op-v37-login-page .op-v37-login-card input[type="password"],
+body.op-v37-login-page .op-v37-login-card input[type="email"] {
+  width: 100% !important;
+  height: 44px !important;
+  padding-inline-start: 40px !important;
+  padding-inline-end: 40px !important;
+  background-color: var(--op-l-inp-bg) !important;
+  border: 1px solid var(--op-l-inp-bd) !important;
+  border-radius: 12px !important;
+  color: var(--op-l-inp-txt) !important;
+  font-size: 13.5px !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+body.op-v37-login-page .op-v37-login-card input[type="text"]:focus,
+body.op-v37-login-page .op-v37-login-card input[type="password"]:focus,
+body.op-v37-login-page .op-v37-login-card input[type="email"]:focus {
+  border-color: var(--op-ac) !important;
+  box-shadow: 0 0 0 3.5px rgba(var(--op-ac-rgb), 0.18) !important;
+  outline: none !important;
+}
+body.op-v37-login-page .op-v37-login-card input:-webkit-autofill,
+body.op-v37-login-page .op-v37-login-card input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--op-l-inp-bg) inset !important;
+  -webkit-text-fill-color: var(--op-l-inp-txt) !important;
+  caret-color: var(--op-l-inp-txt) !important;
+}
+.op-v37-eye {
+  position: absolute !important;
+  inset-inline-end: 9px !important;
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--op-l-muted) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  z-index: 2 !important;
+}
+.op-v37-eye:hover {
+  color: var(--op-ac) !important;
+  background: var(--op-s-hover) !important;
+}
+
+/* Dynamic-Accent Submit Button */
+body.op-v37-login-page .op-v37-login-card button[type="submit"],
+body.op-v37-login-page .op-v37-login-card input[type="submit"] {
+  height: 45px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, var(--op-ac-light) 0%, var(--op-ac) 52%, var(--op-ac-dark) 100%) !important;
+  border: 1px solid rgba(var(--op-ac-rgb), 0.60) !important;
+  color: var(--op-ac-text) !important;
+  font-weight: 800 !important;
+  font-size: 14px !important;
+  box-shadow: 0 10px 26px rgba(var(--op-ac-rgb), 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease !important;
+}
+body.op-v37-login-page .op-v37-login-card button[type="submit"]:hover,
+body.op-v37-login-page .op-v37-login-card input[type="submit"]:hover {
+  transform: translateY(-1.5px) !important;
+  filter: brightness(1.06) !important;
+  box-shadow: 0 14px 32px rgba(var(--op-ac-rgb), 0.42) !important;
+}
+
+/* Telegram Support Card */
+body.op-v37-login-page .op-v37-login-card a[href*="t.me"],
+body.op-v37-login-page .op-v37-login-card a[href*="telegram"] {
+  border-radius: 13px !important;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14) 0%, rgba(14, 165, 233, 0.05) 100%) !important;
+  border: 1px solid rgba(56, 189, 248, 0.34) !important;
+  transition: transform 0.15s ease, border-color 0.15s ease !important;
+}
+body.op-v37-login-page .op-v37-login-card a[href*="t.me"]:hover,
+body.op-v37-login-page .op-v37-login-card a[href*="telegram"]:hover {
+  transform: translateY(-1px) !important;
+  border-color: rgba(56, 189, 248, 0.60) !important;
+}

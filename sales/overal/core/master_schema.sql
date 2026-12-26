@@ -1,0 +1,147 @@
+CREATE TABLE IF NOT EXISTS tenants (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(100) NOT NULL DEFAULT '',
+  bot_token VARCHAR(100) NOT NULL,
+  bot_id BIGINT NOT NULL,
+  bot_username VARCHAR(64) NOT NULL DEFAULT '',
+  bot_name VARCHAR(128) NOT NULL DEFAULT '',
+  admin_id BIGINT NOT NULL,
+  `plan` ENUM('trial','premium') NOT NULL DEFAULT 'premium',
+  `status` ENUM('active','suspended','expired','deleted') NOT NULL DEFAULT 'active',
+  expires_at DATETIME NOT NULL,
+  webhook_secret VARCHAR(64) NOT NULL,
+  warned_3d TINYINT(1) NOT NULL DEFAULT 0,
+  warned_1d TINYINT(1) NOT NULL DEFAULT 0,
+  `note` VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_bot (bot_id),
+  KEY k_status (status, expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS panel_users (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  username VARCHAR(50) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  last_login DATETIME NULL,
+  lang VARCHAR(2) NOT NULL DEFAULT 'fa',
+  theme VARCHAR(20) NOT NULL DEFAULT '',
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_user (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+  ip VARCHAR(45) NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  last_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (ip)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS activity_log (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  tenant_id INT UNSIGNED NOT NULL DEFAULT 0,
+  `action` VARCHAR(40) NOT NULL,
+  details VARCHAR(500) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY k_tenant (tenant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS panel_tokens (
+  token_hash CHAR(64) NOT NULL,
+  tenant_id INT UNSIGNED NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (token_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS plan_categories (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `title` VARCHAR(100) NOT NULL,
+  sort INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS plans (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  category_id INT UNSIGNED NOT NULL DEFAULT 0,
+  `title` VARCHAR(100) NOT NULL,
+  days INT NOT NULL,
+  price BIGINT NOT NULL DEFAULT 0,
+  plan_type ENUM('trial','premium') NOT NULL DEFAULT 'premium',
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  sort INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS orders (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  tenant_id INT UNSIGNED NOT NULL,
+  plan_id INT UNSIGNED NOT NULL DEFAULT 0,
+  kind ENUM('create','extend') NOT NULL,
+  days INT NOT NULL,
+  amount BIGINT NOT NULL DEFAULT 0,
+  `note` VARCHAR(255) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY k_tenant (tenant_id),
+  KEY k_date (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS servers (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(100) NOT NULL,
+  host VARCHAR(255) NOT NULL,
+  port INT NOT NULL DEFAULT 22,
+  ssh_user VARCHAR(64) NOT NULL DEFAULT '',
+  ssh_pass_enc TEXT NULL,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  last_status ENUM('unknown','online','offline') NOT NULL DEFAULT 'unknown',
+  last_ping_ms INT NULL,
+  last_check DATETIME NULL,
+  last_change DATETIME NULL,
+  `note` VARCHAR(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS overal_settings (
+  k VARCHAR(64) NOT NULL,
+  v MEDIUMTEXT NULL,
+  PRIMARY KEY (k)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v50: servers that run bots (this server is node 0 and is not listed here)
+CREATE TABLE IF NOT EXISTS nodes (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(80) NOT NULL,
+  base_url VARCHAR(255) NOT NULL,
+  api_key_enc TEXT NOT NULL,
+  host VARCHAR(255) NOT NULL DEFAULT '',
+  ssh_port INT NOT NULL DEFAULT 22,
+  ssh_user VARCHAR(64) NOT NULL DEFAULT '',
+  ssh_pass_enc TEXT NULL,
+  accept_new TINYINT(1) NOT NULL DEFAULT 1,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'new',
+  last_seen DATETIME NULL,
+  synced_at DATETIME NULL,
+  info MEDIUMTEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v50: messages sent through many bots at once
+CREATE TABLE IF NOT EXISTS bcast_jobs (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  kind VARCHAR(10) NOT NULL DEFAULT 'users',
+  title VARCHAR(120) NOT NULL DEFAULT '',
+  payload MEDIUMTEXT NOT NULL,
+  targets MEDIUMTEXT NOT NULL,
+  `state` VARCHAR(12) NOT NULL DEFAULT 'scheduled',
+  send_at DATETIME NOT NULL,
+  progress MEDIUMTEXT NULL,
+  created_by VARCHAR(50) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY k_state (`state`, send_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

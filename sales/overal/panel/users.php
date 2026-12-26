@@ -1,0 +1,129 @@
+<?php
+require __DIR__ . '/includ/ui.php';
+
+handle_post(function ($a) {
+    global $botToken;
+    if ($a === 'reset_tests') {
+        $n = q("UPDATE users SET freetrial=NULL WHERE freetrial IS NOT NULL");
+        flash('ok', 'اکانت تست ' . fa_num($n) . ' کاربر ریست شد؛ همه می‌توانند دوباره تست بگیرند.');
+        return;
+    }
+    $id = post_int('id');
+    $u = q1("SELECT * FROM users WHERE id=?", 'i', $id);
+    if (!$u) throw new RuntimeException('کاربر پیدا نشد.');
+    if ($a === 'ban' || $a === 'unban') {
+        q("UPDATE users SET step=? WHERE id=?", 'si', $a === 'ban' ? 'banned' : 'none', $id);
+        flash('ok', $a === 'ban' ? 'کاربر مسدود شد.' : 'کاربر از مسدودی خارج شد.');
+    } elseif ($a === 'wallet') {
+        $amount = post_int('amount');
+        $mode = $_POST['mode'] ?? 'add';
+        $new = $mode === 'set' ? $amount : ($mode === 'sub' ? (int)$u['wallet'] - $amount : (int)$u['wallet'] + $amount);
+        if ($new < 0) throw new RuntimeException('موجودی نمی‌تواند منفی شود.');
+        q("UPDATE users SET wallet=? WHERE id=?", 'ii', $new, $id);
+        if (!empty($_POST['notify'])) {
+            tg($botToken, 'sendMessage', ['chat_id' => $u['userid'], 'text' => "💰 موجودی کیف پول شما به " . number_format($new) . " تومان تغییر کرد."]);
+        }
+        flash('ok', 'موجودی کیف پول به ' . money($new) . ' تومان تغییر کرد.');
+    } elseif ($a === 'message') {
+        $text = post_str('text', 3500);
+        if ($text === '') throw new RuntimeException('متن پیام خالی است.');
+        $r = tg($botToken, 'sendMessage', ['chat_id' => $u['userid'], 'text' => $text]);
+        flash(!empty($r['ok']) ? 'ok' : 'error', !empty($r['ok']) ? 'پیام ارسال شد.' : 'ارسال نشد: ' . ($r['description'] ?? ''));
+    }
+}, http_build_query(['s' => $_GET['s'] ?? '', 'p' => $_GET['p'] ?? 1]));
+
+$search = trim($_GET['s'] ?? '');
+[$lim, $off, $page, $per] = pg_args(50);
+$where = '1';
+$args = [];
+$types = '';
+if ($search !== '') {
+    $where = "(u.name LIKE ? OR u.username LIKE ? OR u.userid LIKE ? OR u.phone LIKE ?)";
+    $like = '%' . $search . '%';
+    $args = [$like, $like, $like, $like];
+    $types = 'ssss';
+}
+$total = (int)qv("SELECT COUNT(*) FROM users u WHERE $where", $types, ...$args);
+$rows = q("SELECT u.*, (SELECT COUNT(*) FROM orders_list o WHERE o.userid=u.userid) cnt FROM users u WHERE $where ORDER BY u.id DESC LIMIT $lim OFFSET $off", $types, ...$args);
+$banned = (int)qv("SELECT COUNT(*) FROM users WHERE step='banned'");
+$agents = (int)qv("SELECT COUNT(*) FROM users WHERE is_agent=1");
+$wallets = (int)qv("SELECT COALESCE(SUM(wallet),0) FROM users");
+
+page_head('کاربران');
+?>
+<main class="wrap">
+<section class="stats">
+  <?= stat_card('کل کاربران', fa_num((int)qv("SELECT COUNT(*) FROM users")), 'users') ?>
+  <?= stat_card('نماینده‌ها', fa_num($agents), 'check', 'ok') ?>
+  <?= stat_card('مجموع کیف پول‌ها', money($wallets), 'coin') ?>
+  <?= stat_card('مسدود', fa_num($banned), 'users', $banned ? 'off' : '') ?>
+</section>
+
+<form class="toolbar-row" method="get">
+  <input class="search" type="search" name="s" value="<?= h($search) ?>" placeholder="جستجو: نام، یوزرنیم، آیدی عددی، موبایل…">
+  <button class="btn primary">جستجو</button>
+  <span class="push"></span>
+</form>
+<div class="toolbar-row">
+  <form method="post" data-confirm="اکانت تست همه کاربران ریست شود؟ همه دوباره می‌توانند تست رایگان بگیرند."><?= csrf_field() ?><input type="hidden" name="action" value="reset_tests">
+    <button class="btn ghost sm"><?= svg(ICONS['refresh'], 15) ?> ریست اکانت‌های تست</button></form>
+  <a class="btn ghost sm" href="broadcast.php"><?= svg(ICONS['megaphone'], 15) ?> پیام همگانی</a>
+  <a class="btn ghost sm" href="user.php"><?= svg(ICONS['search'], 15) ?> جزئیات کاربر</a>
+</div>
+
+<?php if ($rows): ?>
+<section class="card table-card">
+  <?= pager_bar($total, $per, $page, ['s' => $search]) ?>
+  <table class="table">
+    <thead><tr><th>کاربر</th><th>یوزرنیم</th><th>موبایل</th><th>کیف پول</th><th>خریدها</th><th>عضویت</th><th>وضعیت</th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($rows as $u): $isBan = $u['step'] === 'banned'; ?>
+      <tr>
+        <td><a class="who" href="user.php?id=<?= h($u['userid']) ?>"><span class="avatar"><?= h(mb_substr($u['name'] ?: '?', 0, 1)) ?></span><div><b><?= h($u['name']) ?></b><div class="muted small mono"><?= h($u['userid']) ?></div></div></a></td>
+        <td class="mono"><?= $u['username'] && $u['username'] !== 'ندارد' ? '@' . h($u['username']) : '—' ?></td>
+        <td class="mono"><?= h($u['phone'] ?: '—') ?></td>
+        <td><b><?= money($u['wallet']) ?></b></td>
+        <td><?= fa_num($u['cnt']) ?></td>
+        <td class="muted small"><?= jd($u['date']) ?></td>
+        <td>
+          <span class="pill-badge <?= $isBan ? 'off' : 'on' ?>"><?= $isBan ? 'مسدود' : 'فعال' ?></span>
+          <?php if ($u['is_agent']): ?><span class="pill-badge warn">نماینده</span><?php endif; ?>
+        </td>
+        <td><div class="iacts">
+          <a class="ibtn acc" href="user.php?id=<?= h($u['userid']) ?>" title="جزئیات کامل"><?= svg(ICONS['eye'], 17) ?></a>
+          <button class="ibtn" type="button" title="کیف پول" onclick='editRow("dlgWallet",<?= json_encode(['id' => $u['id'], 'amount' => '', 'who' => $u['name']], JSON_UNESCAPED_UNICODE | JSON_HEX_APOS) ?>);document.getElementById("wName").textContent=<?= json_encode($u['name'] . ' — موجودی ' . number_format($u['wallet']), JSON_UNESCAPED_UNICODE | JSON_HEX_APOS) ?>'><?= svg(ICONS['wallet'], 17) ?></button>
+          <button class="ibtn" type="button" title="ارسال پیام" onclick='editRow("dlgMsg",<?= json_encode(['id' => $u['id']]) ?>)'><?= svg(ICONS['send'], 17) ?></button>
+          <?= $isBan ? icon_btn('unban', $u['id'], 'check', 'رفع مسدودی', 'ok') : icon_btn('ban', $u['id'], 'shield', 'مسدود کردن', 'danger', 'این کاربر مسدود شود؟') ?>
+        </div></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
+
+<?php else: ?>
+  <?= empty_state($search !== '' ? 'کاربری با این مشخصات پیدا نشد.' : 'هنوز کاربری ربات را استارت نکرده.') ?>
+<?php endif; ?>
+</main>
+
+<dialog class="sheet mini" id="dlgWallet">
+  <form method="post" class="mini-body">
+    <?= csrf_field() ?><input type="hidden" name="action" value="wallet"><input type="hidden" name="id">
+    <h3>تغییر کیف پول</h3>
+    <p class="muted small" id="wName"></p>
+    <label>نوع تغییر<select name="mode"><option value="add">افزایش</option><option value="sub">کاهش</option><option value="set">تنظیم مقدار جدید</option></select></label>
+    <label>مبلغ (تومان)<input name="amount" required inputmode="numeric" dir="ltr" oninput="fmtMoney(this)"></label>
+    <label class="check"><input type="checkbox" name="notify" value="1" checked> به کاربر اطلاع داده شود</label>
+    <div class="btn-row"><button class="btn primary">ذخیره</button><button class="btn ghost" type="button" onclick="this.closest('dialog').close()">انصراف</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet mini" id="dlgMsg">
+  <form method="post" class="mini-body">
+    <?= csrf_field() ?><input type="hidden" name="action" value="message"><input type="hidden" name="id">
+    <h3>ارسال پیام به کاربر</h3>
+    <textarea name="text" rows="5" required placeholder="متن پیام…"></textarea>
+    <div class="btn-row"><button class="btn primary">ارسال</button><button class="btn ghost" type="button" onclick="this.closest('dialog').close()">انصراف</button></div>
+  </form>
+</dialog>
+<?php page_foot();
