@@ -10,7 +10,7 @@ if [[ ! -f /etc/overal/smile-db-ready ]]; then
 fi
 install -m600 shop.json /etc/overal/shop.json
 sed -e "s/DOMAIN/$host/g" -e "s/PORTNUM/$port/g" apache.template >/etc/overal/apache.conf
-python3 tls.py
+python3 -I tls.py
 install -d -m755 www
 if [[ ! -d www/overal-bot ]]; then
     cp -R overal www/overal-bot
