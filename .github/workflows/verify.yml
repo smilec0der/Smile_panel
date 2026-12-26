@@ -1,39 +1,24 @@
-name: Verify Smile Linux build
+name: Public release check
 on:
   push:
     branches: [publish-smile-v2]
 permissions:
   contents: write
-  actions: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: a588b82c9912dc0192a21ded5c5d31bad626e3ce
+      - run: |
+          set -eo pipefail
+          curl -q -fsSL "https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-installer/smile-auto.py" > /tmp/auto
+          grep -E "^(RELEASE|ZIP_SHA) =" /tmp/auto > public.txt
+          curl -q -fsSL "https://github.com/smilec0der/Smile_panel/releases/download/v1.9.4-smile.2/Smile_panel-linux-amd64.zip" -o /tmp/release
+          sha256sum /tmp/release >> public.txt
+          grep -q "$(sha256sum /tmp/release | cut -d' ' -f1)" /tmp/auto
+      - if: always()
         run: |
-          set -euo pipefail
-          id=$(gh run list -w smile.yml -b smile-sales --commit "$SHA" --json databaseId -q '.[0].databaseId')
-          test -n "$id"
-          for i in {1..90}; do
-            state=$(gh run view "$id" --json status -q .status)
-            if [[ "$state" == completed ]]; then break; fi
-            sleep 30
-          done
-          gh run view "$id" --json conclusion,jobs -q '.conclusion, (.jobs[].steps[]|[.name,.conclusion]|@tsv)' > build-result.txt
-          if grep -qx success <(head -1 build-result.txt); then
-            artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[]|select(.name=="Smile_panel-linux-amd64")|.id')
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > Smile_panel-linux-amd64.zip
-            sha256sum Smile_panel-linux-amd64.zip >> build-result.txt
-            unzip -q Smile_panel-linux-amd64.zip -d check
-            (cd check && sha256sum -c SHA256SUMS)
-            gh release create v1.9.4-smile.2 --target "$SHA" --title "Smile_panel 1.9.4 Linux amd64 ? subscriptions" --notes "Linux panel only. Verified run $id. The Telegram store requires a separate deployment." Smile_panel-linux-amd64.zip check/vpn-ui-amd64 check/SHA256SUMS
-          else
-            gh run view "$id" --log-failed | grep -E '\.go:[0-9]+:|--- FAIL:' | cut -c1-220 | tail -20 >> build-result.txt || true
-          fi
-          git add build-result.txt
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report validation [skip ci]"
+          echo "${{ job.status }}" >> public.txt
+          git add public.txt
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report public download [skip ci]"
           git push
