@@ -1,5 +1,5 @@
 ServerRoot "/etc/overal"
-ServerName DOMAIN
+ServerName DOMAIN:PORTNUM
 Listen PORTNUM
 PidFile /run/smile-shop/httpd.pid
 DefaultRuntimeDir /run/smile-shop
