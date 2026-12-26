@@ -1,0 +1,16 @@
+failure
+Enabling module rewrite.
+To activate the new configuration, you need to run:
+  service apache2 restart
+Enabling conf smile-sales.
+To activate the new configuration, you need to run:
+  service apache2 reload
+AH00558: apache2: Could not reliably determine the server's fully qualified domain name, using 172.17.0.2. Set the 'ServerName' directive globally to suppress t
+Syntax OK
+ * Restarting Apache httpd web server apache2
+   ...fail!
+[Sat Dec 26 21:03:34.172176 2026] [ssl:warn] [pid 2305:tid 139795221710720] AH01909: 172.17.0.2:443:0 server certificate does NOT include an ID which matches the server name
+[Sat Dec 26 21:03:34.179661 2026] [ssl:warn] [pid 2306:tid 139795221710720] AH01909: 172.17.0.2:443:0 server certificate does NOT include an ID which matches the server name
+[Sat Dec 26 21:03:34.180871 2026] [mpm_event:notice] [pid 2306:tid 139795221710720] AH00489: Apache/2.4.58 (Ubuntu) OpenSSL/3.0.13 configured -- resuming normal operations
+[Sat Dec 26 21:03:34.180898 2026] [core:notice] [pid 2306:tid 139795221710720] AH00094: Command line: '/usr/sbin/apache2'
+[Sat Dec 26 21:04:06.124279 2026] [mpm_event:notice] [pid 2306:tid 139795221710720] AH00491: caught SIGTERM, shutting down
