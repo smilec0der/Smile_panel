@@ -1,0 +1,12 @@
+success
+Set up job	success
+Run actions/checkout@v4	success
+Run actions/setup-go@v5	success
+Validate source and runner	success
+Build panel and embedded daemons	success
+Verify subscriptions and WireGuard limits	success
+Run actions/upload-artifact@v4	success
+Post Run actions/setup-go@v5	success
+Post Run actions/checkout@v4	success
+Complete job	success
+a8e39b6265c476fb61b9b1f0a05ab40cc251913afb2a04a533c3cc2015dd88f0  Smile_panel-linux-amd64.zip
