@@ -1,0 +1,48 @@
+ServerRoot "/etc/overal"
+ServerName DOMAIN
+Listen PORTNUM
+PidFile /run/smile-shop/httpd.pid
+DefaultRuntimeDir /run/smile-shop
+LoadModule mpm_prefork_module /usr/lib/apache2/modules/mod_mpm_prefork.so
+LoadModule authz_core_module /usr/lib/apache2/modules/mod_authz_core.so
+LoadModule dir_module /usr/lib/apache2/modules/mod_dir.so
+LoadModule mime_module /usr/lib/apache2/modules/mod_mime.so
+LoadModule rewrite_module /usr/lib/apache2/modules/mod_rewrite.so
+LoadModule ssl_module /usr/lib/apache2/modules/mod_ssl.so
+LoadModule php_module /usr/lib/apache2/modules/libphp8.3.so
+User www-data
+Group www-data
+TypesConfig /etc/mime.types
+DirectoryIndex index.php index.html
+ServerTokens Prod
+ServerSignature Off
+TraceEnable Off
+StartServers 1
+MinSpareServers 1
+MaxSpareServers 2
+MaxRequestWorkers 4
+MaxConnectionsPerChild 250
+KeepAliveTimeout 2
+Timeout 90
+ErrorLog /var/log/smile-shop/error.log
+SSLEngine on
+SSLProtocol -all +TLSv1.2 +TLSv1.3
+SSLCertificateFile /etc/overal/tls/active/cert.pem
+SSLCertificateKeyFile /etc/overal/tls/active/key.pem
+DocumentRoot /opt/smile-shop/www
+<Directory />
+ Require all denied
+ AllowOverride None
+</Directory>
+<Directory /opt/smile-shop/www/overal-bot>
+ Options FollowSymLinks
+ AllowOverride All
+ Require all granted
+ php_admin_flag display_errors Off
+ php_admin_flag session.cookie_secure On
+ php_admin_flag session.cookie_httponly On
+ php_admin_value memory_limit 96M
+ <FilesMatch "\.php$">
+  SetHandler application/x-httpd-php
+ </FilesMatch>
+</Directory>

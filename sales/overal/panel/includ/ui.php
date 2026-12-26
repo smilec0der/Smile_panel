@@ -126,7 +126,7 @@ const PANEL_NAV = [
         'volume.php' => ['حجم و زمان اضافه', 'volume'], 'pays.php' => ['پرداخت‌ها', 'pay'], 'gateways.php' => ['درگاه‌های پرداخت', 'card'], 'aireceipt.php' => ['تأیید هوشمند رسید', 'shield'],
         'discount.php' => ['کد تخفیف', 'tag'], 'offers.php' => ['تخفیف ویژه و شگفت‌انگیز', 'bolt'], 'gift.php' => ['هدیه', 'gift'], 'ready.php' => ['کانفیگ آماده', 'box'], 'software.php' => ['نرم‌افزارها', 'app']]],
     ['bot', 'ربات', ['broadcast.php' => ['پیام همگانی', 'megaphone'], 'botsettings.php' => ['تنظیمات ربات', 'sliders'], 'flags.php' => ['وضعیت دکمه‌ها', 'sliders'],
-        'texts.php' => ['متن‌های ربات', 'text'], 'welcome.php' => ['پیام خوشامد', 'chat'], 'guide.php' => ['آموزش اتصال', 'app'], 'happ.php' => ['اتصال آیفون (Happ)', 'app'], 'buttons.php' => ['ظاهر دکمه‌ها', 'brush'], 'miniui.php' => ['ظاهر مینی‌اپ', 'phone'], 'minitheme.php' => ['تم مینی‌اپ', 'brush']]],
+        'texts.php' => ['متن‌های ربات', 'text'], 'welcome.php' => ['پیام خوشامد', 'chat'], 'guide.php' => ['آموزش اتصال', 'app'], 'happ.php' => ['اتصال آیفون (Happ)', 'app'], 'buttons.php' => ['ظاهر دکمه‌ها', 'brush'], 'certificate.php' => ['گواهی دامنه', 'lock'], 'miniui.php' => ['ظاهر مینی‌اپ', 'phone'], 'minitheme.php' => ['تم مینی‌اپ', 'brush']]],
     ['sys', 'سیستم', ['backup.php' => ['بکاپ', 'backup'], 'settings.php' => ['تنظیمات پنل', 'gear']]],
 ];
 
@@ -504,6 +504,7 @@ const OV_SUPPORT_HANDLE = '@OveralTeam';
 const OV_SUPPORT_URL = 'https://t.me/OveralTeam';
 const OV_LOCKED = [
     'minitheme.php' => ['تم مینی‌اپ', '🎨'],
+    'certificate.php' => ['گواهی دامنه', '🔐'],
     'miniui.php'    => ['ظاهر مینی‌اپ', '📱'],
     'buttons.php'   => ['ظاهر دکمه‌ها', '🔘'],
     'texts.php'     => ['متن‌های ربات', '✍️'],
