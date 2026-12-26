@@ -16,26 +16,29 @@ jobs:
           docker exec -i web bash > /tmp/testlog 2>&1 <<'EOS'
           set -ex
           export DEBIAN_FRONTEND=noninteractive
-          apt-get update -qq
-          apt-get install -y -qq apache2 ssl-cert ca-certificates
-          a2enmod ssl
-          a2ensite default-ssl
-          apache2ctl configtest
-          cd /tmp/sales
-          sed -i '/^systemctl is-active/d;s/^systemctl enable --now mariadb cron/service mariadb start/;s/^systemctl restart apache2/apache2ctl start/;s/curl -/curl -k -/g;/^php activate.php/d' install.sh
-          bash install.sh https://localhost
+          mv /tmp/sales /opt/smile-shop
+          cd /opt/smile-shop
+          sed -i 's/^systemctl enable --now mariadb cron/service mariadb start/' packages.sh
+          bash packages.sh
+          mkdir -p /run/smile-shop /var/log/smile-shop /etc/systemd/system
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout /tmp/key -out /usr/local/share/ca-certificates/shop.crt
+          update-ca-certificates
+          echo '{"host":"localhost","cert":"/usr/local/share/ca-certificates/shop.crt","key":"/tmp/key"}' > shop.json
+          sed -i '/^systemctl daemon/d;s|^systemctl enable.*|/usr/sbin/apache2 -f /etc/overal/apache.conf -k start; sleep 1|' setup.sh
+          bash setup.sh localhost 8443
+          php -l overal/panel/certificate.php
           php tests/bridge.php
           mariadb smile_master -e "INSERT INTO tenants(id,title,bot_token,bot_id,bot_username,bot_name,admin_id,plan,status,expires_at,webhook_secret) VALUES(1,'Smile','dummy',1,'test','test',1,'premium','active','2099-12-31','fixture')"
-          curl -kfsS https://localhost/overal-bot/t/1/settings/miniapp.php -o /tmp/page
+          curl -kfsS https://localhost:8443/overal-bot/t/1/settings/miniapp.php -o /tmp/page
           grep smileBadges /tmp/page
-          curl -kfsS https://localhost/overal-bot/t/1/assets/smile/wg.png -o /dev/null
-          test "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost/overal-bot/t/1/bot.php)" = 403
+          curl -kfsS https://localhost:8443/overal-bot/t/1/assets/smile/wg.png -o /dev/null
+          test "$(curl -ks -o /dev/null -w '%{http_code}' https://localhost:8443/overal-bot/t/1/bot.php)" = 403
           EOS
       - if: always()
         run: |
           echo "${{ job.status }}" > apache.txt
-          tail -12 /tmp/testlog | cut -c1-160 >> apache.txt
-          docker exec web tail -5 /var/log/apache2/error.log | cut -c1-180 >> apache.txt || true
+          tail -16 /tmp/testlog | cut -c1-160 >> apache.txt
+          docker exec web tail -5 /var/log/smile-shop/error.log | cut -c1-180 >> apache.txt || true
           git add apache.txt
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Report web checks [skip ci]"
           git push
