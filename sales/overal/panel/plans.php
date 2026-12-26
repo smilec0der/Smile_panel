@@ -242,8 +242,8 @@ page_head('پلن‌ها');
       <label>قیمت (تومان)<input name="price" required inputmode="numeric" dir="ltr" oninput="fmtMoney(this)" placeholder="0"></label>
       <label>حجم (گیگ، ۰ = نامحدود)<input name="volume" inputmode="decimal" dir="ltr" value="50"></label>
       <label>مدت (روز، ۰ = نامحدود)<input name="days" inputmode="decimal" dir="ltr" value="30"></label>
-      <label>تعداد کاربر همزمان<input name="limitip" inputmode="numeric" dir="ltr" value="1"></label>
-      <label>پروتکل<select name="protocol"><option value="vless">vless</option><option value="vmess">vmess</option><option value="trojan">trojan</option><option value="wireguard">wireguard (فایل .conf)</option></select></label>
+      <label>تعداد کاربر همزمان<input <?= $tab==="shared" ? 'type="number" min="1" max="3" required' : "" ?> name="limitip" inputmode="numeric" dir="ltr" value="1"></label>
+      <label <?= $tab==="shared" ? "hidden" : "" ?>>پروتکل<select name="protocol"><option value="vless">vless</option><option value="vmess">vmess</option><option value="trojan">trojan</option><option value="wireguard">wireguard (فایل .conf)</option></select></label>
       <label>نوع شبکه<select name="type"><option>tcp</option><option>ws</option><option>grpc</option><option>httpupgrade</option><option>splithttp</option><option>udp</option><option>kcp</option><option>http</option><option>quic</option></select></label>
       <label class="ov-inb-raw-lbl shared-only">آیدی سطر اینباند در پنل<?= $tab === 'rahgozar' ? ' <small class="muted">(اختیاری — اگر بزنید، اکانت روی همین اینباند ساخته می‌شود)</small>' : '' ?><input name="inbound_id" inputmode="numeric" dir="ltr"></label>
 <?php if($tab==='shared'): ?>

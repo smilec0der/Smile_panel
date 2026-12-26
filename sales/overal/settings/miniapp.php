@@ -778,11 +778,12 @@ h2 button{font-size:12.5px;color:var(--c2);font-weight:800}
 <style>
 @font-face{font-family:Orbit;src:url(../assets/smile/space.ttf)}
 @font-face{font-family:VazSmile;src:url(../assets/smile/smile.woff2)}
-:root,body{--c1:#9044ff!important;--c2:#ff881f!important}
+<?php if($MINI_UI['theme']==='smile' && $MINI_UI['mode']!=='light'): ?>
 body,body button,body input,body .num{font-family:Orbit,VazSmile,sans-serif!important}
 body{background:radial-gradient(ellipse at 95% 0%,#44157b,transparent 58%),radial-gradient(ellipse at 0% 85%,#572411,transparent 45%),#0c0819!important;background-attachment:fixed!important;color:#fff}
 body .glass{background:linear-gradient(125deg,#25193df7,#140d22ed);border:1px solid #af79ff45;color:#fff}
 body .plan.on{border-color:#ff922b;box-shadow:0 0 18px #ff832630}
+<?php endif; ?>
 .sm-brand,.sm-icons{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;text-shadow:0 2px 9px #954fff}
 .sm-brand{padding:16px;font-size:21px;font-weight:700;direction:ltr}
 .sm-brand img{border-radius:14px;box-shadow:0 0 22px #8735ff88;animation:smFloat 4s ease-in-out infinite}
