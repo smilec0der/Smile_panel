@@ -124,6 +124,9 @@ def upgrade(unit,exe,db,ports,new,backup):
     backup_copy(exe,old)
     st = exe.stat()
     os.chown(old,st.st_uid,st.st_gid)
+    restore = new.parent/"restore"
+    backup_copy(old,restore)
+    os.chown(restore,st.st_uid,st.st_gid)
     new.chmod(st.st_mode & 0o777)
     os.chown(new,st.st_uid,st.st_gid)
     (backup/"paths.txt").write_text(f"{unit}\n{exe}\n{db}\n")
@@ -159,8 +162,6 @@ def upgrade(unit,exe,db,ports,new,backup):
         print("Restoring original service. Database will not be overwritten.",flush=True)
         if swapped:
             subprocess.run(["systemctl","stop",unit],check=True)
-            restore=backup/"restore"
-            os.link(old,restore)
             os.replace(restore,exe)
         subprocess.run(["systemctl","start",unit],check=True)
         raise
