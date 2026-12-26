@@ -1,0 +1,23 @@
+name: Publish verified Smile build
+on:
+  push:
+    branches: [publish-smile-v1]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Verify the tested artifact and publish it unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/17930060147/zip" > Smile_panel-linux-amd64.zip
+          echo "3ac48bad7d50f694fc4f6e07c8d82408ddf536bcad5919e291c7d803deec0aea  Smile_panel-linux-amd64.zip" | sha256sum -c -
+          unzip -q Smile_panel-linux-amd64.zip
+          sha256sum -c SHA256SUMS
+          gh release create v1.9.4-smile.1 --target d3545082a3327d2d693d085257a5e43bbf291cb3 --title 'Smile_panel 1.9.4 ? Linux amd64' --notes 'Verified build from run 51990293565. For upgrades use the pinned smile-auto.py in the smile-installer branch. Archive SHA256 3ac48bad7d50f694fc4f6e07c8d82408ddf536bcad5919e291c7d803deec0aea' Smile_panel-linux-amd64.zip vpn-ui-amd64 SHA256SUMS
