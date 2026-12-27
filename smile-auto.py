@@ -5,8 +5,8 @@ from contextlib import closing
 from pathlib import Path
 
 REPO = "smilec0der/Smile_panel"
-RELEASE = "v1.9.4-smile.2"
-ZIP_SHA = "a8e39b6265c476fb61b9b1f0a05ab40cc251913afb2a04a533c3cc2015dd88f0"
+RELEASE = "v1.9.4-smile.3"
+ZIP_SHA='132d07a679d37899f6044d415fd87e23706741ca0b747a83e1b6b7a58003ab30'
 
 def require(ok, msg):
     if not ok:
@@ -84,6 +84,19 @@ def snapshot(db):
         return {t:c.execute("SELECT count(*) FROM "+t).fetchone()[0] for t in
                 ("inbounds","accounts","account_inbounds","client_traffics") if t in tables}
 
+def verify_memberships(before, live):
+    # Compare keys without loading all customers into RAM or logging private identifiers.
+    with closing(sqlite3.connect(live.as_uri()+"?mode=ro",uri=True,timeout=12)) as c:
+        c.execute("ATTACH DATABASE ? AS prior",(before.as_uri()+"?mode=ro",))
+        c.execute("PRAGMA query_only=ON")
+        c.execute("PRAGMA temp_store=FILE")
+        for table, fields in [("accounts","email,sub_id"),("account_inbounds","account_id,inbound_id"),("inbounds","id,protocol")]:
+            columns={r[1] for r in c.execute("PRAGMA prior.table_info("+table+")")}
+            if not set(fields.split(",")) <= columns:
+                continue
+            query=f"SELECT {fields} FROM prior.{table} EXCEPT SELECT {fields} FROM main.{table} LIMIT 1"
+            require(c.execute(query).fetchone() is None,"Existing records missing or changed: "+table)
+
 def download(tmp):
     url = f"https://github.com/{REPO}/releases/download/{RELEASE}/Smile_panel-linux-amd64.zip"
     archive = tmp/"panel.zip"
@@ -152,6 +165,7 @@ def upgrade(unit,exe,db,ports,new,backup):
         time.sleep(5)
         require(ready(unit,exe,db,ports),"Service not stable")
         after = snapshot(db)
+        verify_memberships(backup/db.name,db)
         require(db_id==(db.stat().st_dev,db.stat().st_ino) and all(after.get(t,-1)>=n for t,n in counts.items()),"Data check failed")
     except BaseException:
         print("Restoring original service. Database will not be overwritten.",flush=True)
