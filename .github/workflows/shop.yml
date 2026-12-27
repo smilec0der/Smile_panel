@@ -31,7 +31,7 @@ jobs:
           sys.path.insert(0,'sales')
           import standalone as s
           import tarfile
-          s.fetch(s.BASE+s.ARCHIVE,s.SHA,'/tmp/store.tar.gz')
+          s.fetch(s.BASE+s.ARCHIVE,s.SHA,s.Path('/tmp/store.tar.gz'))
           with tarfile.open('/tmp/store.tar.gz') as z:z.extractall('/tmp',filter='data')
           shutil.copytree('/tmp/sales',s.ROOT,dirs_exist_ok=True)
           s.prepare(s.ROOT)
