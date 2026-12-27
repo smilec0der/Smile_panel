@@ -22,3 +22,11 @@ with tarfile.open(sys.argv[1]) as archive:
 payload=base64.b64encode(zlib.compress(json.dumps(manifest,sort_keys=True).encode(),9)).decode()
 Path(sys.argv[2]).write_text((src/'refresh.py').read_text().replace("PAYLOAD=''","PAYLOAD='"+payload+"'"),newline='\n')
 print('Packaged',len(manifest),'changes')
+
+if len(sys.argv)>3:
+    code=(src/'complete.py').read_text()
+    for key,p in [('SHOP_SOURCE',src/'standalone.py'),('PATCH_SOURCE',Path(sys.argv[2]))]:
+        value=base64.b64encode(zlib.compress(p.read_bytes().replace(b'\r\n',b'\n'),9)).decode()
+        code=code.replace(key+"=''",key+"='"+value+"'")
+    compile(code,'Smile.py','exec')
+    Path(sys.argv[3]).write_text(code,newline='\n')

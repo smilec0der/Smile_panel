@@ -1259,7 +1259,7 @@ function bind(){
     if(D.preview){toast('این فقط پیش‌نمایش است؛ خرید انجام نمی‌شود.');return;}
     var n=$('#rname');if(n){B.name=n.value.trim();if(!/^[a-z]+[0-9]+$/.test(B.name)){hap('error');toast('اسم سرویس: حروف انگلیسی کوچک و بعد عدد، مثل ali123');n.focus();return;}}
     el.classList.add('busy');
-    startCheckout('selectPlan'+p.id+'_'+c.id+'_none',{name:B.name,title:'تکمیل خرید',rows:[['لوکیشن',(s.flag||'')+' '+s.title],['پلن',c.title+' · '+p.title],['حجم و زمان',(p.vol>0?fa(p.vol)+' گیگ':'نامحدود')+' · '+(p.days>0?fa(p.days)+' روز':'نامحدود')]]})
+    startCheckout('selectPlan'+p.id+'_'+c.id+'_none',{name:B.name,title:'تکمیل خرید',rows:[['لوکیشن',s.title],['پلن',c.title+' · '+p.title],['حجم و زمان',(p.vol>0?fa(p.vol)+' گیگ':'نامحدود')+' · '+(p.days>0?fa(p.days)+' روز':'نامحدود')]]})
       .then(function(){el.classList.remove('busy');});});
   on('[data-m]',function(el){hap('sel');C.sel=+el.dataset.m;if(C.methods[C.sel].kind==='transfer')return openTransfer();repaint();});
   on('[data-disc]',function(el){var v=($('#dcode').value||'').trim();if(!v){toast('کد تخفیف رو وارد کن.');return;}el.classList.add('busy');var base=C.base||C.pay.price;

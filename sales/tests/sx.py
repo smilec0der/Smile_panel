@@ -4,9 +4,10 @@ from pathlib import Path
 class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers['content-length']))
+        if self.path.startswith('http://') and 'deleteWebhook' in self.path:Path('/tmp/proxied').touch()
         self.send_response(200);self.end_headers()
         if 'getChatMember' in self.path and Path('/tmp/leave').exists():self.wfile.write(b'{"ok":true,"result":{"status":"left"}}');return
-        self.wfile.write(b'{"ok":true,"result":{"message_id":100,"status":"administrator"}}')
+        self.wfile.write(b'{"ok":true,"result":{"id":7,"message_id":100,"status":"administrator"}}')
 server=ThreadingHTTPServer(('127.0.0.1',11346),Mock)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 def run(*a):return subprocess.check_output(a,text=True).strip()
@@ -28,6 +29,11 @@ def api(act,*fields):
     text=run('curl','-sS','https://shop.example.org:88/overal-bot/t/1/settings/miniapp.php?api=1','-F','a='+act,'-F','hash=receipt1','-F','initData='+urllib.parse.urlencode(p),*fields)
     print(text[:250])
     return json.loads(text)
+db("SET sql_mode='';INSERT INTO server_info (id,title,ucount,active,state) VALUES(91,'IRAN',90,1,1);INSERT INTO server_categories(id,title,parent,active) VALUES(92,'WG',0,1);INSERT INTO server_plans(catid,server_id,title,protocol,days,volume,price,active,limitip,smile_protocols,smile_mini) VALUES(92,91,'test','wg-c',7,50,50000,1,2,'wg-c',1)")
+plan=api('catalog')['servers'][0]['cats'][0]['plans'][0]
+assert plan['ip']==2 and plan['group']['icon']=='wg.png' and plan['group']['key']=='92-wg-c-7'
+run('php','-r',"require '/opt/smile-shop/overal/core/master.php';sxSetTransport(['mode'=>'poll','proxy'=>'http://127.0.0.1:11346'],tenant_get(1));sxSetTransport(['mode'=>'webhook','proxy'=>''],tenant_get(1));")
+assert Path('/tmp/proxied').exists()
 Path('/tmp/leave').touch()
 assert api('sxCard')['join']=='https://t.me/SmileXray'
 Path('/tmp/leave').unlink()
