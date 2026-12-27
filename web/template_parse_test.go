@@ -46,7 +46,7 @@ func TestAllTemplatesParseAndProtocolFormsDefined(t *testing.T) {
             var out bytes.Buffer
             data:=map[string]any{"title":"settings","base_path":"/test/","perms":map[string]bool{"superAdmin":owner}}
             if err:=tpl.ExecuteTemplate(&out,page,data);err!=nil{t.Fatal(page,err)}
-            if strings.Contains(out.String(),"/test/panel/shop")!=owner{t.Fatal(page,"shop navigation")}
+            if strings.Contains(strings.ReplaceAll(out.String(),"\\/","/"),"/test/panel/shop")!=owner{t.Fatal(page,"shop navigation")}
             if page=="settings.html" && strings.Contains(out.String(),"ساخت API Token")!=owner{t.Fatal("API Token visibility")}
         }
     }
@@ -120,7 +120,7 @@ func TestSidebarLogoSrcResolves(t *testing.T) {
 	// JS-escapes the dynamic base_path (/ -> \/); the browser un-escapes it at
 	// parse time. Normalise before matching.
 	out := strings.ReplaceAll(buf.String(), `\/`, "/")
-	if !strings.Contains(out, "/test/assets/img/logo.png") {
+	if !strings.Contains(out, "/test/assets/img/smile.jpg") {
 		t.Errorf("logo src not resolved with base_path (nil-data bug?); output:\n%s", out)
 	}
 	if strings.Contains(out, "<no value>") {
