@@ -89,8 +89,14 @@ fi
 # apk archives. Point pkg-config at our static GnuTLS in /usr/local and force
 # --static so gnutls.pc emits its whole transitive static graph (nettle/gmp/…).
 cd /tmp
+if [ "$OCSERV_VER" = "1.3.0" ]; then
+    wget -nv -T 90 -t 4 "https://deb.debian.org/debian/pool/main/o/ocserv/ocserv_1.3.0.orig.tar.xz" -O ocserv-1.3.0.tar.xz ||
+        wget -nv -T 90 -t 4 "https://www.infradead.org/ocserv/download/ocserv-1.3.0.tar.xz" -O ocserv-1.3.0.tar.xz
+    echo "5c562c3ea1032065ef43d6075e5722f94ce6a7a780d6a2b4c6d54c1ce3921965  ocserv-1.3.0.tar.xz" | sha256sum -c -
+else
 wget -q "https://www.infradead.org/ocserv/download/ocserv-${OCSERV_VER}.tar.xz" \
   || wget -q "https://ftp.infradead.org/pub/ocserv/ocserv-${OCSERV_VER}.tar.xz"
+fi
 tar xf "ocserv-${OCSERV_VER}.tar.xz"
 cd "ocserv-${OCSERV_VER}"
 
@@ -153,10 +159,16 @@ ls -lh /out/ocserv
 # while musl's resolver is self-contained, so looking up the remote gateway keeps
 # working on a host whose libc we know nothing about.
 cd /tmp
+if [ "$OPENCONNECT_VER" = "9.21" ]; then
+    wget -nv -T 90 -t 4 "https://deb.debian.org/debian/pool/main/o/openconnect/openconnect_9.21.orig.tar.gz" -O openconnect-9.21.tar.gz ||
+        wget -nv -T 90 -t 4 "https://www.infradead.org/openconnect/download/openconnect-9.21.tar.gz" -O openconnect-9.21.tar.gz
+    echo "5b32369467db6e5f317aa1ed12cfcbb81ed00bdbc765450b6bfcbdc300944a58  openconnect-9.21.tar.gz" | sha256sum -c -
+else
 source_file="openconnect-$OPENCONNECT_VER.tar.gz"
 wget -4 -nv -T 90 -t 4 "https://www.infradead.org/openconnect/download/$source_file" -O "$source_file" ||
     wget -4 -nv -T 90 -t 4 "https://ftp.infradead.org/pub/openconnect/$source_file" -O "$source_file" ||
     wget -nv -T 90 -t 4 "https://www.infradead.org/openconnect/download/$source_file" -O "$source_file"
+fi
 tar xf "openconnect-${OPENCONNECT_VER}.tar.gz"
 cd "openconnect-${OPENCONNECT_VER}"
 
