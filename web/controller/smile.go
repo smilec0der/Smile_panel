@@ -16,6 +16,7 @@ import (
  "time"
 
  "github.com/gin-gonic/gin"
+ "github.com/mhsanaei/3x-ui/v2/web/session"
  "github.com/mhsanaei/3x-ui/v2/database"
  "github.com/mhsanaei/3x-ui/v2/database/model"
  "github.com/mhsanaei/3x-ui/v2/web/service"
@@ -33,6 +34,7 @@ type smileRow struct {
  Total int64 `json:"total"`
 }
 type smileReport struct {
+ Manage bool `json:"manage"`
  Version int `json:"version"`
  Rows []smileRow `json:"rows"`
 }
@@ -76,10 +78,11 @@ func smilePeerAPI(c *gin.Context){
  c.Header("Cache-Control","no-store")
  token,ok:=strings.CutPrefix(c.GetHeader("Authorization"),"Bearer ")
  if !ok || len(token)!=64 {c.AbortWithStatus(404);return}
- var count int64
- if database.GetDB().Model(&model.SmilePeer{}).Where("incoming = ? AND secret = ?",true,smileDigest(token)).Count(&count).Error!=nil || count!=1 {c.AbortWithStatus(404);return}
+ var grant model.SmilePeer
+ if database.GetDB().Model(&model.SmilePeer{}).Where("incoming = ? AND secret = ?",true,smileDigest(token)).First(&grant).Error!=nil {c.AbortWithStatus(404);return}
  report,e:=smileLocal()
  if e!=nil{c.AbortWithStatus(503);return}
+ report.Manage=grant.Manage
  c.JSON(200,report)
 }
 
@@ -90,6 +93,11 @@ func smileRoutes(g,api *gin.RouterGroup){
   if c.Request.Method=="POST" && c.GetHeader("X-Smile-Action")!="1" {c.AbortWithStatus(403);return}
   c.Next()
  })
+ remote:=g.Group("/panel/smile/v1/manage",smilePrincipal)
+ NewInboundController(remote.Group("/inbounds"))
+ remote.POST("/defaults",(&SettingController{}).getDefaultSettings)
+ admin.GET("/manage/:peer/*path",smileForward)
+ admin.POST("/manage/:peer/*path",smileForward)
  admin.GET("/peers",func(c *gin.Context){
   var list []model.SmilePeer
   e:=database.GetDB().Order("id").Find(&list).Error
@@ -101,6 +109,8 @@ func smileRoutes(g,api *gin.RouterGroup){
   p:=model.SmilePeer{Name:name,Incoming:c.PostForm("mode")=="issue"}
   issued:=""
   if p.Incoming{
+   p.Manage=c.PostForm("scope")=="manage"
+   p.IssuerID=session.GetLoginUser(c).Id
    var b [32]byte
    if _,err:=rand.Read(b[:]);err!=nil{jsonObj(c,nil,err);return}
    issued=hex.EncodeToString(b[:])
@@ -111,7 +121,7 @@ func smileRoutes(g,api *gin.RouterGroup){
    if e!=nil{jsonObj(c,nil,e);return}
    p.Secret=strings.TrimSpace(c.PostForm("token"))
    if _,err:=hex.DecodeString(p.Secret);err!=nil || len(p.Secret)!=64{jsonObj(c,nil,errors.New("توکن نامعتبر"));return}
-   if _,e=smileRemote(c.Request.Context(),p);e!=nil{jsonObj(c,nil,e);return}
+   r,e:=smileRemote(c.Request.Context(),p);if e!=nil{jsonObj(c,nil,e);return};p.Manage=r.Manage
   }
   if database.GetDB().Create(&p).Error!=nil{jsonObj(c,nil,errors.New("ذخیره نشد. تکراری بودن توکن را بررسی کنید"));return}
   jsonObj(c,issued,nil)

@@ -47,13 +47,14 @@
  <a-input dir="ltr" v-model="address" placeholder="https://node.example.com:2053/path/"/>
  <a-input type="password" dir="ltr" autocomplete="off" v-model="token" placeholder="API Token"/>
  <a-button type="primary" :loading="saving" @click="save('connect')">آزمایش و افزودن نود</a-button>
- <div class="sm-tools" v-for="p in peers.slice(1)" :key="p.id"><span>[[p.name]]</span><a :href="p.address+'/panel/inbounds'" target="_blank" rel="noopener noreferrer">مدیریت در مقصد ↗</a><a-button type="link" @click="remove(p)">قطع اتصال</a-button></div>
+ <div class="sm-tools" v-for="p in peers.slice(1)" :key="p.id"><span>[[p.name]]</span><a v-if="p.manage" :href="'{{ .base_path }}panel/nodes/'+p.id+'/inbounds'">مدیریت اینباندها</a><a :href="p.address+'/panel/inbounds'" target="_blank" rel="noopener noreferrer">مدیریت در مقصد ↗</a><a-button type="link" @click="remove(p)">قطع اتصال</a-button></div>
  </article>
- <article><h3>توکن‌های این سرور</h3><p>توکن فقط اجازهٔ مشاهدهٔ آمار و فهرست ورودی‌های محلی را می‌دهد. مقدار کامل یک بار نمایش داده می‌شود.</p>
+ <article><h3>توکن‌های این سرور</h3><p>دسترسی مدیریت امکان مشاهدهٔ اطلاعات اتصال، تغییر یا حذف ورودی‌ها و مشتریان این نود را می‌دهد. مقدار کامل یک بار نمایش داده می‌شود.</p>
  <a-input v-model="label" placeholder="نام دریافت‌کننده"/>
+ <a-checkbox v-model="manage">مدیریت اینباند و مشتری‌ها (پیش‌فرض فقط مشاهده)</a-checkbox>
  <a-button icon="key" :loading="saving" @click="save('issue')">ساخت API Token</a-button>
  <div v-if="issued"><textarea dir="ltr" readonly @focus="$event.target.select()" :value="issued"></textarea><a-button @click="issued=''">بستن</a-button></div>
- <div class="sm-tools" v-for="p in keys" :key="p.id"><span>[[p.name]]</span><a-button type="link" @click="remove(p)">لغو توکن</a-button></div>
+ <div class="sm-tools" v-for="p in keys" :key="p.id"><span>[[p.name]] · [[p.manage?'مدیریت':'مشاهده']]</span><a-button type="link"  @click="remove(p)">لغو توکن</a-button></div>
  </article></div>
 </template>
 </div>
@@ -72,7 +73,7 @@ async function smRequest(path,body){
 const app=new Vue({
  el:'#app',delimiters:['[[',']]'],mixins:[MediaQueryMixin],
  data:{themeSwitcher,pageClass:'sm-page',pageTitle:backupPage?'پشتیبان و بازیابی':'مدیریت نودها',backup:backupPage,
- peers:[],keys:[],selected:null,name:'',token:'',label:'',issued:'',address:'',q:'',busy:false,saving:false,archive:null,confirmText:'',saved:''},
+ peers:[],keys:[],selected:null,name:'',token:'',label:'',manage:false,issued:'',address:'',q:'',busy:false,saving:false,archive:null,confirmText:'',saved:''},
  computed:{rows(){return this.peers.filter(p=>this.selected===null||p.id===this.selected).flatMap(p=>p.rows.map(r=>({...r,source:p.id,node:p.name}))).filter(r=>[r.node,r.name,r.port,r.protocol].join(' ').toLowerCase().includes(this.q.trim().toLowerCase()))}},
  methods:{
  gb(n){return (n/1073741824).toFixed(2)+' GB'},
@@ -90,8 +91,8 @@ const app=new Vue({
  },
  async save(mode){
  if(this.busy)return;this.saving=true;
- try{const value=await smRequest('save',{mode,name:mode==='issue'?this.label:this.name,address:mode==='issue'?'':this.address,token:mode==='issue'?'':this.token});
- if(mode==='issue'){this.issued=value;this.label=''}else{this.address=this.name=this.token=''}
+ try{const value=await smRequest('save',{mode,scope:this.manage?'manage':'read',name:mode==='issue'?this.label:this.name,address:mode==='issue'?'':this.address,token:mode==='issue'?'':this.token});
+ if(mode==='issue'){this.issued=value;this.label='';this.manage=false}else{this.address=this.name=this.token=''}
  await this.load()}catch(e){this.$message.error(e.message)}finally{this.saving=false}
  },
  async remove(p){if(this.busy||!confirm('لغو دسترسی '+p.name+'؟'))return;

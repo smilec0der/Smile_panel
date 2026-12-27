@@ -74,6 +74,11 @@ func GetLoginUser(c *gin.Context) *model.User {
 	return user
 }
 
+// UseNodePrincipal scopes an already verified node token to this request.
+func UseNodePrincipal(c *gin.Context, user *model.User) {
+ c.Set(loginUserCtxKey,user)
+}
+
 func loadLoginUser(c *gin.Context) *model.User {
 	id := loginUserId(c)
 	if id == 0 {

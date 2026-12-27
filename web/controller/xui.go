@@ -42,6 +42,7 @@ func (a *XUIController) initRouter(g *gin.RouterGroup) {
 	g.GET("/settings", requirePerm(model.PermPanelSettings), a.settings)
 	g.GET("/xray", requirePerm(model.PermXraySettings), a.xraySettings)
 	g.GET("/core", requirePerm(model.PermCoreSettings), a.coreSettings)
+	g.GET("/nodes/:peer/inbounds",requireSuperAdmin(),a.inbounds)
 	g.GET("/nodes", requireSuperAdmin(), func(c *gin.Context) { html(c, "smile.html", "menu.inbounds", nil) })
 	g.GET("/backup", requireSuperAdmin(), func(c *gin.Context) { html(c, "smile.html", "menu.settings", nil) })
 	g.GET("/admins", requireSuperAdmin(), a.admins)
@@ -95,8 +96,14 @@ func (a *XUIController) inbounds(c *gin.Context) {
 	if err != nil {
 		legacyForm = false
 	}
-	html(c, "inbounds.html", "pages.inbounds.title", gin.H{
-		"legacyInboundForm": legacyForm,
+	var node model.SmilePeer
+ if c.Param("peer")!="" {
+  var ok bool
+  node,ok=smilePeer(c)
+  if !ok{return}
+ }
+ html(c, "inbounds.html", "pages.inbounds.title", gin.H{
+		"legacyInboundForm": legacyForm,"smileNodeId":node.ID,"smileNodeName":node.Name,
 	})
 }
 

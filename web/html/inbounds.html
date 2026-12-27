@@ -3,6 +3,9 @@
 
 {{ template "page/body_start" .}}
 {{template "page/shell_start" . }}
+{{if .smileNodeId}}
+<div class="sm-head" style="margin-bottom:16px" dir="rtl"><strong v-text="pageTitle"></strong><span>تغییرات فقط روی نود انتخابی اعمال می‌شوند</span><a-button href="{{ .base_path }}panel/nodes">بازگشت به نودها</a-button></div>
+{{end}}
       <a-spin :spinning="loadingStates.spinning" :delay="500"
         tip='{{ i18n "loading"}}' size="large">
         <transition name="list" appear>
@@ -632,6 +635,20 @@
       </a-spin>
 {{template "page/shell_end" . }}
 {{template "page/body_scripts" .}}
+<script>
+const smileRemoteId = Number('{{.smileNodeId}}') || 0;
+const smilePrefix = '/panel/api/smile/manage/'+smileRemoteId;
+if(smileRemoteId){
+ axios.interceptors.request.use(config=>{
+   const url='/'+String(config.url).replace(/^[/]+/,'');
+   if(url.startsWith('/panel/api/inbounds/'))config.url=smilePrefix+url.slice('/panel/api'.length);
+   else if(url==='/panel/setting/defaultSettings')config.url=smilePrefix+'/defaults';
+   else if(config.method!=='get' && !url.startsWith('/panel/api/server/getNew') && url!=='/logout')throw Error('این عملیات در مدیریت نود مجاز نیست');
+   config.headers['X-Smile-Action']='1';
+   return config;
+ });
+}
+</script>
 <script
   src="{{ .base_path }}assets/qrcode/qrious2.min.js?{{ .asset_ver }}"></script>
 <script src="{{ .base_path }}assets/uri/URI.min.js?{{ .asset_ver }}"></script>
@@ -756,7 +773,7 @@
     mixins: [MediaQueryMixin, ClientActionsMixin],
     data: {
       themeSwitcher,
-      pageTitle: '{{ i18n "menu.inbounds"}}',
+      pageTitle: '{{ i18n "menu.inbounds"}}{{if .smileNodeId}} · {{.smileNodeName}} · #{{.smileNodeId}}{{end}}',
       pageClass: 'inbounds-page',
       persianDatepicker,
       loadingStates: {
@@ -1219,7 +1236,7 @@
       downloadOvpn(dbInboundId, proto) {
         const url = "/panel/api/inbounds/" + dbInboundId + "/ovpn/" + proto;
         const base = (typeof basePath !== "undefined" ? basePath : "").replace(/\/$/, "");
-        window.open(base + url, "_blank");
+        window.open(base + (smileRemoteId ? smilePrefix+url.slice("/panel/api".length) : url), "_blank");
       },
       openCloneInbound(dbInbound) {
         this.$confirm({
@@ -1877,7 +1894,7 @@
       });
 
       // Setup WebSocket for real-time updates
-      if (window.wsClient) {
+      if (!smileRemoteId && window.wsClient) {
         window.wsClient.connect();
         
         // Listen for inbounds updates

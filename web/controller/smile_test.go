@@ -36,3 +36,12 @@ func TestSmileArchiveRejectsInvalidInput(t *testing.T){
   if smileExtract(r,t.TempDir())==nil{t.Fatal("invalid archive accepted")}
  }
 }
+
+func TestSmileManagePath(t *testing.T) {
+ for _,path:=range []string{"/inbounds/list","/inbounds/update/42","/inbounds/4/delClient/abc","/defaults"}{
+  if !smileManagePath(path){t.Fatal(path)}
+ }
+ for _,path:=range []string{"/server/getDb","/inbounds/../server","/inbounds/%2e%2e/backup","/inbounds//list","/inbounds/list?x=1"}{
+  if smileManagePath(path){t.Fatal(path)}
+ }
+}
