@@ -1,6 +1,6 @@
 <?php
 if(PHP_SAPI!=='cli')exit;
-require __DIR__.'/overal/core/master.php';
+require __DIR__.'/www/overal-bot/core/master.php';
 if(sxTransport()['mode']!=='poll')exit;
 $base=overal_conf('data_dir');
 $lock=fopen($base.'/poll.lock','c');

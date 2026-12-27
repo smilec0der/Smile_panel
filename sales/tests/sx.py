@@ -14,6 +14,11 @@ def run(*a):return subprocess.check_output(a,text=True).strip()
 def db(sql):return run('mariadb','smile4_t_1','-Nse',sql)
 conf=Path('/etc/smile-shop/config.php')
 conf.write_text(conf.read_text().replace('return [',"return ['telegram_api'=>'http://127.0.0.1:11346',"))
+run('systemctl','restart','smile-shop')
+import runpy
+m=runpy.run_path('/tmp/Smile.py')
+m['unpack'](m['PATCH_SOURCE'])['upgrade'](initial=True)
+run('php','/opt/smile-shop/manage.php','first')
 db("INSERT INTO smile4_master.tenants(id,title,bot_token,bot_id,admin_id,bot_username,expires_at,webhook_secret) VALUES(1,'Smile VPN','fake',7,9,'test','2099-01-01','mock')")
 db("SET sql_mode='';INSERT INTO users(userid,name,username,refcode,date) VALUES('11','test','test','test','0')")
 db("INSERT INTO pays(hash_id,user_id,type,price,state,request_date) VALUES('receipt1',11,'INCREASE_WALLET',15000,'pending',UNIX_TIMESTAMP())")
@@ -34,6 +39,7 @@ plan=api('catalog')['servers'][0]['cats'][0]['plans'][0]
 assert plan['ip']==2 and plan['group']['icon']=='wg.png' and plan['group']['key']=='92-wg-c-7'
 run('php','-r',"require '/opt/smile-shop/overal/core/master.php';sxSetTransport(['mode'=>'poll','proxy'=>'http://127.0.0.1:11346'],tenant_get(1));sxSetTransport(['mode'=>'webhook','proxy'=>''],tenant_get(1));")
 assert Path('/tmp/proxied').exists()
+run('runuser','-u','smilebot','--','php','/opt/smile-shop/poll.php')
 Path('/tmp/leave').touch()
 assert api('sxCard')['join']=='https://t.me/SmileXray'
 Path('/tmp/leave').unlink()

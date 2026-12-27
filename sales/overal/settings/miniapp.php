@@ -132,7 +132,7 @@ if (isset($_GET['api'])) {
                 'sub' => $sub, 'page' => $sub,
                 'qr' => $o['token'] ? 'subLink.php?token=' . rawurlencode($o['token']) . '&view=1&qr=sub' : '',
                 // v84: «افزودن به Happ» (iPhone)
-                'happ' => $o['token'] && ov_happ_on() ? $botUrl . 'settings/import.php?u=' . rawurlencode($botUrl . 'settings/subLink.php?token=' . $o['token']) . '&app=happ' : '',
+                'happ' => $sub && ov_happ_on() ? $botUrl . 'settings/import.php?u=' . rawurlencode($sub) . '&app=happ' : '',
                 'links' => array_values(array_filter((array)(json_decode((string)$o['link'], true) ?: []), 'is_string')),
                 'test' => (int)$o['amount'] === 0, 'date' => (int)$o['date']];
         }

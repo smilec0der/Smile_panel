@@ -32,7 +32,8 @@ def panel(shop):
             exe=exe.rename(root/exe.name)
         os.umask(0o077)
         for args in [('install-menu',),('cert','-selfsign'),('--random','--systemd')]:
-            cmd(exe,*args,cwd=root)
+            print('Initializing',args[0],file=sys.stderr,flush=True)
+            cmd(exe,*args,cwd=root,timeout=120)
         cmd('systemctl','daemon-reload')
         cmd('systemctl','enable','--now','vpn-ui.service')
         for i in range(40):
@@ -68,7 +69,7 @@ def main():
         include=answer in ('y','yes')
     if not Path('/opt/vpn-ui').exists():
         cmd('apt-get','update','-qq')
-        cmd('apt-get','install','-y','--no-install-recommends','curl','ca-certificates','openssl','iproute2','iptables','unzip','tar','cron')
+        cmd('apt-get','install','-y','--no-install-recommends','curl','ca-certificates','openssl','iproute2','iptables','unzip','tar','cron',env={**os.environ,'DEBIAN_FRONTEND':'noninteractive','NEEDRESTART_MODE':'l'})
     fresh=panel(shop)
     if include:
         if not (shop['ROOT']/'.activated').exists():

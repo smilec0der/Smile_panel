@@ -25,4 +25,4 @@ echo tenant_panel_url($t)."\nLogin: $u\nPassword: $p\n";
 ensure(!empty(tenant_set_webhook($t,false)['ok']),'Webhook failed');
 $menu=['type'=>'web_app','text'=>'🟣 پنل من 🟠','web_app'=>['url'=>tenant_bot_url(1).'settings/miniapp.php']];
 ensure(!empty(tg($t['bot_token'],'setChatMenuButton',['menu_button'=>json_encode($menu)])['ok']),'Menu failed');
-echo "Telegram menu and webhook configured.\n";
+echo "Telegram menu and message delivery configured.\n";

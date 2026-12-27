@@ -51,8 +51,6 @@ jobs:
           curl -fsS https://shop.example.org:88/overal-bot/panel/login.php |grep -q password
           install -m755 vpn-ui.sh /usr/bin/vpn-ui
           python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py /tmp/Smile.py
-          python3 -c "import runpy; m=runpy.run_path('/tmp/Smile.py'); m['unpack'](m['PATCH_SOURCE'])['upgrade'](initial=True)"
-          php /opt/smile-shop/manage.php first
           python3 sales/tests/sx.py || { tail -n 8 /var/lib/smile-shop/php-errors.log; exit 1; }
 
   clean-panel:
@@ -65,8 +63,12 @@ jobs:
       - run: |
           python3 -c "import sys; sys.path.insert(0,'sales'); import standalone as s; s.fetch(s.BASE+s.ARCHIVE,s.SHA,s.Path('/tmp/store.tar.gz'))"
           python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py /tmp/Smile.py
+        name: Build installer
+      - run: |
           umask 077
           sudo python3 /tmp/Smile.py --panel-only > /tmp/installation.log
+        name: Install fresh panel
+      - run: |
           sudo systemctl is-active vpn-ui
           sudo python3 /tmp/Smile.py --panel-only | grep 'Existing panel preserved'
           sudo systemctl stop vpn-ui

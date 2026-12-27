@@ -90,7 +90,7 @@ def upgrade(initial=False):
             print('Join required: @SmileXray')
         else:print('Join not enabled. Add bot as channel admin, then vpn-ui > 18 > 5.')
     if subprocess.run(['php',R/'manage.php','sync']).returncode:print('Verify webhook with vpn-ui > 18 > 3')
-    else:print('Telegram menu and webhook synchronized.')
+    else:print('Telegram menu and message delivery synchronized.')
 if __name__=='__main__':
     try:upgrade()
     except Exception as e:sys.exit('Shop update stopped: '+str(e))
