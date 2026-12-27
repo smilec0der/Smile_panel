@@ -306,7 +306,7 @@ if($botState['cartToCartAutoAcceptState']=="on"){
                 	
                 	ov_qr_compose($file, $remark, $link);
         
-                	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '');
+                	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '', $token ?? '');
                 	$res = sendPhoto(new CURLFile($file,'image/png','smile.png'), $acc_text,ov_config_keys($link, $subLink ?? ''),"HTML", $user_id);
                     unlink($file);
                 }

@@ -46,3 +46,6 @@ subprocess.run(['python3','-I','/opt/smile-shop/manage.py'],input=b'2\n\n8443\ns
 assert json.loads(Path('/etc/smile-shop/shop.json').read_text())['port']==8443
 assert 'password' in run('curl','-fsS','https://shop.example.org:8443/shoptest/panel/login.php')
 assert 'SmileXray' in run('curl','-fsS','https://shop.example.org:8443/shoptest/t/1/settings/miniapp.php')
+
+caption=run('php','-r',"""require 'settings/ov_delivery.php';function ov_mv($id,$v){return $v;}$botUrl='https://shop.example.org:8443/shoptest/t/1/';$url='https://example.org/sub/example';$GLOBALS['smile_names'][$url]='WireGuard';echo ov_config_caption('wg-c','Example',10,30,$url,'','sanaei','exampletoken');""")
+assert 'https://example.org/sub/example' in caption and 'settings/subLink.php?token=exampletoken' in caption

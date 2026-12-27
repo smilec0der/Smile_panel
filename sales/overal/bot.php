@@ -1473,7 +1473,7 @@ if(preg_match('/^createAccAmount(\d+)_(\d+)_(\d+)/',$userInfo['step'], $match) &
         	ov_qr_compose($file, $remark, $link);
 
 
-        	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '');
+        	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '', $token ?? '');
         	sendPhoto(new CURLFile($file,'image/png','smile.png'), $acc_text,ov_config_keys($link, $subLink ?? ''),"HTML", $uid);
             unlink($file);
         }
@@ -1938,7 +1938,7 @@ if($botState['subLinkState'] == "on") $acc_text .= "
         	
         	ov_qr_compose($file, $remark, $link);
 
-        	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '');
+        	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '', $token ?? '');
         	sendPhoto(new CURLFile($file,'image/png','smile.png'), $acc_text,ov_config_keys($link, $subLink ?? ''),"HTML", $uid);
             unlink($file);
         }
@@ -3179,7 +3179,7 @@ if($botState['subLinkState'] == "on") $acc_text .= "
     	
         ov_qr_compose($file, $remark, $link);
 
-    	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '');
+    	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '', $token ?? '');
     	sendPhoto(new CURLFile($file,'image/png','smile.png'), $acc_text,ov_config_keys($link, $subLink ?? ''),"HTML", $uid);
         unlink($file);
     }
@@ -3559,7 +3559,7 @@ if($botState['subLinkState'] == "on") $acc_text .= "
     	
     	ov_qr_compose($file, $remark, $vray_link);
 
-    	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $vray_link, $subLink ?? '', $serverType ?? '');
+    	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $vray_link, $subLink ?? '', $serverType ?? '', $token ?? '');
     	sendPhoto(new CURLFile($file,'image/png','smile.png'), $acc_text,ov_config_keys($vray_link, $subLink ?? ''),"HTML", $uid);
         unlink($file);
     }
@@ -3887,7 +3887,7 @@ if($botState['subLinkState'] == "on") $acc_text .= "
             	
 	        	ov_qr_compose($file, $remark, $link);
 
-            	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '');
+            	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '', $token ?? '');
             	sendPhoto(new CURLFile($file,'image/png','smile.png'), $acc_text,ov_config_keys($link, $subLink ?? ''),"HTML", $uid);
                 unlink($file);
             }
@@ -4404,7 +4404,7 @@ if($botState['subLinkState'] == "on") $acc_text .= "
             	
 	        	ov_qr_compose($file, $remark, $link);
 
-            	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '');
+            	$acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '', $token ?? '');
             	sendPhoto(new CURLFile($file,'image/png','smile.png'), $acc_text,ov_config_keys($link, $subLink ?? ''),"HTML", $uid);
                 unlink($file);
             }
@@ -5866,7 +5866,7 @@ if($botState['subLinkState'] == "on") $acc_text .= "
     	
         ov_qr_compose($file, $remark, $link);
 
-        $acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '');
+        $acc_text = ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink ?? '', $serverType ?? '', $token ?? '');
         sendPhoto(new CURLFile($file,'image/png','smile.png'), $acc_text,ov_config_keys($link, $subLink ?? ''),"HTML");
         unlink($file);
     }

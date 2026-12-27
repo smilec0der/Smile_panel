@@ -104,6 +104,7 @@ function ov_pending_wallet($uid)
 function ov_short($url)
 {
     if(function_exists('smile_link_by_token') && preg_match('~subLink[.]php[?]token=([A-Za-z0-9._-]+)$~',$url,$sm) && ($dest=smile_link_by_token($sm[1])))return $dest;
+    if(str_contains($url,'settings/subLink.php?token=') && !empty($GLOBALS['smile_created']))return $url;
     if (function_exists('ov_xui_sub') && preg_match('~subLink\.php\?token=([A-Za-z0-9._\-]+)$~', (string)$url, $tm) && ($xs = ov_xui_sub($tm[1]))) return $xs;   // «ساب لینک xui»
     if (!function_exists('ov_flag') || !ov_flag('shortLinkState') || !preg_match('~^https?://~', (string)$url)) return $url;
     static $mem = [];
@@ -131,7 +132,7 @@ function ov_miniapp_sync()
     $want = ov_flag('miniAppState') && tenant_feature('mini') && strpos(ov_miniapp_url(), 'https://') === 0 ? 'on:' . ov_miniapp_url() : 'off';
     $have = (string)ov_setting('MINIAPP_SYNC', 'off');
     if ($want === $have) return;
-    $mb = $want === 'off' ? ['type' => 'commands'] : ['type' => 'web_app', 'text' => '📱 پنل من', 'web_app' => ['url' => ov_miniapp_url()]];
+    $mb = $want === 'off' ? ['type' => 'commands'] : ['type' => 'web_app', 'text' => '🟣 پنل من 🟠', 'web_app' => ['url' => ov_miniapp_url()]];
     $r = bot('setChatMenuButton', ['menu_button' => json_encode($mb, JSON_UNESCAPED_UNICODE)]);
     if (!empty($r->ok)) ov_setting_put('MINIAPP_SYNC', $want);
 }

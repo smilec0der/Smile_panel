@@ -870,7 +870,7 @@ function cat(){return CAT?Promise.resolve(CAT):api('catalog').then(function(c){C
 function openBot(){var u='https://t.me/'+D.bot;if(tg&&tg.openTelegramLink)tg.openTelegramLink(u);else location.href=u;}
 function closeToBot(){if(tg&&tg.close)setTimeout(function(){tg.close();},400);else openBot();}
 function openUrl(u){if(/^https:\/\/t\.me\//.test(u)&&tg&&tg.openTelegramLink)tg.openTelegramLink(u);else if(tg&&tg.openLink)tg.openLink(u);else window.open(u);}
-function brand(){return U.name||'SmileXray';}
+function brand(){return /^(smile\s?vpn|overal{1,2})$/i.test(U.name||'')?'SmileXray':U.name||'SmileXray';}
 
 /* ---------- navigation ---------- */
 function show(fn){stack.push(fn);paint();}
