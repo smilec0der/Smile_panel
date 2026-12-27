@@ -5,8 +5,8 @@ from contextlib import closing
 from pathlib import Path
 
 REPO = "smilec0der/Smile_panel"
-RELEASE = "v1.9.4-smile.3"
-ZIP_SHA='132d07a679d37899f6044d415fd87e23706741ca0b747a83e1b6b7a58003ab30'
+RELEASE = "v1.9.4-smile.4"
+ZIP_SHA='ae4340648afad99d09c639bc8a883ded76431d630df3069722b306ceb7f19c80'
 
 def require(ok, msg):
     if not ok:
@@ -174,7 +174,7 @@ def upgrade(unit,exe,db,ports,new,backup):
             os.replace(restore,exe)
         subprocess.run(["systemctl","start",unit],check=True)
         raise
-    print("Smile_panel installed. Live database and client counts verified.")
+    print("Smile Panel installed. Live database and client counts verified.")
 
 def main():
     require(os.geteuid()==0 and platform.machine()=="x86_64","Requires root and Linux amd64")
