@@ -24,7 +24,7 @@ jobs:
           echo '127.0.0.1 shop.example.org' >> /etc/hosts
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=shop.example.org' -addext 'subjectAltName=DNS:shop.example.org' -keyout /tmp/key -out /usr/local/share/ca-certificates/shop.crt
           update-ca-certificates
-          printf '%s\n' '#!/bin/sh' 'case "$1" in' 'enable) if [ "$3" = smile-shop.service ]; then /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k start; fi;;' 'is-active) test -f /run/smile-shop/httpd.pid;;' 'esac' >/usr/local/bin/systemctl
+          printf '%s\n' '#!/bin/sh' 'case "$1" in' 'enable) if [ "$3" = smile-shop.service ]; then (sleep 3; /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k start) >/tmp/shop-start.log 2>&1 & fi;;' 'is-failed) exit 1;;' 'is-active) test -f /run/smile-shop/httpd.pid;;' 'esac' >/usr/local/bin/systemctl
           chmod +x /usr/local/bin/systemctl
           python3 - <<'PY'
           import sys,shutil
@@ -32,12 +32,17 @@ jobs:
           import standalone as s
           shutil.copytree('sales',s.ROOT,dirs_exist_ok=True)
           s.prepare(s.ROOT)
-          conf=dict(host='shop.example.org',port=8443,cert='/usr/local/share/ca-certificates/shop.crt',key='/tmp/key')
+          conf=dict(host='shop.example.org',port=88,cert='/usr/local/share/ca-certificates/shop.crt',key='/tmp/key')
           (s.ROOT/'shop.json').write_text(s.json.dumps(conf))
           s.deploy(conf)
+          original=(s.C/'config.php').read_bytes()
+          s.cmd('/usr/sbin/apache2','-f','/etc/smile-shop/apache.conf','-k','stop')
+          s.cmd('sleep','1')
+          s.deploy(conf)
+          assert original==(s.C/'config.php').read_bytes()
           PY
           test "$(cat /etc/overal/config.php)" = preserve
           test "$(cat /var/lib/overal/test)" = preserve
           mariadb smile4_master -e 'select count(*) from tenants'
           mariadb smile4_t_1 -e 'show tables' | wc -l
-          curl -fsS https://shop.example.org:8443/overal-bot/panel/login.php |grep -q password
+          curl -fsS https://shop.example.org:88/overal-bot/panel/login.php |grep -q password
