@@ -1,0 +1,24 @@
+name: Node integration
+on:
+  push:
+    branches: [smile-node-check]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: |
+          php sales/tests/bridge.php
+          find sales -name "*.php" -print0 | xargs -0 -n1 php -l >/dev/null
+          mkdir -p corebundle/core backend/bin
+          touch corebundle/core/.gitkeep backend/bin/.gitkeep
+          go test ./web/controller -run '^TestSmile' -v -count=1

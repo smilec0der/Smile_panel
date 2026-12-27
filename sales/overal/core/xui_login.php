@@ -9,6 +9,17 @@ function xui_test_login($url, $user, $pass, $type = 'sanaei')
     $url = rtrim((string)$url, '/');
     $base = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 6,
              CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_FOLLOWLOCATION => false];
+    if ($user==='smile-token'){
+        $ok=false;
+        if(str_starts_with($url,'https://') && preg_match('/^[a-f0-9]{64}$/D',$pass)){
+            $ch=curl_init($url.'/panel/smile/v1/manage/inbounds/list');
+            curl_setopt_array($ch,$base+[CURLOPT_HTTPHEADER=>['Accept: application/json','Authorization: Bearer '.$pass]]);
+            $j=json_decode((string)curl_exec($ch),true);
+            $ok=curl_getinfo($ch,CURLINFO_HTTP_CODE)===200 && !empty($j['success']) && is_array($j['obj']??null);
+            curl_close($ch);
+        }
+        return ['ok'=>$ok,'msg'=>$ok?'اتصال به Smile_Panel برقرار است.':'آدرس HTTPS و توکن مدیریت را بررسی کنید.','v3'=>false,'jar'=>null];
+    }
     if ($type === 'marzban') {
         $ch = curl_init($url . '/api/admin/token');
         curl_setopt_array($ch, $base + [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['username' => $user, 'password' => $pass]),

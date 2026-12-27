@@ -77,6 +77,14 @@ function xui_http($sid, $method, $path, $body = null, array $headers = [], $cook
 {
     static $ch = null;
     $srv = xui_server($sid);
+    if (($srv['username']??'')==='smile-token') {
+        if (!str_starts_with($srv['panel_url'],'https://') || !preg_match('/^[a-f0-9]{64}$/D',$srv['password']) ||
+            !str_starts_with($path,'/panel/api/inbounds/') || str_contains(rawurldecode($path),'..'))return [403,'',[],0];
+        $path='/panel/smile/v1/manage'.substr($path,strlen('/panel/api'));
+        $headers[]='Authorization: Bearer '.$srv['password'];
+        $cookie='';
+        if($method==='GET')$body=null;
+    }
     $url = rtrim(trim((string)$srv['panel_url']), '/') . '/' . ltrim((string)$path, '/');
     if ($ch === null) $ch = curl_init();
     else curl_reset($ch);
@@ -113,6 +121,7 @@ function xui_session($sid, $force = false)
     if (!$force && isset($mem[$sid])) return $mem[$sid];
     $srv = xui_server($sid);
     if (!$srv) return ['ok' => false, 'msg' => 'server not found'];
+    if (($srv['username']??'')==='smile-token')return ['ok'=>true,'cookie'=>'','csrf'=>'','v3'=>false,'smile'=>true];
     if (xui_is_offline($sid)) return ['ok' => false, 'msg' => 'offline', 'offline' => true];
     $st = xui_state($sid);
     $sig = md5($srv['panel_url'] . '|' . $srv['username'] . '|' . $srv['password']);
@@ -255,7 +264,7 @@ function xui_legacy_do($sid, $path, $data, $method)
     if (!$s['v3']) {                                     // 3x-ui 1.x/2.x, alireza, old x-ui: route unchanged
         $inb = (bool)preg_match('#^/(panel|xui)/inbound#', $path);
         $st = xui_state($sid);
-        $useApi = $inb && !empty($st['api2']);
+        $useApi = $inb && (!empty($s['smile']) || !empty($st['api2']));
         $code = 0; $b = null;
         if (!$useApi) {
             [$code, $b] = xui_call($sid, $method, rtrim($path, '/'), $data);

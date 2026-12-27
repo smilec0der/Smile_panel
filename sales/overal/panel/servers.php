@@ -30,6 +30,7 @@ handle_post(function ($a) {
         $isPg = $f['type'] === 'pasarguard'; if ($isPg) $f['type'] = 'marzban';
         $isOp = $f['type'] === 'overpanel'; if ($isOp) $f['type'] = 'sanaei';
         if ($f['title'] === '' || !preg_match('#^https?://#i', $f['panel_url'])) throw new RuntimeException('نام سرور و آدرس کامل پنل (با http یا https) را وارد کنید.');
+        if ($f['username']==='smile-token' && ($f['type']!=='sanaei' || !str_starts_with($f['panel_url'],'https://') || !preg_match('/^[a-f0-9]{64}$/D',$f['password']))) throw new RuntimeException('توکن مدیریت Smile با آدرس HTTPS و نوع سنایی لازم است.');
         if ($id) {
             q("UPDATE server_info SET title=?, flag=?, remark=?, ucount=? WHERE id=?", 'ssssi', $f['title'], $f['flag'], $f['remark'], $f['ucount'], $id);
             q("UPDATE server_config SET panel_url=?, username=?, password=?, type=?, ip=?, sni=?, header_type=?, request_header=?, response_header=?, security=?, tlsSettings=? WHERE id=?",
@@ -138,8 +139,9 @@ page_head('سرورها');
       <label>ظرفیت (تعداد کانفیگ)<input name="ucount" inputmode="numeric" value="100"></label>
       <label class="full">آدرس کامل پنل<input name="panel_url" required dir="ltr" placeholder="https://1.2.3.4:2053/path"></label>
       <label>نوع پنل<select name="type"><?php foreach (PANEL_TYPES as $k => $v) echo "<option value=\"$k\">$v</option>"; ?></select></label>
+      <p class="hint">برای اتصال به Smile_Panel نوع سنایی را انتخاب کنید. در نام کاربری <b dir="ltr">smile-token</b> و در رمز، توکن مدیریت نود را وارد کنید. ورود با حساب عادی هم پشتیبانی می‌شود.</p>
       <label>نام کاربری پنل<input name="username" required dir="ltr" autocomplete="off"></label>
-      <label>رمز پنل<input name="password" required dir="ltr" autocomplete="new-password"></label>
+      <label>رمز پنل یا توکن مدیریت<input type="password" name="password" required dir="ltr" autocomplete="new-password"></label>
       <label>پیشوند نام کانفیگ (ریمارک)<input name="remark" dir="ltr" placeholder="Overal"></label>
       <label class="full" style="grid-column: span 2">دامنه/آی‌پی در لینک کانفیگ‌ها<input name="ip" dir="ltr" placeholder="sub.domain.com (خالی = آی‌پی پنل)"></label>
       <label class="full rl-row"><span><b>Reality</b> <small class="muted">— برای پلن‌های اختصاصی، کانفیگ‌ها با VLESS + Reality ساخته می‌شوند (dest و serverNames را در فرم پلن تنظیم کنید). پلن‌های اشتراکی تنظیمات Reality را خودکار از اینباند پنل می‌خوانند.</small></span>
