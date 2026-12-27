@@ -30,7 +30,10 @@ jobs:
           import sys,shutil
           sys.path.insert(0,'sales')
           import standalone as s
-          shutil.copytree('sales',s.ROOT,dirs_exist_ok=True)
+          import tarfile
+          s.fetch(s.BASE+s.ARCHIVE,s.SHA,'/tmp/store.tar.gz')
+          with tarfile.open('/tmp/store.tar.gz') as z:z.extractall('/tmp',filter='data')
+          shutil.copytree('/tmp/sales',s.ROOT,dirs_exist_ok=True)
           s.prepare(s.ROOT)
           conf=dict(host='shop.example.org',port=88,cert='/usr/local/share/ca-certificates/shop.crt',key='/tmp/key')
           (s.ROOT/'shop.json').write_text(s.json.dumps(conf))
