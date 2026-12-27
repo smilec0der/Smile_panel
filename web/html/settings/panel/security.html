@@ -1,5 +1,18 @@
 {{define "settings/panel/security"}}
-<a-collapse default-active-key="1">
+<a-collapse :default-active-key="securityInitial">
+{{ if .perms.superAdmin }}
+<a-collapse-panel key="tokens" header="API Token">
+<div class="sm-work" dir="rtl">
+<p>توکن را فقط یک بار می‌بینید. برای اتصال نود، دسترسی مدیریت اینباند کافی است. دسترسی کامل API تمام اختیارات مدیر را روی مسیر panel/api می‌دهد.</p>
+<a-input v-model="keyLabel" placeholder="نام توکن"></a-input>
+<a-radio-group v-model="keyScope"><a-radio value="read">مشاهدهٔ نود</a-radio><a-radio value="manage">مدیریت اینباند و مشتریان</a-radio><a-radio value="panel">API کامل پنل</a-radio></a-radio-group>
+<div class="sm-tools"><a-button type="primary" icon="key" :loading="keyBusy" @click="tokenAction('save')">ساخت API Token</a-button>
+<code dir="ltr">Authorization: Bearer &lt;token&gt;</code></div>
+<template v-if="keyValue"><textarea dir="ltr" readonly @focus="$event.target.select()" :value="keyValue"></textarea>
+<div><a-button @click="copyToken">کپی توکن</a-button> <a-button @click="keyValue=''">بستن</a-button></div></template>
+<div class="sm-tools" v-for="k in apiKeys" :key="k.id"><b>[[k.name]]</b><span>[[k.panelAccess?'API کامل':k.manage?'مدیریت نود':'مشاهده']]</span><a-button type="danger" :disabled="keyBusy" @click="tokenAction('remove',k)">لغو توکن</a-button></div>
+</div></a-collapse-panel>
+{{ end }}
     <a-collapse-panel key="1" header='{{ i18n "pages.settings.security.admin"}}'>
         <a-setting-list-item paddings="small">
             <template #title>{{ i18n "pages.settings.oldUsername"}}</template>

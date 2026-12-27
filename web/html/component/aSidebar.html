@@ -3,8 +3,8 @@
     <nav class="bo-rail" :class="{ 'bo-rail--collapsed': collapsed }"
         aria-label='{{ i18n "menu.navigation"}}'>
         <div class="bo-rail-brand">
-            <a href="{{ .base_path }}panel/" aria-label="Smile_Panel">
-                <img src="{{ .base_path }}assets/img/smile.jpg" alt="Smile_Panel" /><strong v-if="!collapsed" dir="ltr">Smile_Panel</strong>
+            <a href="{{ .base_path }}panel/" aria-label="Smile Panel">
+                <img src="{{ .base_path }}assets/img/smile.jpg" alt="Smile Panel" /><strong v-if="!collapsed" dir="ltr">Smile Panel</strong>
             </a>
         </div>
 
@@ -94,6 +94,7 @@
                     {{ end }}
                     {{ if .perms.superAdmin }}
                     { key: '{{ .base_path }}panel/nodes', icon: 'cluster', title: 'Nodes · نودها' },
+                    { key: '{{ .base_path }}panel/shop', icon: 'shop', title: 'ربات فروش' },
                     { key: '{{ .base_path }}panel/backup', icon: 'database', title: 'پشتیبان و بازیابی' },
                     {
                         key: '{{ .base_path }}panel/admins',

@@ -196,6 +196,8 @@
     mixins: [MediaQueryMixin, SectionNavMixin],
     el: '#app',
     data: {
+      securityInitial:location.hash==='#security' && {{if .perms.superAdmin}}true{{else}}false{{end}}?'tokens':'1',
+      keyScope:'manage',keyLabel:'',keyValue:'',keyBusy:false,apiKeys:[],
       themeSwitcher,
       pageTitle: '{{ i18n "menu.settings"}}',
       pageClass: 'settings-page',
@@ -371,6 +373,25 @@
       }
     },
     methods: {
+      async copyToken(){
+        try{await navigator.clipboard.writeText(this.keyValue);this.$message.success('کپی شد')}
+        catch(e){this.$message.error('متن توکن را انتخاب و کپی کنید')}
+      },
+      async tokenAction(action,k){
+        if(this.keyBusy || (k && !confirm('لغو توکن '+k.name+'؟')))return;
+        if(action==='save' && this.keyScope==='panel' && !confirm('دسترسی کامل مدیر به API صادر شود؟'))return;
+        this.keyBusy=true;
+        const request=async (path,data)=>{
+          const r=await axios({url:'panel/api/smile/'+path,method:data?'post':'get',headers:{'X-Smile-Action':'1'},data});
+          if(!r.data.success)throw Error(r.data.msg||'خطا در مدیریت توکن');
+          return r.data.obj;
+        };
+        try{
+          if(action==='save'){this.keyValue=await request(action,{mode:'issue',name:this.keyLabel,scope:this.keyScope});this.keyLabel=''}
+          if(k){await request(action,{id:k.id});this.keyValue=''}
+          this.apiKeys=(await request('peers')).filter(p=>p.incoming);
+        }catch(e){this.$message.error(e.message)}finally{this.keyBusy=false}
+      },
       loading(spinning = true) {
         this.loadingStates.spinning = spinning;
       },
@@ -1526,7 +1547,8 @@
       // Before the first await: the loop at the foot of this hook never returns,
       // and the section tree has to know its default before the panes can render.
       // '1' was the strip's default-active-key; no pane here used force-render.
-      this.initSections('1', []);
+      this.initSections(location.hash==='#security'?'2':'1', []);
+      {{ if .perms.superAdmin }}this.tokenAction();{{ end }}
       this.entryHost = window.location.hostname;
       this.entryPort = window.location.port;
       this.entryProtocol = window.location.protocol;
