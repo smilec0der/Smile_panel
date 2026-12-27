@@ -165,7 +165,7 @@
                 this.inbound.settings &&
                 !this.inbound.settings.serverAddr
             ) {
-                this.inbound.settings.serverAddr = window.location.hostname;
+                this.inbound.settings.serverAddr = (globalThis.smileNodeHost || window.location.hostname);
             }
             if (dbInbound) {
                 this.dbInbound = new DBInbound(dbInbound);
@@ -287,7 +287,7 @@
                     inModal.inbound.stream.externalProxy = [
                         {
                             forceTls: "same",
-                            dest: window.location.hostname,
+                            dest: (globalThis.smileNodeHost || window.location.hostname),
                             port: inModal.inbound.port,
                             remark: "",
                         },
@@ -308,7 +308,7 @@
                 if (value) {
                     inModal.inbound.settings.externalProxy = [
                         {
-                            dest: window.location.hostname,
+                            dest: (globalThis.smileNodeHost || window.location.hostname),
                             port: inModal.inbound.port,
                             remark: "",
                         },
@@ -329,7 +329,7 @@
                 if (value) {
                     inModal.inbound.settings.externalProxy = [
                         {
-                            dest: window.location.hostname,
+                            dest: (globalThis.smileNodeHost || window.location.hostname),
                             port: inModal.inbound.port,
                             remark: "",
                         },
@@ -351,7 +351,7 @@
                 if (value) {
                     inModal.inbound.settings.externalProxy = [
                         {
-                            dest: window.location.hostname,
+                            dest: (globalThis.smileNodeHost || window.location.hostname),
                             port: inModal.inbound.port,
                             remark: "",
                         },
@@ -374,7 +374,7 @@
                 if (value) {
                     inModal.inbound.settings.externalProxy = [
                         {
-                            dest: window.location.hostname,
+                            dest: (globalThis.smileNodeHost || window.location.hostname),
                             port: inModal.inbound.port,
                             remark: "",
                         },
@@ -818,7 +818,7 @@
                     // operator already typed one. (Switching to ikev2 rebuilds
                     // settings, so serverAddr is blank here on a fresh pick.)
                     if (inModal.inbound.settings && !inModal.inbound.settings.serverAddr) {
-                        inModal.inbound.settings.serverAddr = window.location.hostname;
+                        inModal.inbound.settings.serverAddr = (globalThis.smileNodeHost || window.location.hostname);
                     }
                 } else if (protocol === 'wg-c') {
                     // Not a fixed 51820. Unlike l2tp/pptp/ikev2 (one shared daemon on

@@ -774,7 +774,7 @@ class ArrayUtils {
 
 class URLBuilder {
     static buildURL({ host, port, isTLS, base, path }) {
-        if (!host || host.length === 0) host = window.location.hostname;
+        if (!host || host.length === 0) host = (globalThis.smileNodeHost || window.location.hostname);
         if (!port || port.length === 0) port = window.location.port;
         if (isTLS === undefined) isTLS = window.location.protocol === "https:";
 

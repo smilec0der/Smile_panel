@@ -136,7 +136,7 @@ const AccountExport = {
         // draws a QR per mode and the TXT lists them individually. The modes and the
         // FakeTLS domain are the inbound's, hence the settings argument.
         if (isMtproto) {
-          const mtAddr = (inbound.listen && inbound.listen !== '0.0.0.0') ? inbound.listen : location.hostname;
+          const mtAddr = (inbound.listen && inbound.listen !== '0.0.0.0') ? inbound.listen : (globalThis.smileNodeHost || location.hostname);
           let mtLinks = [];
           try { mtLinks = (typeof client.links === 'function') ? (client.links(mtAddr, inbound.port, inbound.settings) || []) : []; }
           catch (e) { mtLinks = []; }

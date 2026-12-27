@@ -103,7 +103,7 @@ func (a *XUIController) inbounds(c *gin.Context) {
   if !ok{return}
  }
  html(c, "inbounds.html", "pages.inbounds.title", gin.H{
-		"legacyInboundForm": legacyForm,"smileNodeId":node.ID,"smileNodeName":node.Name,
+		"legacyInboundForm": legacyForm,"smileNodeId":node.ID,"smileNodeName":node.Name,"smileNodeAddress":node.Address,
 	})
 }
 

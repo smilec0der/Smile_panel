@@ -639,6 +639,7 @@
 const smileRemoteId = Number('{{.smileNodeId}}') || 0;
 const smilePrefix = '/panel/api/smile/manage/'+smileRemoteId;
 if(smileRemoteId){
+ globalThis.smileNodeHost=new URL('{{.smileNodeAddress}}').hostname;
  axios.interceptors.request.use(config=>{
    const url='/'+String(config.url).replace(/^[/]+/,'');
    if(url.startsWith('/panel/api/inbounds/'))config.url=smilePrefix+url.slice('/panel/api'.length);

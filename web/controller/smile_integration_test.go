@@ -58,6 +58,16 @@ func TestSmileDelegatedInventory(t *testing.T) {
  call("GET","list","",200)
  id:=strconv.Itoa(in.Id)
  values:=url.Values{"remark":{"remote"},"port":{"26833"},"protocol":{"vless"},"enable":{"true"},"settings":{in.Settings}}
+ values.Set("port","26834")
+ values.Set("remark","new-node-inbound")
+ values.Set("streamSettings",`{"network":"tcp","security":"none"}`)
+ values.Set("sniffing",`{"enabled":false}`)
+ call("POST","add",values.Encode(),200)
+ var added model.Inbound
+ if e=db.Where("port = ?",26834).First(&added).Error;e!=nil{t.Fatal(e)}
+ call("POST","del/"+strconv.Itoa(added.Id),"",200)
+ values.Set("port","26833")
+ values.Set("remark","remote")
  call("POST","update/"+id,values.Encode(),200)
  var got model.Inbound
  if e=db.First(&got,in.Id).Error;e!=nil || got.Remark!="remote"{t.Fatal(e,got.Remark)}
