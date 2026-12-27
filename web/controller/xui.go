@@ -42,6 +42,8 @@ func (a *XUIController) initRouter(g *gin.RouterGroup) {
 	g.GET("/settings", requirePerm(model.PermPanelSettings), a.settings)
 	g.GET("/xray", requirePerm(model.PermXraySettings), a.xraySettings)
 	g.GET("/core", requirePerm(model.PermCoreSettings), a.coreSettings)
+	g.GET("/nodes", requireSuperAdmin(), func(c *gin.Context) { html(c, "smile.html", "menu.inbounds", nil) })
+	g.GET("/backup", requireSuperAdmin(), func(c *gin.Context) { html(c, "smile.html", "menu.settings", nil) })
 	g.GET("/admins", requireSuperAdmin(), a.admins)
 	// Resellers is a permission and not requireSuperAdmin(), so a delegated admin can
 	// run their own resellers. The escalation that opens (assigning someone else's

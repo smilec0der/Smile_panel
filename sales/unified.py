@@ -5,7 +5,7 @@ from pathlib import Path
 from contextlib import closing
 BASE='https://github.com/smilec0der/Smile_panel/releases/download/v1.9.4-smile.2/'
 ARCHIVE='Smile-Store-3.tar.gz'
-SHA='STORE_SHA'
+SHA='a120748e2477e6fd5c1d0e8bcb38eca79b2742d8937ac136d07a87b7312dbfb0'
 PIN='502bcaaf0023f6eddb99737afd3e781f312589ba54b74bf3053895880dc9feaa'
 AUTO='https://raw.githubusercontent.com/smilec0der/Smile_panel/c9ef43b606d6250567b78d2b34785c3435c9e966/smile-auto.py'
 ROOT=Path('/opt/smile-shop')

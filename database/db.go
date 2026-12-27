@@ -32,6 +32,7 @@ const (
 func initModels() error {
 	models := []any{
 		&model.User{},
+		&model.SmilePeer{},
 		&model.Inbound{},
 		&model.InboundAccess{},
 		&model.ResellerProfile{},

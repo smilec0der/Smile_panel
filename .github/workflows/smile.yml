@@ -35,6 +35,7 @@ jobs:
         run: bash build.sh
       - name: Verify subscriptions and WireGuard limits
         run: |
+          go test ./web/controller -run '^TestSmile' -count=1
           go test ./web/service -run '^TestSmile' -count=1
           go test ./sub ./web -run 'Smile|Template|SubConfig' -count=1
           test "$(build/out/vpn-ui-amd64 -v)" = "1.9.4"

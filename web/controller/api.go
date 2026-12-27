@@ -40,6 +40,7 @@ func (a *APIController) initRouter(g *gin.RouterGroup, customGeo *service.Custom
 	// Main API group
 	api := g.Group("/panel/api")
 	api.Use(a.checkAPIAuth)
+	smileRoutes(g, api)
 
 	// Inbounds API
 	inbounds := api.Group("/inbounds")

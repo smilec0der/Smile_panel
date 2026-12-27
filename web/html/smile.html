@@ -1,0 +1,108 @@
+{{ template "page/head_start" .}}
+{{ template "page/head_end" .}}
+{{ template "page/body_start" .}}
+{{ template "page/shell_start" .}}
+<div class="sm-work" dir="rtl">
+<header class="sm-head">
+ <div><small dir="ltr">SMILE_PANEL &nbsp; / &nbsp; [[backup?'RECOVERY':'NETWORK']]</small>
+ <h2>[[pageTitle]]</h2><span>[[backup?'پشتیبان را در محلی امن و خارج از سرور نگه دارید.':'نمای یکپارچهٔ اینباندهای محلی و راه دور · بروزرسانی هر ۶۰ ثانیه']]</span></div>
+ <a-button v-if="!backup" icon="reload" @click="load" :loading="busy">تازه‌سازی</a-button>
+</header>
+<template v-if="backup">
+ <div class="sm-split">
+ <article><a-icon type="cloud-download"/><h3>دریافت پشتیبان</h3>
+ <p>بستهٔ ZIP شامل دیتابیس پنل، مشتریان، ورودی‌ها، تنظیمات، نودها و جفت گواهی و کلید HTTPS پنل و ساب است. فروشگاه، فایل‌های خارجی و اطلاعات سرورهای راه دور جدا هستند.</p>
+ <p>این بسته شامل رمزهای اتصال است و رمزگذاری نشده. آن را عمومی نکنید.</p>
+ <a-button type="primary" icon="download" href="{{ .base_path }}panel/api/smile/backup">دانلود Smile_Panel.zip</a-button>
+ <a-button href="{{ .base_path }}panel/api/server/getDb">فقط SQLite</a-button></article>
+ <article><a-icon type="history"/><h3>بازگردانی پنل</h3>
+ <p>فقط بستهٔ ZIP مطمئن همین پنل را انتخاب کنید. تنظیمات و حساب‌های فعلی جایگزین می‌شوند و امکان قطع اتصال هست. نسخهٔ قبلی روی سرور ذخیره می‌شود.</p>
+ <input type="file" accept=".zip" @change="archive=$event.target.files[0]">
+ <label>برای تأیید RESTORE را بنویسید<a-input dir="ltr" v-model="confirmText" placeholder="RESTORE"/></label>
+ <a-button type="danger" :loading="busy" :disabled="!archive || confirmText!=='RESTORE'" @click="restore">بازیابی از ZIP</a-button>
+ <p v-if="saved">بازیابی انجام شد. پس از بررسی مسیرها سرویس پنل را مجدداً راه‌اندازی کنید. پشتیبان قبلی <code>[[saved]]</code></p></article>
+ </div>
+</template>
+<template v-else>
+ <div class="sm-grid">
+  <button v-for="p in peers" :key="p.id" @click="selected=selected===p.id?null:p.id" :class="{chosen:selected===p.id}">
+   <strong>[[p.name]]</strong><span :class="p.err?'sm-bad':'sm-good'">[[p.err?'در دسترس نیست':p.ms==null?'در حال بررسی':p.ms+' ms']]</span>
+   <div v-if="!p.err"><b>[[p.rows.length]]</b> اینباند · [[gb(p.rows.reduce((a,r)=>a+r.up+r.down,0))]]</div>
+   <div v-else>[[p.err]]</div>
+  </button>
+ </div>
+ <article>
+ <div class="sm-tools"><h3>اینباندها · [[rows.length]]</h3><a-input v-model="q" placeholder="نام، نود، پورت یا پروتکل" allow-clear/>
+ <a-button @click="selected=null">همهٔ سرورها</a-button></div>
+ <div style="overflow:auto"><table><thead><tr><th>سرور</th><th>اینباند</th><th>پروتکل</th><th>پورت</th><th>وضعیت</th><th>مشتری</th><th>مصرف / سقف</th></tr></thead>
+ <tbody><tr v-for="r in rows" :key="r.source+'-'+r.id">
+ <td>[[r.node]]</td><td>[[r.name || '#'+r.id]]</td><td dir="ltr">[[r.protocol]]</td><td>[[r.port]]</td>
+ <td :class="r.enabled?'sm-good':'sm-bad'">[[r.enabled?'فعال':'خاموش']]</td><td>[[r.clients]]</td>
+ <td dir="ltr">[[gb(r.up+r.down)]] / [[r.total?gb(r.total):'∞']]</td></tr></tbody></table></div>
+ <a-empty v-if="!rows.length && !busy" description="اینباندی پیدا نشد"/>
+ </article>
+ <div class="sm-split">
+ <article><h3>اتصال به نود</h3><p>روی سرور مقصد توکن بسازید. آدرس HTTPS شامل مسیر اختصاصی ورود را بدون panel/ وارد کنید.</p>
+ <a-input v-model="name" placeholder="نام سرور"/>
+ <a-input dir="ltr" v-model="address" placeholder="https://node.example.com:2053/path/"/>
+ <a-input type="password" dir="ltr" autocomplete="off" v-model="token" placeholder="API Token"/>
+ <a-button type="primary" :loading="saving" @click="save('connect')">آزمایش و افزودن نود</a-button>
+ <div class="sm-tools" v-for="p in peers.slice(1)" :key="p.id"><span>[[p.name]]</span><a :href="p.address+'/panel/inbounds'" target="_blank" rel="noopener noreferrer">مدیریت در مقصد ↗</a><a-button type="link" @click="remove(p)">قطع اتصال</a-button></div>
+ </article>
+ <article><h3>توکن‌های این سرور</h3><p>توکن فقط اجازهٔ مشاهدهٔ آمار و فهرست ورودی‌های محلی را می‌دهد. مقدار کامل یک بار نمایش داده می‌شود.</p>
+ <a-input v-model="label" placeholder="نام دریافت‌کننده"/>
+ <a-button icon="key" :loading="saving" @click="save('issue')">ساخت API Token</a-button>
+ <div v-if="issued"><textarea dir="ltr" readonly @focus="$event.target.select()" :value="issued"></textarea><a-button @click="issued=''">بستن</a-button></div>
+ <div class="sm-tools" v-for="p in keys" :key="p.id"><span>[[p.name]]</span><a-button type="link" @click="remove(p)">لغو توکن</a-button></div>
+ </article></div>
+</template>
+</div>
+{{template "page/shell_end" . }}
+{{template "page/body_scripts" .}}
+{{template "component/aSidebar" .}}
+{{template "component/aThemeSwitch" .}}
+<script>
+const backupPage=location.pathname.replace(/\/$/,'').endsWith('/backup');
+const smRoot='panel/api/smile/';
+async function smRequest(path,body){
+ const res=await axios({url:smRoot+path,method:body?'post':'get',data:body,headers:{'X-Smile-Action':'1'},timeout:path==='restore'?0:20000});
+ if(!res.data.success)throw Error(res.data.msg||'درخواست انجام نشد');
+ return res.data.obj;
+}
+const app=new Vue({
+ el:'#app',delimiters:['[[',']]'],mixins:[MediaQueryMixin],
+ data:{themeSwitcher,pageClass:'sm-page',pageTitle:backupPage?'پشتیبان و بازیابی':'مدیریت نودها',backup:backupPage,
+ peers:[],keys:[],selected:null,name:'',token:'',label:'',issued:'',address:'',q:'',busy:false,saving:false,archive:null,confirmText:'',saved:''},
+ computed:{rows(){return this.peers.filter(p=>this.selected===null||p.id===this.selected).flatMap(p=>p.rows.map(r=>({...r,source:p.id,node:p.name}))).filter(r=>[r.node,r.name,r.port,r.protocol].join(' ').toLowerCase().includes(this.q.trim().toLowerCase()))}},
+ methods:{
+ gb(n){return (n/1073741824).toFixed(2)+' GB'},
+ async load(){
+ if(this.busy)return;this.busy=true;
+ try{
+ const list=await smRequest('peers');
+ this.keys=list.filter(p=>p.incoming);
+ const next=[{id:0,name:'سرور اصلی'},...list.filter(p=>!p.incoming)].map(p=>({...p,rows:[],err:'',ms:null}));
+ if(!this.peers.length)this.peers=next;
+ const queue=next.slice();
+ const worker=async()=>{while(queue.length){const p=queue.shift();try{Object.assign(p,await smRequest('inventory/'+p.id))}catch(e){p.err=e.message}}};
+ await Promise.all(Array.from({length:4},worker));this.peers=next;
+ }catch(e){this.$message.error(e.message)}finally{this.busy=false}
+ },
+ async save(mode){
+ if(this.busy)return;this.saving=true;
+ try{const value=await smRequest('save',{mode,name:mode==='issue'?this.label:this.name,address:mode==='issue'?'':this.address,token:mode==='issue'?'':this.token});
+ if(mode==='issue'){this.issued=value;this.label=''}else{this.address=this.name=this.token=''}
+ await this.load()}catch(e){this.$message.error(e.message)}finally{this.saving=false}
+ },
+ async remove(p){if(this.busy||!confirm('لغو دسترسی '+p.name+'؟'))return;
+ try{await smRequest('remove',{id:p.id});this.selected=null;this.issued='';await this.load()}catch(e){this.$message.error(e.message)}},
+ async restore(){
+ if(!confirm('بازیابی، اطلاعات محلی را جایگزین می‌کند. ادامه می‌دهید؟'))return;
+ const f=new FormData();f.append('archive',this.archive);f.append('confirm',this.confirmText);
+ this.busy=true;try{this.saved=await smRequest('restore',f);this.confirmText=''}catch(e){this.$message.error(e.message)}finally{this.busy=false}
+ }},
+ mounted(){document.title=this.pageTitle+' · Smile_Panel';if(!this.backup){this.load();this.timer=setInterval(()=>{if(!document.hidden)this.load()},60000)}},
+ beforeDestroy(){clearInterval(this.timer)}
+});
+</script>
+{{ template "page/body_end" .}}
