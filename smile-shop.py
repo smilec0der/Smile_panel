@@ -73,6 +73,42 @@ def prepare(folder):
             s=s.replace('pass=$(openssl','install -d -m700 -o smilebot -g smilebot /var/lib/smile-shop/sessions\npass=$(openssl')
         p.write_text(s)
     (folder/'version').write_text(VERSION)
+def run_setup(host,port):
+    script=ROOT/'setup.sh'
+    check(script.is_file() and safe(script),'Unsafe setup.sh')
+    source=script.read_text()
+    start='systemctl enable --now smile-shop.service'
+    check(source.count(start)==1 and 'master_schema.sql' in source,'Unrecognized store setup')
+    # Resume at the service check if the previous install reached systemd.
+    unit=Path('/etc/systemd/system/smile-shop.service')
+    if all(p.is_file() and safe(p) for p in (C/'smile-db-ready',C/'apache.conf',C/'shop.json',unit,ROOT/'www/overal-bot/panel/login.php')):
+        check(unit.read_bytes()==(ROOT/'smile-shop.service').read_bytes(),'Custom service detected. Preserved.')
+        print('Resuming HTTPS check. Keeping database and service configuration.',flush=True)
+        source=source.split('if [[ ! -f',1)[0]+start+source.split(start,1)[1]
+    wait=r"""
+systemctl reset-failed smile-shop.service 2>/dev/null || true
+systemctl enable --now smile-shop.service
+for attempt in {1..30}; do
+    if curl -q --noproxy '*' -s --connect-timeout 2 --max-time 4 --resolve "$host:$port:127.0.0.1" -o /dev/null "$url/overal-bot/panel/login.php"; then
+        break
+    fi
+    if systemctl is-failed --quiet smile-shop.service; then exit 1; fi
+    sleep 1
+done
+"""
+    source=source.replace('curl -sS ', "curl -q --noproxy '*' --max-time 15 -sS ").replace('curl -fsS ', "curl -q --noproxy '*' --max-time 15 -fsS ").replace(start,wait)
+    try:
+        subprocess.run(['bash','-c',source,str(script),host,str(port)],check=True)
+        cmd('systemctl','is-active','--quiet','smile-shop')
+    except subprocess.CalledProcessError:
+        print('Shop HTTPS verification failed. Local service diagnostics:',flush=True)
+        for args in (['systemctl','show','smile-shop','-p','ActiveState,SubState,Result,ExecMainStatus'],
+                     ['journalctl','--no-pager','-u','smile-shop','-n','12'],
+                     ['/usr/sbin/apache2','-f',str(C/'apache.conf'),'-t'],
+                     ['ss','-ltnp','sport = :'+str(port)]):
+            if shutil.which(args[0]):subprocess.run(args)
+        raise RuntimeError('HTTPS check failed. Database preserved. Review diagnostics before sharing.') from None
+
 def deploy(conf):
     host,port=conf['host'],conf['port']
     os.chdir(ROOT)
@@ -90,8 +126,7 @@ def deploy(conf):
         conf.update(cert=str(live/'fullchain.pem'),key=str(live/'privkey.pem'))
         (ROOT/'shop.json').write_text(json.dumps(conf))
     check((C/'tls/manual').exists() or matches(host,conf['cert'],conf['key']),'Invalid certificate or key path')
-    cmd('bash','setup.sh',host,str(port))
-    cmd('systemctl','is-active','--quiet','smile-shop')
+    run_setup(host,port)
     try:
         LINK.parent.mkdir(exist_ok=True,mode=0o755)
         check(safe(LINK.parent),'Unsafe legacy directory')
