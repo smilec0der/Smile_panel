@@ -306,7 +306,8 @@ function ov_bot_me()
     return $c;
 }
 function ov_bot_username() { return ov_bot_me()['username']; }
-[$UIbg, $UIc1, $UIc2] = ov_mini_colors($MINI_UI); $UIname = $MINI_UI['name'] !== '' ? $MINI_UI['name'] : (string)($GLOBALS['__overalTenant']['bot_name'] ?? ''); ?><!doctype html>
+if(preg_match('/^(smile\s?vpn|overal{1,2})$/i',trim($MINI_UI['name'])))$MINI_UI['name']='SmileXray';
+[$UIbg, $UIc1, $UIc2] = ov_mini_colors($MINI_UI); $UIname = $MINI_UI['name'] !== '' ? $MINI_UI['name'] : 'SmileXray'; ?><!doctype html>
 <html lang="fa" dir="rtl" data-mode="<?= htmlspecialchars($MINI_UI['mode']) ?>" data-bgfx="<?= htmlspecialchars($MINI_UI['bgfx']) ?>" data-cards="<?= htmlspecialchars($MINI_UI['cards']) ?>" data-radius="<?= htmlspecialchars($MINI_UI['radius']) ?>" data-fx="<?= htmlspecialchars(implode(' ', array_keys(array_filter($MINI_UI['fx'])))) ?>">
 <head>
 <meta charset="utf-8">
@@ -314,17 +315,6 @@ function ov_bot_username() { return ov_bot_me()['username']; }
 <title><?= htmlspecialchars($UIname ?: 'پنل من') ?></title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>:root{--bgd:<?= $UIbg ?>;--c1:<?= $UIc1 ?>;--c2:<?= $UIc2 ?>}
-body,body button,body input,body .num{font-family:VazSmile,Orbit,sans-serif!important;font-variant-numeric:tabular-nums}
-body :is(h1,h2,.amt,.gc b,.sm-brand,.sv b){text-shadow:0 1px 2px #10071c55}
-body .gg,body .gg.big{container-type:inline-size;padding:9px 5px 8px;display:grid;align-content:center;justify-items:center}
-body .gg .gc,body .gg.big .gc{position:static;display:grid;justify-items:center;gap:4px;line-height:1.35;margin-top:3px}
-body .gg .gc b,body .gg.big .gc b{font-size:clamp(15px,17cqi,23px);direction:ltr;white-space:nowrap;line-height:1.4}
-body .gg .arc{max-width:95px}
-body .wallet{isolation:isolate;background:radial-gradient(ellipse at 2% 110%,#ff8324,transparent 52%),repeating-radial-gradient(circle at 110% -10%,transparent 0 10px,#ffffff12 11px 12px),linear-gradient(130deg,#381066,#773ada 63%,#361e68);color:white;box-shadow:0 12px 30px #673acd38,inset 0 1px #fff5;border:1px solid #ffc09566}
-body .wallet .wl{width:48px;height:48px;border-radius:16px;box-shadow:0 4px 16px #25074855}
-.sxnum{display:block;color:white;background:transparent;margin:27px auto 16px;font-weight:800;font-size:clamp(15px,4.7vw,22px)}
-@media(prefers-reduced-motion:no-preference){body .sm-brand{animation:sxPulse 3s ease-in-out infinite alternate}@keyframes sxPulse{to{box-shadow:0 0 18px #ff832944,inset 0 0 28px #9537ff55}}}
-body .sm-brand{border-radius:18px;background:linear-gradient(105deg,#822be040,#ff81251f);box-shadow:inset 0 0 22px #9128ed36,0 6px 20px #fe89201c}
 </style>
 <style>
 @font-face{font-family:IRANSans;src:url(../assets/IRANSans.ttf) format("truetype");font-display:swap}
@@ -807,6 +797,17 @@ body .plan.on{border-color:#ff922b;box-shadow:0 0 18px #ff832630}
 body .plan:has(.sm-icons){flex-wrap:wrap;height:auto}
 @keyframes smFloat{50%{transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){.sm-brand img{animation:none}}
+body,body button,body input,body .num{font-family:VazSmile,Orbit,sans-serif!important;font-variant-numeric:tabular-nums}
+body :is(h1,h2,.amt,.gc b,.sm-brand,.sv b){text-shadow:0 1px 2px #10071c55}
+body .gg,body .gg.big{container-type:inline-size;padding:9px 5px 8px;display:grid;align-content:center;justify-items:center}
+body .gg .gc,body .gg.big .gc{position:static;display:grid;justify-items:center;gap:4px;line-height:1.35;margin-top:3px}
+body .gg .gc b,body .gg.big .gc b{font-size:clamp(15px,17cqi,23px);direction:ltr;white-space:nowrap;line-height:1.4}
+body .gg .arc{max-width:95px}
+body .wallet{isolation:isolate;background:radial-gradient(ellipse at 2% 110%,#ff8324,transparent 52%),repeating-radial-gradient(circle at 110% -10%,transparent 0 10px,#ffffff12 11px 12px),linear-gradient(130deg,#381066,#773ada 63%,#361e68);color:white;box-shadow:0 12px 30px #673acd38,inset 0 1px #fff5;border:1px solid #ffc09566}
+body .wallet .wl{width:48px;height:48px;border-radius:16px;box-shadow:0 4px 16px #25074855}
+.sxnum{display:block;color:white;background:transparent;margin:27px auto 16px;font-weight:800;font-size:clamp(15px,4.7vw,22px)}
+@media(prefers-reduced-motion:no-preference){body .sm-brand{animation:sxPulse 3s ease-in-out infinite alternate}@keyframes sxPulse{to{box-shadow:0 0 18px #ff832944,inset 0 0 28px #9537ff55}}}
+body .sm-brand{border-radius:18px;background:linear-gradient(105deg,#822be040,#ff81251f);box-shadow:inset 0 0 22px #9128ed36,0 6px 20px #fe89201c}
 </style>
 <script>
 function smileBadges(p){

@@ -5,6 +5,7 @@ class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers['content-length']))
         self.send_response(200);self.end_headers()
+        if 'getChatMember' in self.path and Path('/tmp/leave').exists():self.wfile.write(b'{"ok":true,"result":{"status":"left"}}');return
         self.wfile.write(b'{"ok":true,"result":{"message_id":100,"status":"administrator"}}')
 server=ThreadingHTTPServer(('127.0.0.1',11346),Mock)
 threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -15,7 +16,7 @@ conf.write_text(conf.read_text().replace('return [',"return ['telegram_api'=>'ht
 db("INSERT INTO smile4_master.tenants(id,title,bot_token,bot_id,admin_id,bot_username,expires_at,webhook_secret) VALUES(1,'Smile VPN','fake',7,9,'test','2099-01-01','mock')")
 db("SET sql_mode='';INSERT INTO users(userid,name,username,refcode,date) VALUES('11','test','test','test','0')")
 db("INSERT INTO pays(hash_id,user_id,type,price,state,request_date) VALUES('receipt1',11,'INCREASE_WALLET',15000,'pending',UNIX_TIMESTAMP())")
-db("UPDATE setting SET value=JSON_SET(value,'$.cartToCartState','on') WHERE type='BOT_STATES'")
+db("UPDATE setting SET value=JSON_SET(value,'$.cartToCartState','on','$.miniAppState','on') WHERE type='BOT_STATES'")
 db("UPDATE setting SET value=JSON_SET(value,'$.bankAccount','1111222233334444') WHERE type='PAYMENT_KEYS'")
 for _ in range(2):print(run('python3','/tmp/sx.py'))
 assert 'manage.py' in Path('/usr/bin/vpn-ui').read_text()
@@ -27,6 +28,9 @@ def api(act,*fields):
     text=run('curl','-sS','https://shop.example.org:88/overal-bot/t/1/settings/miniapp.php?api=1','-F','a='+act,'-F','hash=receipt1','-F','initData='+urllib.parse.urlencode(p),*fields)
     print(text[:250])
     return json.loads(text)
+Path('/tmp/leave').touch()
+assert api('sxCard')['join']=='https://t.me/SmileXray'
+Path('/tmp/leave').unlink()
 assert api('sxCard')['amount']==15000
 assert api('sxReceipt','-F','num=1111222233334444','-F','receipt=@sales/overal/assets/smile/smile.jpg')['ok']
 assert db("SELECT wallet FROM users WHERE userid=11")=='0'
@@ -35,3 +39,10 @@ os.chdir('/opt/smile-shop/www/overal-bot')
 result=run('php','-r',"""require 'core/master.php';require 'settings/ov_tools.php';require 'settings/sx.php';$connection=new mysqli('localhost','root','','smile4_t_1');echo (int)sxApprove('receipt1'),(int)sxApprove('receipt1');""")
 assert result=='10',result
 assert db("SELECT wallet FROM users WHERE userid=11")=='15000'
+
+subprocess.run(['php','/opt/smile-shop/manage.php','credentials'],input=b'["example","temporary-test-password"]',check=True)
+assert db('SELECT panel_user FROM smile4_master.tenants WHERE id=1')=='example'
+subprocess.run(['python3','-I','/opt/smile-shop/manage.py'],input=b'2\n\n8443\nshoptest\n\n\ny\n0\n',check=True)
+assert json.loads(Path('/etc/smile-shop/shop.json').read_text())['port']==8443
+assert 'password' in run('curl','-fsS','https://shop.example.org:8443/shoptest/panel/login.php')
+assert 'SmileXray' in run('curl','-fsS','https://shop.example.org:8443/shoptest/t/1/settings/miniapp.php')
