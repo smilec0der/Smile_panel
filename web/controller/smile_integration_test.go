@@ -2,6 +2,9 @@ package controller
 
 import (
  "archive/zip"
+ "os"
+ "os/exec"
+ "encoding/pem"
  "fmt"
  "net/http"
  "net/http/httptest"
@@ -71,6 +74,15 @@ func TestSmileDelegatedInventory(t *testing.T) {
  call("POST","update/"+id,values.Encode(),200)
  var got model.Inbound
  if e=db.First(&got,in.Id).Error;e!=nil || got.Remark!="remote"{t.Fatal(e,got.Remark)}
+ if os.Getenv("SMILE_PHP_TEST")=="1"{
+  extra:=seedMembershipInbound(t,env.admin.Id,model.VMESS,26835,"")
+  cert:=t.TempDir()+"/ca.pem"
+  if e=os.WriteFile(cert,pem.EncodeToMemory(&pem.Block{Type:"CERTIFICATE",Bytes:dest.Certificate().Raw}),0600);e!=nil{t.Fatal(e)}
+  php:=exec.Command("php","-d","curl.cainfo="+cert,"../../sales/tests/remote.php",peer.Address,id,strconv.Itoa(extra.Id))
+  if data,err:=php.CombinedOutput();err!=nil{t.Fatalf("shop: %v %s",err,data)}
+  var count int64
+  if e=db.Model(&model.AccountInbound{}).Count(&count).Error;e!=nil || count!=2{t.Fatal("missing memberships",count,e)}
+ }
  path,e:=smileArchive(t.TempDir())
  if e!=nil{t.Fatal(e)}
  z,e:=zip.OpenReader(path)

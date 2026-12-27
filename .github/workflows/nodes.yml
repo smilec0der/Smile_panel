@@ -21,4 +21,4 @@ jobs:
           find sales -name "*.php" -print0 | xargs -0 -n1 php -l >/dev/null
           mkdir -p corebundle/core backend/bin
           touch corebundle/core/.gitkeep backend/bin/.gitkeep
-          go test ./web/controller -run '^TestSmile' -v -count=1
+          SMILE_PHP_TEST=1 go test ./web/controller -run '^TestSmile' -v -count=1
