@@ -41,6 +41,15 @@ func TestAllTemplatesParseAndProtocolFormsDefined(t *testing.T) {
 	if walkErr != nil {
 		t.Fatalf("walk htmlFS: %v", walkErr)
 	}
+    for _, page := range []string{"smile.html","settings.html"} {
+        for _, owner := range []bool{false,true} {
+            var out bytes.Buffer
+            data:=map[string]any{"title":"settings","base_path":"/test/","perms":map[string]bool{"superAdmin":owner}}
+            if err:=tpl.ExecuteTemplate(&out,page,data);err!=nil{t.Fatal(page,err)}
+            if strings.Contains(out.String(),"/test/panel/shop")!=owner{t.Fatal(page,"shop navigation")}
+            if page=="settings.html" && strings.Contains(out.String(),"ساخت API Token")!=owner{t.Fatal("API Token visibility")}
+        }
+    }
 	// every VPN protocol form must be defined (form/mtproto is the new one), and
 	// so must the old dialog the legacyInboundForm setting serves: it is a second
 	// {{define}} tree over the same protocols, and a mis-named one there fails the

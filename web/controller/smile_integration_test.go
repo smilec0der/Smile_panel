@@ -59,6 +59,17 @@ func TestSmileDelegatedInventory(t *testing.T) {
  call("GET","list","",403)
  if e=db.Model(&grant).Update("manage",true).Error;e!=nil{t.Fatal(e)}
  call("GET","list","",200)
+ for _,mode:=range []string{"test","connect"} {
+  data:=url.Values{"mode":{mode},"id":{strconv.Itoa(int(peer.ID))},"name":{"East"},"address":{peer.Address}}
+  req:=httptest.NewRequest("POST","/test/panel/api/smile/save",strings.NewReader(data.Encode()))
+  req.Header.Set("X-Smile-Action","1")
+  req.Header.Set("Content-Type","application/x-www-form-urlencoded")
+  w:=httptest.NewRecorder()
+  master.ServeHTTP(w,req)
+  if w.Code!=200 || !strings.Contains(w.Body.String(),"\"success\":true"){t.Fatal(w.Code,w.Body.String())}
+  var saved model.SmilePeer
+  if e=db.First(&saved,peer.ID).Error;e!=nil || (mode=="test")!=(saved.Name=="West") || saved.Secret!=token || !saved.Manage {t.Fatal("node save",mode,e)}
+ }
  auth:=gin.New()
  auth.GET("/panel/api/test",(&APIController{}).checkAPIAuth,requireSuperAdmin(),func(c *gin.Context){c.Status(204)})
  verify:=func(key string,status int){

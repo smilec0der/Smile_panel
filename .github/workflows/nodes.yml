@@ -22,3 +22,4 @@ jobs:
           mkdir -p corebundle/core backend/bin
           touch corebundle/core/.gitkeep backend/bin/.gitkeep
           SMILE_PHP_TEST=1 go test ./web/controller -run '^TestSmile' -v -count=1
+          go test ./web -run '^TestAllTemplatesParseAndProtocolFormsDefined$' -count=1

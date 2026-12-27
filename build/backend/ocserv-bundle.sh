@@ -153,7 +153,10 @@ ls -lh /out/ocserv
 # while musl's resolver is self-contained, so looking up the remote gateway keeps
 # working on a host whose libc we know nothing about.
 cd /tmp
-wget -q "https://www.infradead.org/openconnect/download/openconnect-${OPENCONNECT_VER}.tar.gz"
+source_file="openconnect-$OPENCONNECT_VER.tar.gz"
+wget -4 -nv -T 90 -t 4 "https://www.infradead.org/openconnect/download/$source_file" -O "$source_file" ||
+    wget -4 -nv -T 90 -t 4 "https://ftp.infradead.org/pub/openconnect/$source_file" -O "$source_file" ||
+    wget -nv -T 90 -t 4 "https://www.infradead.org/openconnect/download/$source_file" -O "$source_file"
 tar xf "openconnect-${OPENCONNECT_VER}.tar.gz"
 cd "openconnect-${OPENCONNECT_VER}"
 
