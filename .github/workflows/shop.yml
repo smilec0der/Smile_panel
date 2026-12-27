@@ -1,0 +1,43 @@
+name: Isolated Smile shop
+on:
+  push:
+    branches: [smile-store-test]
+permissions:
+  contents: read
+jobs:
+  store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container: ubuntu:24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends python3
+          bash sales/packages.sh || test -x /usr/sbin/mariadbd
+          service mariadb start
+          mkdir -p /etc/overal /var/lib/overal /run/smile-shop /var/log/smile-shop /opt/smile-shop /etc/systemd/system
+          echo preserve >/etc/overal/config.php
+          echo preserve >/var/lib/overal/test
+          echo '127.0.0.1 shop.example.org' >> /etc/hosts
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=shop.example.org' -addext 'subjectAltName=DNS:shop.example.org' -keyout /tmp/key -out /usr/local/share/ca-certificates/shop.crt
+          update-ca-certificates
+          printf '%s\n' '#!/bin/sh' 'case "$1" in' 'enable) if [ "$3" = smile-shop.service ]; then /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k start; fi;;' 'is-active) test -f /run/smile-shop/httpd.pid;;' 'esac' >/usr/local/bin/systemctl
+          chmod +x /usr/local/bin/systemctl
+          python3 - <<'PY'
+          import sys,shutil
+          sys.path.insert(0,'sales')
+          import standalone as s
+          shutil.copytree('sales',s.ROOT,dirs_exist_ok=True)
+          s.prepare(s.ROOT)
+          conf=dict(host='shop.example.org',port=8443,cert='/usr/local/share/ca-certificates/shop.crt',key='/tmp/key')
+          (s.ROOT/'shop.json').write_text(s.json.dumps(conf))
+          s.deploy(conf)
+          PY
+          test "$(cat /etc/overal/config.php)" = preserve
+          test "$(cat /var/lib/overal/test)" = preserve
+          mariadb smile4_master -e 'select count(*) from tenants'
+          mariadb smile4_t_1 -e 'show tables' | wc -l
+          curl -fsS https://shop.example.org:8443/overal-bot/panel/login.php |grep -q password
