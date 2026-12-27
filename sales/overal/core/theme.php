@@ -5,7 +5,7 @@
  * The colours themselves live in admin/themes.css.
  */
 const OV_THEMES = [
-    'overpanel' => ['Over-Panel', '#e2be5b', '#f7e3a1', 'Over-Panel'],
+    'overpanel' => ['SmileXray', '#e2be5b', '#f7e3a1', 'SmileXray'],
     'opay'   => ['OverPay',  '#7b5cff', '#a48bff', 'OverPay'],
     'teal'   => ['فیروزه‌ای', '#2dd4bf', '#22d3ee', 'Teal'],
     'blue'   => ['آبی',       '#60a5fa', '#818cf8', 'Blue'],

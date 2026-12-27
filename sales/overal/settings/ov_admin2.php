@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v18: admin screens laid out like the reference bot —
+ * SmileXray v18: admin screens laid out like the reference bot —
  * reports, x-ui table, gift targets, servers extras, messages to groups, main buttons, discounts,
  * bot settings menu, channels, cron times, admins + 17 permissions, referral, start text,
  * menu button texts, connection guides, devices, logo / QR templates, JSON texts, end-of-account,
@@ -616,7 +616,7 @@ function ov_admin2_handle()
 
     /* servers */
     if ($data === 'ovNewServer') {
-        ov_show("نوع پنل سرور جدید را انتخاب کنید:", ov_kb([[['text' => 'Over-Panel', 'callback_data' => 'addNewOverPanel'], ['text' => 'مرزبان', 'callback_data' => 'addNewMarzbanPanel'], ['text' => 'پاسارگاد', 'callback_data' => 'addNewPasarguardPanel']], [['text' => '3x-ui / x-ui', 'callback_data' => 'addNewServer']], ov_back('serversSetting')]));
+        ov_show("نوع پنل سرور جدید را انتخاب کنید:", ov_kb([[['text' => 'SmileXray', 'callback_data' => 'addNewOverPanel'], ['text' => 'مرزبان', 'callback_data' => 'addNewMarzbanPanel'], ['text' => 'پاسارگاد', 'callback_data' => 'addNewPasarguardPanel']], [['text' => '3x-ui / x-ui', 'callback_data' => 'addNewServer']], ov_back('serversSetting')]));
         exit;
     }
     if (preg_match('/^ovSx_(agent_only|customer_only|renew)_(\d+)$/', $data, $m)) {

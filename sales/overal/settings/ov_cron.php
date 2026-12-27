@@ -1,13 +1,13 @@
 <?php
 /**
- * Overal v14: every-minute jobs for the feature switches —
+ * SmileXray v14: every-minute jobs for the feature switches —
  * new-member report, text after purchase / after a test, test-ending notice, test survey.
  * Remembers where it stopped in data_dir/ov_cron.json, so nothing old is sent on the first run.
  */
 include_once '../baseInfo.php';
 include_once '../config.php';
 
-// v51: Overal gateway payments matched by the bank SMS but not finished by the payment page
+// v51: SmileXray gateway payments matched by the bank SMS but not finished by the payment page
 if (function_exists('ov_opay_cron_hits')) { try { ov_opay_cron_hits(); } catch (Throwable $e) { error_log('opay hits: ' . $e->getMessage()); } }
 
 // v52: credit buying with invoices — issue on schedule, reminders, deadline

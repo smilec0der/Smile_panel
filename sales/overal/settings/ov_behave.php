@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v19: what the v18 settings screens switch on —
+ * SmileXray v19: what the v18 settings screens switch on —
  * card / ticket groups, referral percent, server & campaign discounts, first-buy code,
  * agent-only / customer-only servers, non-renewable servers, location-change limit,
  * creating small configs (support config at the end of a service, free config to a channel).

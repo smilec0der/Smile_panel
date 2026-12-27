@@ -1,0 +1,34 @@
+<?php
+if(PHP_SAPI!=='cli')exit;
+require __DIR__.'/overal/core/master.php';
+$t=tenant_get(1);
+if(!$t)exit(1);
+$token=$t['bot_token'];
+$action=$argv[1]??'';
+if($action==='credentials'){
+    [$name,$pass]=json_decode(stream_get_contents(STDIN),true);
+    if(!preg_match('/^[a-zA-Z0-9_]{3,48}$/D',$name)||strlen($pass)<12||strlen($pass)>100||$pass!==trim($pass))exit(2);
+    if(overal_q("UPDATE tenants SET panel_user=?,panel_pass_enc=? WHERE id=1",'ss',$name,overal_encrypt($pass))===false)exit(3);
+    exit;
+}
+if($action==='brand'){
+    overal_q("UPDATE tenants SET title='SmileXray' WHERE id=1 AND LOWER(REPLACE(title,' ','')) IN ('smilevpn','overal','overall')");
+    exit;
+}
+if($action==='check'){
+    $result=tg($token,'getChatMember',['chat_id'=>$argv[2],'user_id'=>$t['bot_id']]);
+    exit(in_array($result['result']['status']??'',['administrator','creator'],true)?0:1);
+}
+if($action==='sync'){
+    if(empty(tenant_set_webhook($t,false)['ok']))exit(4);
+    $menu=['type'=>'web_app','text'=>'🟣 پنل من 🟠','web_app'=>['url'=>tenant_bot_url(1).'settings/miniapp.php']];
+    $r=tg($token,'setChatMenuButton',['menu_button'=>json_encode($menu)]);
+    exit(!empty($r['ok'])?0:5);
+}
+if($action==='status'){
+    $r=tg($token,'getWebhookInfo');
+    if(empty($r['ok']))exit(6);
+    echo 'Bot: @'.$t['bot_username']."\nLogin: ".$t['panel_user']."\nPanel: ".tenant_panel_url($t)."\nWebhook: ".$r['result']['url']."\nPending: ".$r['result']['pending_update_count']."\n";
+    exit;
+}
+exit(2);

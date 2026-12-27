@@ -1,7 +1,7 @@
 <?php
 /**
  * v57: «ساخت و انتشار» — builds the Android / Windows app with this bot's name, logo and server address
- * (GitHub Actions of the Overal app repository, set by the Overal management), then puts the files
+ * (GitHub Actions of the SmileXray app repository, set by the SmileXray management), then puts the files
  * on the bot's download page.
  */
 require __DIR__ . '/includ/app_ui.php';
@@ -9,7 +9,7 @@ require __DIR__ . '/includ/app_ui.php';
 function gh_cfg() { $g = json_decode((string)overal_setting('APP_GH', '{}'), true) ?: []; return (!empty($g['repo']) && !empty($g['token'])) ? $g : null; }
 function gh_call($method, $path, $body = null, $raw = false)
 {
-    $g = gh_cfg(); if (!$g) throw new RuntimeException('ساخت برنامه هنوز توسط مدیریت اورال راه‌اندازی نشده است.');
+    $g = gh_cfg(); if (!$g) throw new RuntimeException('ساخت برنامه هنوز توسط مدیریت SmileXray راه‌اندازی نشده است.');
     $ch = curl_init(str_starts_with($path, 'https://') ? $path : 'https://api.github.com/repos/' . $g['repo'] . $path);
     $h = ['Authorization: Bearer ' . $g['token'], 'User-Agent: Overal', 'X-GitHub-Api-Version: 2022-11-28', 'Accept: application/vnd.github+json'];
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => $raw ? 600 : 25, CURLOPT_FOLLOWLOCATION => true, CURLOPT_CONNECTTIMEOUT => 10]);
@@ -92,7 +92,7 @@ handle_post(function ($a) {
     } elseif ($a === 'enc') {
         $on = !empty($_POST['enc']) ? 1 : 0;
         app_cfg_put(['enc' => $on]);
-        flash('ok', $on ? 'رمزنگاری روشن شد. نسخه‌های جدید (از نسخه ۶۰ اورال به بعد) لینک‌ها را رمزنگاری‌شده می‌گیرند و نسخه‌های قدیمی مثل قبل کار می‌کنند.' : 'رمزنگاری خاموش شد.');
+        flash('ok', $on ? 'رمزنگاری روشن شد. نسخه‌های جدید (از نسخه ۶۰ SmileXray به بعد) لینک‌ها را رمزنگاری‌شده می‌گیرند و نسخه‌های قدیمی مثل قبل کار می‌کنند.' : 'رمزنگاری خاموش شد.');
     } elseif ($a === 'export') {   // v66: the whole app (settings, accounts, devices, servers, resellers, chats, images and ad videos) as one zip
         require_once __DIR__ . '/../core/backup.php';
         [$path, $name] = backup_app_zip(OVERAL_TENANT_ID);
@@ -138,7 +138,7 @@ app_head('ساخت و انتشار');
       <p class="muted" style="margin:6px 0 0">اسم، آیکون و آدرس سرور داخل نسخه قرار می‌گیرد؛ رنگ، تم، اخبار و بقیه چیزها بدون نسخه جدید عوض می‌شوند.</p></div>
     <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="build"><button class="btn primary" <?= $gh ? '' : 'disabled' ?>>⚙️ ساخت نسخه جدید</button></form>
   </div>
-  <?php if (!$gh): ?><p class="flash warn" style="margin-top:12px">ساخت خودکار هنوز توسط مدیریت اورال فعال نشده؛ تا آن موقع می‌توانید فایل را دستی آپلود کنید.</p><?php endif; ?>
+  <?php if (!$gh): ?><p class="flash warn" style="margin-top:12px">ساخت خودکار هنوز توسط مدیریت SmileXray فعال نشده؛ تا آن موقع می‌توانید فایل را دستی آپلود کنید.</p><?php endif; ?>
   <?php if ($ghErr): ?><p class="flash error" style="margin-top:12px"><?= h($ghErr) ?></p><?php endif; ?>
   <div class="app-kpis">
     <?php foreach ($files as $fn => $l): $ok = is_file("$dir/$fn"); ?>

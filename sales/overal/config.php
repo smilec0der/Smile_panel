@@ -361,13 +361,7 @@ $stmt->close();
 
 // lock channels (several since v19): the first one the user has not joined
 $channelLock = ''; $joniedState = 'member';
-if (!empty($from_id) && function_exists('ov_lock_channels')) {
-    foreach (ov_lock_channels() as $__ch) {
-        $__st = bot('getChatMember', ['chat_id' => $__ch, 'user_id' => $from_id])->result->status ?? '';
-        if ($__st === 'left' || $__st === 'kicked') { $channelLock = $__ch; $joniedState = $__st; break; }
-    }
-}
-
+require_once __DIR__.'/settings/sx.php';
 if ($update->message->document->file_id) {
     $filetype = 'document';
     $fileid = $update->message->document->file_id;
@@ -835,7 +829,7 @@ function getServerConfigKeys($serverId,$offset = 0){
     $serverType = " ";
     switch ($serverConfig['type']){
         case "sanaei":
-            $serverType = (function_exists("ov_is_op") && ov_is_op($id) ? "Over-Panel" : "سنایی");
+            $serverType = (function_exists("ov_is_op") && ov_is_op($id) ? "SmileXray" : "سنایی");
             break;
         case "alireza":
             $serverType = "علیرضا";
@@ -977,7 +971,7 @@ function getServerListKeys($offset = 0){
             $serverType = " ";
             switch ($serverTypeInfo['type']){
                 case "sanaei":
-                    $serverType = (function_exists("ov_is_op") && ov_is_op($id) ? "Over-Panel" : "سنایی");
+                    $serverType = (function_exists("ov_is_op") && ov_is_op($id) ? "SmileXray" : "سنایی");
                     break;
                 case "alireza":
                     $serverType = "علیرضا";
@@ -3506,7 +3500,7 @@ function resetClientTraffic($server_id, $remark, $inboundId = null){
 }
 
 /* ==========================================================================
-   Over-Panel v21.33 — WireGuard Keygen, External Proxy & .conf File Delivery
+   SmileXray v21.33 — WireGuard Keygen, External Proxy & .conf File Delivery
    ========================================================================== */
 function ov_wg_public_from_private($privB64) {
     $raw = base64_decode(trim((string)$privB64), true);

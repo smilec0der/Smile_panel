@@ -94,7 +94,7 @@ function gw_check($id, $keys, $states)
     $on = false;
     foreach (gw_def($id)['states'] as $s) $on = $on || (($states[$s] ?? 'off') === 'on');
     $k = fn($n) => trim((string)($keys[$n] ?? ''));
-    if ($id === 'overal' && function_exists('opay_allowed') && defined('OVERAL_TENANT_ID') && !opay_allowed(OVERAL_TENANT_ID)) return ['off', 'توسط مدیریت اورال غیرفعال شده', null];
+    if ($id === 'overal' && function_exists('opay_allowed') && defined('OVERAL_TENANT_ID') && !opay_allowed(OVERAL_TENANT_ID)) return ['off', 'توسط مدیریت SmileXray غیرفعال شده', null];
     if (!$on) return ['off', 'خاموش', null];
 
     if (isset(GW_MORE[$id])) {
@@ -114,7 +114,7 @@ function gw_check($id, $keys, $states)
             if (gw_placeholder($k('zarinpal'))) return ['warn', 'کد مرچنت وارد نشده', null];
             if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $k('zarinpal'))) return ['warn', 'فرمت کد مرچنت درست نیست (۳۶ کاراکتر)', null];
             [$code, $body, $ms, $err] = gw_http('https://payment.zarinpal.com/pg/v4/payment/request.json',
-                json_encode(['merchant_id' => $k('zarinpal'), 'amount' => 10000, 'callback_url' => overal_conf('base_url'), 'description' => 'Overal connection test']),
+                json_encode(['merchant_id' => $k('zarinpal'), 'amount' => 10000, 'callback_url' => overal_conf('base_url'), 'description' => 'SmileXray connection test']),
                 ['Content-Type: application/json', 'Accept: application/json']);
             if (!$code) return ['bad', 'سرور زرین‌پال در دسترس نیست', null];
             $j = json_decode($body, true);

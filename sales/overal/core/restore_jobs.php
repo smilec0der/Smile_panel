@@ -134,7 +134,7 @@ function rj_run($id)
         tenant_log($job['tenant'], 'restore', "{$job['mode']} from {$job['label']}: {$summary}");
         if ($job['notify']) {
             tg($t['bot_token'], 'sendMessage', ['chat_id' => $t['admin_id'], 'text' =>
-                "♻️ اطلاعات قبلی ربات شما توسط مدیریت اورال بازگردانی شد.\n\n" . ($job['mode'] === 'merge' ? "🔗 روش: ادغام با اطلاعات فعلی (چیزی پاک نشد)" : "🔁 روش: جایگزینی کامل") . "\n📊 {$summary}"]);
+                "♻️ اطلاعات قبلی ربات شما توسط مدیریت SmileXray بازگردانی شد.\n\n" . ($job['mode'] === 'merge' ? "🔗 روش: ادغام با اطلاعات فعلی (چیزی پاک نشد)" : "🔁 روش: جایگزینی کامل") . "\n📊 {$summary}"]);
         }
         $job['state'] = 'done'; $job['summary'] = $summary; $job['added'] = $res['added']; $job['skipped'] = $res['skipped'];
     } catch (Throwable $e) {

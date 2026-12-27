@@ -66,7 +66,7 @@ $support = '@OveralTeam';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#060a13">
-<title>ورود به پنل ربات | Over-Panel</title>
+<title>ورود به پنل ربات | SmileXray</title>
 <link rel="icon" type="image/png" href="../assets/brand/favicon.png">
 <?= ov_theme_head() ?>
 <link rel="stylesheet" href="../admin/style.css?v=<?= (int)@filemtime(__DIR__ . '/../admin/style.css') ?>">
@@ -76,7 +76,7 @@ $support = '@OveralTeam';
 <main class="login">
   <form method="post" class="card login-card" autocomplete="on">
     <div class="login-tools"><?= ov_theme_picker_html('login') ?><?= ov_lang_switch_html() ?></div>
-    <img class="login-logo" src="../assets/brand/overal-logo-white.png" alt="Over-Panel">
+    <img class="login-logo" src="../assets/smile/smile.jpg" alt="SmileXray">
     <h1>پنل مدیریت ربات</h1>
     <?php if ($error): ?><div class="flash error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
     <?php if ($info): ?><div class="flash <?= ($_GET['e'] ?? '') === 'out' ? 'ok' : 'warn' ?>"><?= htmlspecialchars($info) ?></div><?php endif; ?>

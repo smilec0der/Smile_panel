@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v38: card-to-card, both sides —
+ * SmileXray v38: card-to-card, both sides —
  * what the customer sees (card box, copy buttons) and the receipt the owner gets
  * (user box, service box, card box, approve / reject-with-reason, user management).
  */
@@ -111,7 +111,7 @@ function ov_reject_finish($hash, $reason, $msgId, $chatId)
     $p = ov_q("SELECT * FROM pays WHERE hash_id=?", 's', (string)$hash);
     if (!$p) return false;
     $p = $p[0];
-    ov_q("UPDATE pays SET state='declined' WHERE hash_id=? AND state IN ('have_sent','pending','send')", 's', (string)$hash);
+    if(ov_q("UPDATE pays SET state='declined' WHERE hash_id=? AND state IN ('have_sent','pending','send')", 's', (string)$hash)!==1)return false;
     $reason = trim((string)$reason);
     if (function_exists('ov_opay_get') && ($op = ov_opay_get($hash))) { $op['reason'] = $reason; ov_opay_put($hash, $op); }
     opay_tx_update(OVERAL_TENANT_ID, $hash, ['state' => 'declined', 'reason' => $reason, 'done_at' => date('Y-m-d H:i:s')]);

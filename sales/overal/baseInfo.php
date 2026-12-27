@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal multi-tenant bootstrap.
+ * SmileXray multi-tenant bootstrap.
  * Every request carries its bot id (URL /overal-bot/t/{id}/... rewritten to ?_t={id}).
  * This file exposes the same variables the original single-bot baseInfo.php did.
  */

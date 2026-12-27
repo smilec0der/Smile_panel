@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v14: feature switches ("وضعیت دکمه‌ها") and the features behind them.
+ * SmileXray v14: feature switches ("وضعیت دکمه‌ها") and the features behind them.
  * Every switch lives in BOT_STATES; OV_FLAGS lists them with their default and page.
  */
 
@@ -156,7 +156,7 @@ function ov_menu_filter(array $rows)
     if (ov_flag('wheelState')) $extra[] = ['text' => '🎡 گردونه شانس', 'callback_data' => 'ovWheel'];
     if (ov_flag('readyState')) $extra[] = ['text' => '⚡️ کانفیگ آماده', 'callback_data' => 'ovReady'];
     if ($extra) $out[] = $extra;
-    if (ov_flag('miniAppState') && tenant_feature('mini') && function_exists('ov_miniapp_url') && strpos(ov_miniapp_url(), 'https://') === 0) $out[] = [['text' => '📱 پنل من (مینی اپ)', 'web_app' => ['url' => ov_miniapp_url()]]];
+    if (ov_flag('miniAppState') && tenant_feature('mini') && function_exists('ov_miniapp_url') && strpos(ov_miniapp_url(), 'https://') === 0) array_unshift($out,[['text'=>'🟣 ✨ پنل من · SmileXray 🟠','style'=>'primary','web_app'=>['url'=>ov_miniapp_url()]]]);
     return $out;
 }
 /** Name prefix / suffix for new configs (safe characters only). */

@@ -1,7 +1,7 @@
 <?php
 require __DIR__ . '/includ/ui.php';
 
-const PANEL_TYPES = ['overpanel' => 'Over-Panel', 'sanaei' => 'سنایی (3x-ui)', 'alireza' => 'علیرضا', 'normal' => 'ساده (نیدوکا / x-ui قدیمی)', 'marzban' => 'مرزبان', 'pasarguard' => 'پاسارگاد (PasarGuard)'];
+const PANEL_TYPES = ['sanaei'=>'Smile Panel'];
 require_once __DIR__ . '/../settings/ov_pasarguard.php';   // PasarGuard servers are Marzban-type with a mark
 
 require_once __DIR__ . '/../core/xui_login.php';
@@ -18,8 +18,8 @@ handle_post(function ($a) {
     if ($a === 'save') {
         $f = [
             'title' => post_str('title', 200), 'flag' => post_str('flag', 100), 'remark' => post_str('remark', 100), 'ucount' => (string)post_int('ucount', 0),
-            'panel_url' => rtrim(post_str('panel_url', 254), '/'), 'username' => post_str('username', 100), 'password' => post_str('password', 100),
-            'type' => array_key_exists($_POST['type'] ?? '', PANEL_TYPES) ? $_POST['type'] : 'sanaei',
+            'panel_url' => rtrim(post_str('panel_url', 254), '/'), 'username' => 'smile-token', 'password' => post_str('password', 100),
+            'type' => 'sanaei',
             'ip' => post_str('ip', 1000), 'sni' => post_str('sni', 254),
             'header_type' => ($_POST['header_type'] ?? '') === 'http' ? 'http' : 'none',
             'request_header' => post_str('request_header', 2000), 'response_header' => post_str('response_header', 2000),
@@ -27,10 +27,16 @@ handle_post(function ($a) {
             'tlsSettings' => post_str('tlsSettings', 5000),
             'reality' => ($_POST['reality'] ?? '') === 'true' ? 'true' : 'false',
         ];
+        if($id && $f['password']===''){
+            $old=q1("SELECT panel_url,password,username FROM server_config WHERE id=?",'i',$id);
+            if($old && $old['username']==='smile-token' && $old['panel_url']===$f['panel_url'])$f['password']=$old['password'];
+        }
         $isPg = $f['type'] === 'pasarguard'; if ($isPg) $f['type'] = 'marzban';
         $isOp = $f['type'] === 'overpanel'; if ($isOp) $f['type'] = 'sanaei';
         if ($f['title'] === '' || !preg_match('#^https?://#i', $f['panel_url'])) throw new RuntimeException('نام سرور و آدرس کامل پنل (با http یا https) را وارد کنید.');
-        if ($f['username']==='smile-token' && ($f['type']!=='sanaei' || !str_starts_with($f['panel_url'],'https://') || !preg_match('/^[a-f0-9]{64}$/D',$f['password']))) throw new RuntimeException('توکن مدیریت Smile با آدرس HTTPS و نوع سنایی لازم است.');
+        if ($f['username']==='smile-token' && ($f['type']!=='sanaei' || !str_starts_with($f['panel_url'],'https://') || !preg_match('/^[a-f0-9]{64}$/D',$f['password']))) throw new RuntimeException('توکن مدیریت Smile با آدرس HTTPS  لازم است.');
+        [$ok,$msg]=panel_login_test($f['panel_url'],'smile-token',$f['password'],'sanaei');
+        if(!$ok)throw new RuntimeException($msg);
         if ($id) {
             q("UPDATE server_info SET title=?, flag=?, remark=?, ucount=? WHERE id=?", 'ssssi', $f['title'], $f['flag'], $f['remark'], $f['ucount'], $id);
             q("UPDATE server_config SET panel_url=?, username=?, password=?, type=?, ip=?, sni=?, header_type=?, request_header=?, response_header=?, security=?, tlsSettings=? WHERE id=?",
@@ -46,14 +52,14 @@ handle_post(function ($a) {
         }
         ov_pg_set($id, $isPg);
         ov_op_set($id, $isOp);
-        [$ok, $msg] = panel_login_test($f['panel_url'], $f['username'], $f['password'], $f['type']);
-        if ($isOp && $ok) $msg = preg_replace('/\([^)]*\)/', '(Over-Panel)', $msg);
+
+        if ($isOp && $ok) $msg = preg_replace('/\([^)]*\)/', '(SmileXray)', $msg);
         flash($ok ? 'ok' : 'warn', 'سرور ذخیره شد. ' . $msg . ($isPg ? ' برای هر پلن، گروه‌های پنل پاسارگاد را از «نوع شبکه» در ربات انتخاب کنید (انتخاب نکنید = همه گروه‌های فعال).' : ''));
     } elseif ($a === 'test') {
         $s = q1("SELECT * FROM server_config WHERE id=?", 'i', $id);
         if (!$s) throw new RuntimeException('سرور پیدا نشد.');
         [$ok, $msg] = panel_login_test($s['panel_url'], $s['username'], $s['password'], $s['type']);
-        if (ov_is_op($id) && $ok) $msg = preg_replace('/\([^)]*\)/', '(Over-Panel)', $msg);
+        if (ov_is_op($id) && $ok) $msg = preg_replace('/\([^)]*\)/', '(SmileXray)', $msg);
         flash($ok ? 'ok' : 'error', $msg);
     } elseif ($a === 'active' || $a === 'state') {
         q("UPDATE server_info SET `$a` = IF(`$a`=1,0,1) WHERE id=?", 'i', $id);
@@ -91,7 +97,7 @@ page_head('سرورها');
 <?php if ($rows): ?>
 <section class="plan-list bot-grid">
 <?php foreach ($rows as $s):
-    $data = array_intersect_key($s, $empty);
+    $data = array_intersect_key($s, $empty);$data['password']='';
     $cap = max(1, (int)$s['ucount']); ?>
   <article class="card srv <?= $s['active'] ? 'online' : 'offline' ?>">
     <div class="bot-head">
@@ -99,11 +105,11 @@ page_head('سرورها');
         <div><b class="uname"><?= h($s['title']) ?></b><div class="muted small mono"><?= h(parse_url((string)$s['panel_url'], PHP_URL_HOST) ?: '—') ?></div></div></div>
     </div>
     <div class="srv-pills">
-      <span class="pill-badge"><?= h(PANEL_TYPES[$s['type']] ?? $s['type'] ?? '—') ?></span>
+      <span class="pill-badge"><?= h($s['username']==='smile-token'?'Smile Panel':'قدیمی') ?></span>
       <?php if (($s['reality'] ?? '') === 'true'): ?><span class="pill-badge on">Reality</span><?php endif; ?>
       <?php $xs = json_decode((string)@file_get_contents(tenant_data_dir(OVERAL_TENANT_ID) . '/xui/' . (int)$s['id'] . '.json'), true) ?: [];
         if (($xs['offline_until'] ?? 0) > time()): ?><span class="pill-badge off" title="سرور ربات به این پنل وصل نمی‌شود">● آفلاین</span>
-      <?php elseif (!empty($xs['cookie']) && !in_array($s['type'], ['marzban', 'pasarguard'], true)): ?><span class="pill-badge on" title="آخرین اتصال موفق"><?= $s['type'] === 'overpanel' ? 'Over-Panel' : (!empty($xs['v3']) ? '3x-ui نسخه ۳' : 'API قدیمی') ?> · متصل</span>
+      <?php elseif (!empty($xs['cookie']) && !in_array($s['type'], ['marzban', 'pasarguard'], true)): ?><span class="pill-badge on" title="آخرین اتصال موفق"><?= $s['type'] === 'overpanel' ? 'SmileXray' : (!empty($xs['v3']) ? '3x-ui نسخه ۳' : 'API قدیمی') ?> · متصل</span>
       <?php elseif (!empty($xs['mz_token'])): ?><span class="pill-badge on"><?= $s['type'] === 'pasarguard' ? 'پاسارگاد' : 'مرزبان' ?> · متصل</span><?php endif; ?>
     </div>
     <div class="meta three">
@@ -138,11 +144,9 @@ page_head('سرورها');
       <label>پرچم (ایموجی)<input name="flag" placeholder="🇩🇪"></label>
       <label>ظرفیت (تعداد کانفیگ)<input name="ucount" inputmode="numeric" value="100"></label>
       <label class="full">آدرس کامل پنل<input name="panel_url" required dir="ltr" placeholder="https://1.2.3.4:2053/path"></label>
-      <label>نوع پنل<select name="type"><?php foreach (PANEL_TYPES as $k => $v) echo "<option value=\"$k\">$v</option>"; ?></select></label>
-      <p class="hint">برای اتصال به Smile_Panel نوع سنایی را انتخاب کنید. در نام کاربری <b dir="ltr">smile-token</b> و در رمز، توکن مدیریت نود را وارد کنید. ورود با حساب عادی هم پشتیبانی می‌شود.</p>
-      <label>نام کاربری پنل<input name="username" required dir="ltr" autocomplete="off"></label>
-      <label>رمز پنل یا توکن مدیریت<input type="password" name="password" required dir="ltr" autocomplete="new-password"></label>
-      <label>پیشوند نام کانفیگ (ریمارک)<input name="remark" dir="ltr" placeholder="Overal"></label>
+      <div class="full"><b>Smile Panel</b> · توکن مدیریت را از بخش Security → API Token پنل مقصد بگیرید.</div>
+      <label class="full">API Token<input type="password" name="password" placeholder="برای ویرایش همان آدرس خالی بگذارید" dir="ltr" autocomplete="new-password"></label>
+      <label>پیشوند نام کانفیگ (ریمارک)<input name="remark" dir="ltr" placeholder="SmileXray"></label>
       <label class="full" style="grid-column: span 2">دامنه/آی‌پی در لینک کانفیگ‌ها<input name="ip" dir="ltr" placeholder="sub.domain.com (خالی = آی‌پی پنل)"></label>
       <label class="full rl-row"><span><b>Reality</b> <small class="muted">— برای پلن‌های اختصاصی، کانفیگ‌ها با VLESS + Reality ساخته می‌شوند (dest و serverNames را در فرم پلن تنظیم کنید). پلن‌های اشتراکی تنظیمات Reality را خودکار از اینباند پنل می‌خوانند.</small></span>
         <select name="reality"><option value="false">خاموش</option><option value="true">روشن</option></select></label>

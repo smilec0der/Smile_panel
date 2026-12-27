@@ -18,7 +18,7 @@ function xui_test_login($url, $user, $pass, $type = 'sanaei')
             $ok=curl_getinfo($ch,CURLINFO_HTTP_CODE)===200 && !empty($j['success']) && is_array($j['obj']??null);
             curl_close($ch);
         }
-        return ['ok'=>$ok,'msg'=>$ok?'اتصال به Smile_Panel برقرار است.':'آدرس HTTPS و توکن مدیریت را بررسی کنید.','v3'=>false,'jar'=>null];
+        return ['ok'=>$ok,'msg'=>$ok?'اتصال به Smile Panel برقرار است.':'آدرس HTTPS و توکن مدیریت را بررسی کنید.','v3'=>false,'jar'=>null];
     }
     if ($type === 'marzban') {
         $ch = curl_init($url . '/api/admin/token');

@@ -108,11 +108,13 @@ if (isset($_GET['api'])) {
     } else $user = ov_webapp_user($init, $botToken);
     if (!$user) $out(['error' => 'ورود تأیید نشد. مینی اپ را از داخل ربات باز کنید.'], 401);
     $uid = (string)$user['id'];
+    if(!$preview && ($join=sxChannel($uid)))$out(['error'=>'برای استفاده از SmileXray ابتدا عضو کانال شوید.','join'=>$join],403);
     $u = $preview ? [['userid' => '0', 'step' => 'none', 'wallet' => 0]] : ov_q("SELECT * FROM users WHERE userid=?", 's', $uid);
     if (!$u) $out(['error' => 'اول ربات را استارت کنید.', 'start' => 1], 404);
     $u = $u[0];
     if (($u['step'] ?? '') === 'banned') $out(['error' => 'حساب شما مسدود است.'], 403);
     $act = (string)($_POST['a'] ?? 'home');
+    if(!$preview && in_array($act,['sxCard','sxReceipt'],true))sxCard($uid,$act,$out);
     $now = time();
 
     if ($act === 'home') {
@@ -127,7 +129,7 @@ if (isset($_GET['api'])) {
                 'expire' => $exp, 'left' => max(0, $exp - $now), 'total' => max(1, (int)($o['pdays'] ?? 30)) * 86400,
                 'used' => $us ? $us['used'] : null, 'vol' => $us ? $us['total'] : ((float)($o['pvol'] ?? 0) * 1073741824),
                 'on' => $us ? $us['on'] : ($exp === 0 || $exp > $now),
-                'sub' => $sub, 'page' => $o['token'] ? $botUrl . 'settings/subLink.php?token=' . rawurlencode($o['token']) . '&view=1' : '',
+                'sub' => $sub, 'botSub'=>$o['token']?$botUrl.'settings/subLink.php?token='.rawurlencode($o['token']):'', 'page' => $o['token'] ? $botUrl . 'settings/subLink.php?token=' . rawurlencode($o['token']) . '&view=1' : '',
                 'qr' => $o['token'] ? 'subLink.php?token=' . rawurlencode($o['token']) . '&view=1&qr=sub' : '',
                 // v84: «افزودن به Happ» (iPhone)
                 'happ' => $o['token'] && ov_happ_on() ? $botUrl . 'settings/import.php?u=' . rawurlencode($botUrl . 'settings/subLink.php?token=' . $o['token']) . '&app=happ' : '',
@@ -311,7 +313,19 @@ function ov_bot_username() { return ov_bot_me()['username']; }
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <title><?= htmlspecialchars($UIname ?: 'پنل من') ?></title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>:root{--bgd:<?= $UIbg ?>;--c1:<?= $UIc1 ?>;--c2:<?= $UIc2 ?>}</style>
+<style>:root{--bgd:<?= $UIbg ?>;--c1:<?= $UIc1 ?>;--c2:<?= $UIc2 ?>}
+body,body button,body input,body .num{font-family:VazSmile,Orbit,sans-serif!important;font-variant-numeric:tabular-nums}
+body :is(h1,h2,.amt,.gc b,.sm-brand,.sv b){text-shadow:0 1px 2px #10071c55}
+body .gg,body .gg.big{container-type:inline-size;padding:9px 5px 8px;display:grid;align-content:center;justify-items:center}
+body .gg .gc,body .gg.big .gc{position:static;display:grid;justify-items:center;gap:4px;line-height:1.35;margin-top:3px}
+body .gg .gc b,body .gg.big .gc b{font-size:clamp(15px,17cqi,23px);direction:ltr;white-space:nowrap;line-height:1.4}
+body .gg .arc{max-width:95px}
+body .wallet{isolation:isolate;background:radial-gradient(ellipse at 2% 110%,#ff8324,transparent 52%),repeating-radial-gradient(circle at 110% -10%,transparent 0 10px,#ffffff12 11px 12px),linear-gradient(130deg,#381066,#773ada 63%,#361e68);color:white;box-shadow:0 12px 30px #673acd38,inset 0 1px #fff5;border:1px solid #ffc09566}
+body .wallet .wl{width:48px;height:48px;border-radius:16px;box-shadow:0 4px 16px #25074855}
+.sxnum{display:block;color:white;background:transparent;margin:27px auto 16px;font-weight:800;font-size:clamp(15px,4.7vw,22px)}
+@media(prefers-reduced-motion:no-preference){body .sm-brand{animation:sxPulse 3s ease-in-out infinite alternate}@keyframes sxPulse{to{box-shadow:0 0 18px #ff832944,inset 0 0 28px #9537ff55}}}
+body .sm-brand{border-radius:18px;background:linear-gradient(105deg,#822be040,#ff81251f);box-shadow:inset 0 0 22px #9128ed36,0 6px 20px #fe89201c}
+</style>
 <style>
 @font-face{font-family:IRANSans;src:url(../assets/IRANSans.ttf) format("truetype");font-display:swap}
 /* v49: the owner picks the colours (web panel → ظاهر مینی‌اپ); everything else is derived from --bgd, --c1, --c2. */
@@ -809,7 +823,7 @@ function smileBadges(p){
 </script>
 </head>
 <body>
-<div class="sm-brand"><img width="44" height="44" src="<?= $MINI_UI['logo']?'miniapp.php?img='.rawurlencode($MINI_UI['logo']):'../assets/smile/smile.jpg' ?>" alt=""><?= htmlspecialchars($UIname ?: 'Smile VPN') ?></div>
+<div class="sm-brand"><img width="44" height="44" src="<?= $MINI_UI['logo']?'miniapp.php?img='.rawurlencode($MINI_UI['logo']):'../assets/smile/smile.jpg' ?>" alt=""><?= htmlspecialchars($UIname ?: 'SmileXray') ?></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient>
 <linearGradient id="gOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3BE38A"/><stop offset="1" stop-color="#2FE0D0"/></linearGradient>
 <linearGradient id="gWarn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB547"/><stop offset="1" stop-color="#FF8A3D"/></linearGradient>
@@ -848,14 +862,14 @@ function IC(k,fb){var x=U.icons[k];if(x&&x.img)return '<img src="'+esc(x.img)+'"
 function S(k){return !U.show||U.show[k]!==0;}
 function T(k,d){var v=U.texts&&U.texts[k];return esc(v||d);}   // v76: texts set in the web panel
 function api(a,p){var fd=new FormData();fd.append('initData',tg?tg.initData:'');fd.append('a',a);if(PV)fd.append('preview',PV);Object.keys(p||{}).forEach(function(k){fd.append(k,p[k]);});
-  return fetch('miniapp.php?api=1',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){if(d&&d.error)throw d;return d;});}
+  return fetch('miniapp.php?api=1',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){if(d&&d.join){document.body.innerHTML='<main dir="rtl" style="padding:40px 20px;text-align:center"><h2>عضویت در کانال SmileXray</h2><p>برای ادامه عضو کانال شوید و دوباره بررسی کنید.</p><a class="main" target="_blank" rel="noopener" href="'+esc(d.join)+'">عضویت در کانال</a><button class="main" onclick="location.reload()">بررسی عضویت</button></main>';return new Promise(function(){});}if(d&&d.error)throw d;return d;});}
 function fail(e){hap('error');toast((e&&e.error)||'اتصال برقرار نشد؛ دوباره امتحان کن.');document.querySelectorAll('.busy').forEach(function(x){x.classList.remove('busy');});}
 function load(){return api('home').then(function(d){D=d;U=d.ui||U;return d;});}
 function cat(){return CAT?Promise.resolve(CAT):api('catalog').then(function(c){CAT=c;return c;});}
 function openBot(){var u='https://t.me/'+D.bot;if(tg&&tg.openTelegramLink)tg.openTelegramLink(u);else location.href=u;}
 function closeToBot(){if(tg&&tg.close)setTimeout(function(){tg.close();},400);else openBot();}
 function openUrl(u){if(/^https:\/\/t\.me\//.test(u)&&tg&&tg.openTelegramLink)tg.openTelegramLink(u);else if(tg&&tg.openLink)tg.openLink(u);else window.open(u);}
-function brand(){return U.name||D.brand||'';}
+function brand(){return U.name||'SmileXray';}
 
 /* ---------- navigation ---------- */
 function show(fn){stack.push(fn);paint();}
@@ -903,7 +917,7 @@ function qrBox(src){return '<div class="qrb" id="qrb"><img class="q" alt="QR" sr
 var V={},BI=0,BT=null;
 function stopBanner(){clearInterval(BT);BT=null;}
 V.home=function(){var d=D,n=(d.name||'').trim(),act=d.orders.filter(function(o){return svcState(o).st!=='dead';});
-  var h='<div class="stag"><div class="hdr"><div class="logo">'+(U.logo?'<img src="'+esc(U.logo)+'" alt="">':esc((brand()||'؟').charAt(0)))+'</div><div class="t"><b>'+esc(brand())+'</b><small>'+esc(U.tagline||'')+'</small></div>'
+  var h='<div class="stag"><div class="hdr"><div class="logo">'+'<img src="../assets/smile/smile.jpg" alt="SmileXray">'+'</div><div class="t"><b>'+esc(brand())+'</b><small>'+esc(U.tagline||'')+'</small></div>'
    +'<button class="ib glass" data-refresh aria-label="به‌روزرسانی">'+ic('ref',20)+'</button></div>';
   if(U.notice&&S('notice'))h+='<div class="notice">'+ic('bolt',18)+'<div class="mq'+(U.notice.length<38?' fit':'')+'"><span>'+esc(U.notice)+'</span></div></div>';
   var hr=new Date().getHours(),greet=hr<5?'شب بخیر':hr<12?'صبح بخیر':hr<17?'روز بخیر':hr<20?'عصر بخیر':'شب بخیر';
@@ -977,7 +991,8 @@ function svcView(id,qr){return function(){DT.id=id;var o=D.orders.filter(functio
    +'<button class="glass" data-renew="'+o.id+'"><span class="ico">'+IC('renew','♻️')+'</span>'+T('b_renew','تمدید')+'</button>'
    +'<button class="glass" data-vol="'+o.id+'"><span class="ico">'+IC('volume','🔋')+'</span>'+T('b_vol','افزایش حجم')+'</button>'
    +'<button class="glass" data-day="'+o.id+'"><span class="ico">'+IC('day','⏰')+'</span>'+T('b_day','افزایش زمان')+'</button>'
-   +(o.sub?'<button class="glass" data-copy="'+esc(o.sub)+'"><span class="ico">🔗</span>'+T('b_sub','کپی لینک ساب')+'</button>':'')
+   +(o.botSub&&o.botSub!==o.sub?'<button class="glass" data-copy="'+esc(o.botSub)+'"><span class="ico">🤖</span>ساب ربات</button>':'')
+    +(o.sub?'<button class="glass" data-copy="'+esc(o.sub)+'"><span class="ico">🔗</span>'+T('b_sub','کپی لینک ساب')+'</button>':'')
    +(o.qr?'<button class="glass" data-dt="con" data-jump><span class="ico">'+ic('qr',20)+'</span>'+T('b_qr','QR کد')+'</button>':'')
    +(o.happ?'<button class="glass" data-open="'+esc(o.happ)+'"><span class="ico">🍏</span>افزودن به Happ</button>':'')
    +((D.guide&&D.guide.length)||o.page?'<button class="glass" data-dt="gd" data-jump><span class="ico">'+IC('guide','📱')+'</span>'+T('b_guide','آموزش اتصال')+'</button>':'')+'</div>';
@@ -1036,12 +1051,12 @@ function methodsOf(r){var m=[],disc=null;
   (r.messages||[]).forEach(function(msg){(msg.buttons||[]).forEach(function(b){
     if(b.cb&&/^haveDiscount/.test(b.cb)){disc=b.cb;return;}
     var t=b.t, e=(t.match(/^[^؀-ۿA-Za-z0-9]+/)||[''])[0].trim(), label=t.slice(e.length).trim()||t;
-    var kind=b.url?'url':/^freeTrial/.test(b.cb)?'free':/Wallet/.test(b.cb)&&!/Tron/.test(b.cb)?'wallet':'chat';
+    var kind=/^increaseWalletWithCartToCart/.test(b.cb||'')?'transfer':b.url?'url':/^freeTrial/.test(b.cb)?'free':/Wallet/.test(b.cb)&&!/Tron/.test(b.cb)?'wallet':'chat';
     if(b.url&&/overal\.php|opay/.test(b.url))kind='card';
     var ik=kind==='wallet'?'pay_wallet':kind==='card'?'pay_card':kind==='url'?(/nowpay|plisio|bitpay|crypto/i.test(b.url)?'pay_crypto':'pay_online'):/Stars/i.test(b.cb||'')?'pay_stars':/Tron|Ton|WeSwap|Pm|crypto/i.test(b.cb||'')?'pay_crypto':'pay_card';
     label=label.replace(/\s*(مبلغ\s*)?([\d,٬]+\s*تومان|رایگان)\s*$/,'').replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});
     m.push({t:label,e:e,ik:ik,kind:kind,cb:b.cb,url:b.url});});});
-  var rank={wallet:0,free:0,card:1,url:2,chat:3};m.sort(function(a,b){return rank[a.kind]-rank[b.kind];});
+  var rank={transfer:1,wallet:0,free:0,card:1,url:2,chat:3};m.sort(function(a,b){return rank[a.kind]-rank[b.kind];});
   return {methods:m,discount:disc};}
 function mIcon(x){var u=U.icons[x.ik];if(u&&u.img)return '<img src="'+esc(u.img)+'" alt="">';var def={pay_wallet:'👛',pay_card:'💳',pay_online:'🏦',pay_crypto:'💎',pay_stars:'⭐️'}[x.ik];
   return esc(u&&u.e&&u.e!==def?u.e:(x.e||def||'💳'));}
@@ -1081,10 +1096,10 @@ function checkout(){var c=C,m=c.methods[c.sel]||c.methods[0];
    +'<div class="cut"></div><div class="tot"><span>مبلغ قابل پرداخت</span><b class="num'+(c.pay.price>0?'':' gt')+'">'+(c.pay.price>0?money(c.pay.price)+'<small>تومان</small>':'رایگان')+'</b></div>'
    +(c.discount?'<div class="code"><input class="in" id="dcode" placeholder="کد تخفیف داری؟" autocomplete="off"><button data-disc>اعمال</button></div>':'')+'</div>';
   h+='<h2>روش پرداخت</h2><div class="stag">'+c.methods.map(function(x,i){var low=x.kind==='wallet'&&D.wallet<c.pay.price;
-    var sub=x.kind==='wallet'?(low?'موجودی کافی نیست ('+money(D.wallet)+' تومان)':'موجودی: '+money(D.wallet)+' تومان'):x.kind==='card'?'کارت به کارت با تأیید خودکار':x.kind==='url'?'پرداخت آنلاین؛ خودکار تأیید می‌شه':x.kind==='free'?'تحویل فوری':'ادامه پرداخت داخل ربات';
+    var sub=x.kind==='wallet'?(low?'موجودی کافی نیست ('+money(D.wallet)+' تومان)':'موجودی: '+money(D.wallet)+' تومان'):x.kind==='transfer'?'ارسال رسید و تأیید مدیر':x.kind==='card'?'کارت به کارت با تأیید خودکار':x.kind==='url'?'پرداخت آنلاین؛ خودکار تأیید می‌شه':x.kind==='free'?'تحویل فوری':'ادامه پرداخت داخل ربات';
     return '<button class="pay glass'+(i===c.sel?' on':'')+(low?' low':'')+'" data-m="'+i+'"><span class="ico">'+mIcon(x)+'</span><div><b>'+esc(x.t)+(x.kind==='wallet'&&!low?'<span class="bdg">فوری</span>':'')+'</b><small>'+sub+'</small></div><span class="r"></span></button>';}).join('')+'</div>'
    +'<p class="secure">'+ic('lock',14)+'پرداخت امن · تحویل خودکار سرویس</p>';
-  h+='<button class="main" data-paynow><b>'+(m.kind==='wallet'?'پرداخت و دریافت سرویس':m.kind==='url'||m.kind==='card'?'رفتن به صفحه پرداخت':m.kind==='free'?'دریافت رایگان':'ادامه در ربات')+'</b><span class="num">'+(c.pay.price>0?money(c.pay.price)+' تومان':'')+'</span></button>';
+  h+='<button class="main" data-paynow><b>'+(m.kind==='transfer'?'مشاهده شماره کارت':m.kind==='wallet'?'پرداخت و دریافت سرویس':m.kind==='url'||m.kind==='card'?'رفتن به صفحه پرداخت':m.kind==='free'?'دریافت رایگان':'ادامه در ربات')+'</b><span class="num">'+(c.pay.price>0?money(c.pay.price)+' تومان':'')+'</span></button>';
   return h;}
 
 /* ---------- paying ---------- */
@@ -1098,7 +1113,19 @@ function live(m,o){o=o||{};if(o.free)C=null;hap();var btn=$('[data-paynow]');if(
       return check.then(function(paid){if(paid){hap('success');confetti();show(result('ok',o.free?'سرویس تستت آماده‌ست!':'پرداخت انجام شد!',o.free?'کانفیگ توی ربات هم برات فرستاده شد.':'انجام شد و توی ربات هم برات فرستاده شد.',false,fresh?D.orders[0]:null));}
         else{if(btn)btn.classList.remove('busy');hap('error');toast(say[0]||'انجام نشد.');}});});
   }).catch(function(e){if(btn)btn.classList.remove('busy');fail(e);});}
+var transfer=null;
+function openTransfer(){
+ const hash=C.pay.hash;
+ api('sxCard',{hash:hash}).then(function(data){
+  transfer=Object.assign({hash:hash},data);
+  show(function(){return '<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h2>واریز کارت به کارت</h2></div>'+
+  '<div class="wallet"><span class="wl"><img src="../assets/smile/smile.jpg"></span><div class="lbl">SmileXray</div><button dir="ltr" class="sxnum" data-copy="'+esc(data.num.replace(/\s|-/g,''))+'">'+esc(data.num)+' '+ic('copy',16)+'</button><div>'+esc(data.holder)+'</div></div>'+
+  '<div class="rc"><div class="tot"><span>مبلغ واریز</span><b>'+money(data.amount)+' تومان</b></div><p>'+money(data.amount*10)+' ریال</p></div>'+
+  '<p class="lead">مبلغ را در موبایل‌بانک واریز کنید و تصویر رسید را بفرستید. پس از تأیید مدیر، کیف پول شارژ می‌شود.</p><input type="file" id="sxFile" accept="image/jpeg,image/png" class="in"><button class="main" data-receipt>ارسال رسید به مدیر</button>';});
+ }).catch(fail);
+}
 function payNow(){var m=C.methods[C.sel];if(!m)return;
+  if(m.kind==='transfer')return openTransfer();
   if(m.kind==='wallet'&&D.wallet<C.pay.price){hap('warning');toast('موجودی کیف پول کافی نیست؛ اول کیف پولت رو شارژ کن.');return;}
   if(m.kind==='url'||m.kind==='card'){hap();openUrl(m.url);C.t0=Date.now();show(waitPay);poll();return;}
   live(m);}
@@ -1128,7 +1155,7 @@ function dayLabel(ts){var d=new Date(ts*1000),n=new Date(),y=new Date(Date.now()
 V.wal=function(){var d=D,mn=d.minCharge||0,mx=d.maxCharge||0;
   var pre=[50000,100000,200000,500000].filter(function(a){return a>=mn&&(!mx||a<=mx);});
   var h='<div class="h1">کیف پول</div><p class="lead">با موجودی کیف پول، خرید و تمدید فوری و بدون معطلی انجام می‌شه.</p>'
-   +'<div class="wallet"><span class="wl">'+(U.logo?'<img src="'+esc(U.logo)+'" alt="">':esc((brand()||'؟').charAt(0)))+'</span><div class="lbl">'+ic('wal',15)+'موجودی فعلی</div><div class="amt num">'+money(d.wallet)+'<small>تومان</small></div>'+(d.pending>0?'<span class="pend">⏳ در انتظار تأیید: '+money(d.pending)+'</span>':'')
+   +'<div class="wallet"><span class="wl">'+'<img src="../assets/smile/smile.jpg" alt="SmileXray">'+'</span><div class="lbl">'+ic('wal',15)+'موجودی فعلی</div><div class="amt num">'+money(d.wallet)+'<small>تومان</small></div>'+(d.pending>0?'<span class="pend">⏳ در انتظار تأیید: '+money(d.pending)+'</span>':'')
    +'<div class="row2"><span class="chipc"></span><span>'+esc(brand())+'</span></div></div>';
   if(d.walletOn){h+='<h2>افزایش موجودی</h2><div class="chips">'+pre.map(function(a){return '<button class="glass num'+(W.amt==a?' on':'')+'" data-amt="'+a+'">'+money(a)+' <small>تومان</small></button>';}).join('')+'</div>'
    +'<input class="in num" id="amt" inputmode="numeric" placeholder="مبلغ دلخواه به تومان'+(mn?' (حداقل '+money(mn)+')':'')+'" value="'+(W.amt&&pre.indexOf(W.amt)<0?W.amt:'')+'">'
@@ -1168,6 +1195,15 @@ function goTab(t){hap('sel');if(t==='buy'&&!CAT)cat().then(function(){if(tab==='
 function copy(v){(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){hap('success');toast('کپی شد ✅');},function(){prompt('کپی کن:',v);});}
 function on(sel,fn){document.querySelectorAll(sel).forEach(function(el){el.onclick=function(e){e.stopPropagation();fn(el,e);};});}
 function bind(){
+  on('[data-receipt]',function(el){
+    const file=$('#sxFile').files[0];
+    if(!file||file.size>5000000)return toast('تصویر رسید تا ۵ مگابایت انتخاب کنید');
+    if(el.disabled)return;el.disabled=true;
+    api('sxReceipt',{receipt:file,hash:transfer.hash,num:transfer.num}).then(function(){
+      hap('success');C=null;stack=[];show(result('wait','رسید ارسال شد','پس از تأیید مدیر، مبلغ به کیف پول اضافه می‌شود.',false));
+      load().catch(fail);
+    }).catch(function(e){el.disabled=false;fail(e)});
+  });
   on('[data-tab]',function(el){goTab(el.dataset.tab);});
   on('[data-back]',function(){hap('sel');back();});
   on('[data-refresh]',function(el){el.classList.add('spin');load().then(function(){CAT=null;repaint();toast('به‌روز شد');}).catch(fail);});
@@ -1200,7 +1236,7 @@ function bind(){
     el.classList.add('busy');
     startCheckout('selectPlan'+p.id+'_'+c.id+'_none',{name:B.name,title:'تکمیل خرید',rows:[['لوکیشن',(s.flag||'')+' '+s.title],['پلن',c.title+' · '+p.title],['حجم و زمان',(p.vol>0?fa(p.vol)+' گیگ':'نامحدود')+' · '+(p.days>0?fa(p.days)+' روز':'نامحدود')]]})
       .then(function(){el.classList.remove('busy');});});
-  on('[data-m]',function(el){hap('sel');C.sel=+el.dataset.m;repaint();});
+  on('[data-m]',function(el){hap('sel');C.sel=+el.dataset.m;if(C.methods[C.sel].kind==='transfer')return openTransfer();repaint();});
   on('[data-disc]',function(el){var v=($('#dcode').value||'').trim();if(!v){toast('کد تخفیف رو وارد کن.');return;}el.classList.add('busy');var base=C.base||C.pay.price;
     api('bot',{cb:C.discount}).then(function(){return api('bot',{text:v});}).then(function(r){
       return api('pay',{hash:C.pay.hash}).then(function(p){if(p.price<base){hap('success');C.base=base;C.pay.price=p.price;C.discount=null;var mm=methodsOf(r);if(mm.methods.length)C.methods=mm.methods;toast('کد تخفیف اعمال شد 🎉');}

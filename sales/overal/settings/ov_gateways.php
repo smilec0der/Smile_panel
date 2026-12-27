@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v19: «تنظیمات درگاه» like the reference — list with ⚙️ مدیریت, a page per gateway
+ * SmileXray v19: «تنظیمات درگاه» like the reference — list with ⚙️ مدیریت, a page per gateway
  * (state, keys, for buy / for wallet, cashback, minimum for cashback, display name),
  * card-to-card page with several cards, customers only, auto-accept and anti-block random amount.
  */
@@ -51,7 +51,7 @@ function ov_gate_list()
 /** '' when a gateway can be switched on, otherwise what is missing. */
 function ov_gw_missing($gw)
 {
-    if ($gw === 'overal' && !opay_allowed(OVERAL_TENANT_ID)) return 'این درگاه برای ربات شما توسط مدیریت اورال غیرفعال شده است.';
+    if ($gw === 'overal' && !opay_allowed(OVERAL_TENANT_ID)) return 'این درگاه برای ربات شما توسط مدیریت SmileXray غیرفعال شده است.';
     if ($gw === 'card' || $gw === 'overal') return ov_cards() ? '' : 'اول از «⚙️ مدیریت» یک کارت مقصد ثبت کنید.';
     $keys = OV_GW[$gw][2];
     if (!$keys) return '';

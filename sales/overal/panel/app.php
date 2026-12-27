@@ -8,9 +8,9 @@ handle_post(function ($a) {
         $d = strtolower(trim(post_str('domain', 190)));
         $d = preg_replace('#^https?://#', '', $d); $d = rtrim(explode('/', $d)[0], '.');
         if ($d !== '' && !preg_match('/^(?=.{4,190}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/', $d)) throw new RuntimeException('آدرس را مثل app.example.com بنویسید.');
-        if ($d !== '' && $d === app_server_host()) throw new RuntimeException('این آدرس خود سرور اورال است؛ یک زیردامنه از دامنه خودتان بنویسید.');
+        if ($d !== '' && $d === app_server_host()) throw new RuntimeException('این آدرس خود سرور SmileXray است؛ یک زیردامنه از دامنه خودتان بنویسید.');
         app_domain_set($d);
-        flash('ok', $d === '' ? 'دامنه اختصاصی حذف شد؛ لینک‌ها دوباره با آدرس اورال ساخته می‌شوند.' : 'ثبت شد. بعد از تنظیم DNS، سرور هر دقیقه بررسی می‌کند و SSL را خودش می‌گیرد.');
+        flash('ok', $d === '' ? 'دامنه اختصاصی حذف شد؛ لینک‌ها دوباره با آدرس SmileXray ساخته می‌شوند.' : 'ثبت شد. بعد از تنظیم DNS، سرور هر دقیقه بررسی می‌کند و SSL را خودش می‌گیرد.');
         return;
     }
     if ($a === 'toggle') { app_cfg_put(['on' => app_cfg()['on'] ? 0 : 1]); flash('ok', app_cfg()['on'] ? 'برنامه روشن شد.' : 'برنامه خاموش شد؛ کاربرها نمی‌توانند وصل شوند.'); }
@@ -95,7 +95,7 @@ app_head('داشبورد برنامه');
   <div class="section-head"><h2>دامنه اختصاصی صفحه دانلود</h2>
     <?php $lbl = ['' => '', 'wait' => ['در انتظار بررسی', 'warn'], 'dns' => ['منتظر DNS', 'warn'], 'ssl' => ['در حال گرفتن SSL', 'warn'], 'ok' => ['فعال ✅', 'main'], 'err' => ['خطا', 'bad']][$dm['state']] ?? ''; ?>
     <?php if ($lbl): ?><span class="app-tag <?= $lbl[1] ?>"><?= $lbl[0] ?></span><?php endif; ?></div>
-  <p class="muted small" style="margin-top:0">لینک دانلود برنامه با دامنه خودتان باز شود (مثلاً <code>app.domain-shoma.com</code>) و اسمی از آدرس اورال دیده نشود.</p>
+  <p class="muted small" style="margin-top:0">لینک دانلود برنامه با دامنه خودتان باز شود (مثلاً <code>app.domain-shoma.com</code>) و اسمی از آدرس SmileXray دیده نشود.</p>
   <form method="post" class="app-row" style="gap:8px;flex-wrap:wrap"><?= csrf_field() ?><input type="hidden" name="action" value="domain">
     <input name="domain" dir="ltr" value="<?= h($dm['domain']) ?>" placeholder="app.example.com" style="flex:1;min-width:220px">
     <button class="btn primary">ذخیره</button><?php if ($dm['domain'] !== ''): ?><button class="btn ghost" name="domain" value="">حذف</button><?php endif; ?></form>

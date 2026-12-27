@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v42: «درگاه OverPay» on the master side — shared by every bot and the super-admin panel.
+ * SmileXray v42: «درگاه OverPay» on the master side — shared by every bot and the super-admin panel.
  *  - own sub-domain for the gateway pages (pay.example.com), with the main domain as fallback
  *  - a ledger of every OverPay transaction and bank SMS across all bots (reports in admin/opay.php)
  *  - the main admin may switch the gateway off for single bots
@@ -60,7 +60,7 @@ function opay_allowed($tenantId)
 {
     if (in_array((int)$tenantId, opay_off_list(), true)) return false;
     $t = defined('OVERAL_TENANT_ID') && (int)$tenantId === OVERAL_TENANT_ID ? ($GLOBALS['__overalTenant'] ?? null) : tenant_get((int)$tenantId);
-    return !$t || tenant_feature('opay', $t) === 1;   // v50: the plan may not include the Overal gateway
+    return !$t || tenant_feature('opay', $t) === 1;   // v50: the plan may not include the SmileXray gateway
 }
 function opay_set_allowed($tenantId, $on)
 {
@@ -195,7 +195,7 @@ function opay_status(array $cfg, $cards, $on, $allowed, $lastSmsAt)
 {
     $s = [];
     $s[] = $cards ? ['ok', 'کارت مقصد: ' . $cards . ' کارت'] : ['off', 'کارت مقصد ثبت نشده'];
-    $s[] = !$allowed ? ['off', 'درگاه توسط مدیریت اورال غیرفعال شده'] : ($on ? ['ok', 'درگاه روشن است'] : ['off', 'درگاه خاموش است']);
+    $s[] = !$allowed ? ['off', 'درگاه توسط مدیریت SmileXray غیرفعال شده'] : ($on ? ['ok', 'درگاه روشن است'] : ['off', 'درگاه خاموش است']);
     $s[] = (!empty($cfg['rand']) || !empty($cfg['sms'])) ? ['ok', 'مبلغ رندم فعال'] : ['warn', 'مبلغ رندم خاموش'];
     if (empty($cfg['sms'])) $s[] = ['warn', 'تأیید با پیامک خاموش (تأیید دستی)'];
     elseif (!$lastSmsAt) $s[] = ['warn', 'تأیید با پیامک روشن، ولی هنوز پیامکی از گوشی نرسیده'];

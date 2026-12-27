@@ -1,7 +1,7 @@
 <?php
 /**
  * Owner panel UI kit: layout, navigation, helpers.
- * Uses the same design system as the Overal admin panel (../admin/style.css).
+ * Uses the same design system as the SmileXray admin panel (../admin/style.css).
  */
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/../../settings/jdf.php';
@@ -210,13 +210,13 @@ function page_head($title)
 <body class="has-nav">
 <header class="topbar">
   <button class="menu-btn" type="button" aria-label="منو" onclick="document.body.classList.toggle('nav-open')"><?= svg('<path d="M4 6h16M4 12h16M4 18h16"/>', 22) ?></button>
-  <div class="brand"><img src="../assets/brand/overal-logo-white.png" alt=""></div>
+  <div class="brand"><img src="../assets/smile/smile.jpg" alt=""></div>
   <span class="page-title"><?= hs($title) ?></span>
   <?= ov_theme_picker_html('top') ?>
   <?= ov_lang_switch_html() ?>
 </header>
 <aside class="sidenav">
-  <div class="brand side-brand"><img src="../assets/brand/overal-logo-white.png" alt=""><span>پنل ربات</span></div>
+  <div class="brand side-brand"><img src="../assets/smile/smile.jpg" alt=""><span>SmileXray</span></div>
   <?php if (tenant_feature('app') && panel_can('app')): /* v57: switch to the app panel */ ?>
   <a class="app-switch" href="app.php"><span><?= svg(ICONS['phone'], 18) ?></span><b>برنامه اختصاصی</b><i>🔒</i></a>
   <style>.app-switch{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:11px 12px;border-radius:14px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#7C5CFF,#12D6C5);box-shadow:0 8px 26px -10px #7C5CFF;font-size:14px}.app-switch b{flex:1}.app-switch span{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(255,255,255,.2)}[dir=ltr] .app-switch i{transform:scaleX(-1)}</style>
@@ -244,7 +244,7 @@ function page_head($title)
 <div class="nav-backdrop" onclick="document.body.classList.remove('nav-open')"></div>
 <div class="page-h"><h1><?= hs($title) ?></h1></div>
 <?php
-    // v50: announcement from the Overal management (main panel → پیام همگانی → صاحبان ربات)
+    // v50: announcement from the SmileXray management (main panel → پیام همگانی → صاحبان ربات)
     $ob = json_decode((string)(function_exists('overal_setting') ? overal_setting('OWNER_BANNER', '') : ''), true);
     if ($ob && (int)($ob['until'] ?? 0) > time() && (empty($ob['ids']) || in_array((int)OVERAL_TENANT_ID, array_map('intval', (array)$ob['ids']), true))) {
         echo '<div class="ob-banner ' . hs($ob['tone'] ?? 'info') . '" id="obB" data-j="' . (int)($ob['job'] ?? 0) . '"><span>📣</span><div>' . strip_tags((string)$ob['text'], '<b><i><a>') . '</div>'

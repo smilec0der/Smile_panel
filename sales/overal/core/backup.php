@@ -12,7 +12,7 @@ function backup_bot_sql($tenantId)
     if ($db->connect_error) throw new RuntimeException('اتصال به دیتابیس ربات ناموفق بود.');
     $db->set_charset('utf8mb4');
     $t = tenant_get($tenantId);
-    $out = "-- Overal bot backup\n-- bot: @" . ($t['bot_username'] ?? '') . " (#{$tenantId})\n-- date: " . date('Y-m-d H:i:s') . "\n\n"
+    $out = "-- SmileXray bot backup\n-- bot: @" . ($t['bot_username'] ?? '') . " (#{$tenantId})\n-- date: " . date('Y-m-d H:i:s') . "\n\n"
          . "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n";
     $tables = $db->query("SHOW TABLES");
     while ($row = $tables->fetch_row()) {
@@ -169,7 +169,7 @@ function backup_app_zip($tenantId)
     if ($zip->open($path, ZipArchive::OVERWRITE) !== true) throw new RuntimeException('ساخت فایل zip ناموفق بود.');
     $zip->addFromString('app.json', json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     foreach (glob(tenant_data_dir($tenantId) . '/app/*.{png,jpg,jpeg,webp,mp4,webm,gif}', GLOB_BRACE) ?: [] as $f) $zip->addFile($f, 'app-files/' . basename($f));
-    $zip->addFromString('README.txt', "Overal app backup of @{$t['bot_username']} — " . date('Y-m-d H:i') . "\nRestore it from the bot panel: «برنامه اختصاصی ← ساخت و انتشار ← پشتیبان».\n");
+    $zip->addFromString('README.txt', "SmileXray app backup of @{$t['bot_username']} — " . date('Y-m-d H:i') . "\nRestore it from the bot panel: «برنامه اختصاصی ← ساخت و انتشار ← پشتیبان».\n");
     $zip->close();
     return [$path, "{$base}.zip"];
 }

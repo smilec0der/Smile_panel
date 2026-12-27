@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/ov_happ.php';
 /**
- * Overal v28: how a new config reaches the customer —
+ * SmileXray v28: how a new config reaches the customer —
  * the message (service box + connection links box, like the reference bot)
  * and the QR card picture.
  */
@@ -31,7 +31,7 @@ function ov_config_caption($protocol, $remark, $volume, $days, $link, $subLink =
             . "کافیست فایل را داخل اپلیکیشن رسمی <b>WireGuard</b> ایمپورت کنید یا همین کد QR را با دوربین برنامه اسکن نمایید.";
     } else {
         $cfg = (($botState['configLinkState'] ?? 'on') != 'off' && $serverType != 'marzban' && trim((string)$link) !== '') ? [(string)$link] : [];
-        $sub = (($botState['subLinkState'] ?? 'on') == 'on' && trim((string)$subLink) !== '') ? (string)$subLink : '';
+        $sub = ((isset($GLOBALS['smile_names'][$subLink]) || ($botState['subLinkState'] ?? 'on') == 'on') && trim((string)$subLink) !== '') ? (string)$subLink : '';
         if ($cfg || $sub !== '') $t .= "\n\n" . ov_links_block($remark, $cfg, $sub);
     }
     if (function_exists('app_buy_login_block')) $t .= app_buy_login_block($remark);   // v59: app login in the purchase message
@@ -53,6 +53,11 @@ function ov_links_block($remark, array $links, $sub = '')
             . "<blockquote expandable>" . implode("\n\n", array_map(function ($l) use ($e) { return "<code>" . $e($l) . "</code>"; }, $links)) . "</blockquote>";
     }
     if ($sub !== '') $t .= ($t !== '' ? "\n\n" : '') . "🖇 لینک سابسکریپشن:\n<code>" . $e($sub) . "</code>";
+    if($sub!=='' && preg_match('~^https://~',$sub)){
+        global $botUrl;
+        $row=ov_q("SELECT o.token FROM orders_list o JOIN smile_sales s ON s.sid=o.server_id AND s.order_key=SHA2(o.uuid,256) WHERE s.ready=1 AND BINARY s.url=? LIMIT 1",'s',$sub);
+        if(!empty($row[0]['token']))$t.="\n\n🤖 ساب ربات\n<code>".$e($botUrl.'settings/subLink.php?token='.rawurlencode($row[0]['token']))."</code>";
+    }
     return $t . "\n\n" . $e(ov_mv('config_delivery_copy', 'با لمس کردن هر یک از لینک ها، خودکار کپی میشود'));
 }
 

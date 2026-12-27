@@ -6,7 +6,7 @@
 
 /** Ready colour sets: [name, dark background, accent 1, accent 2]. */
 const OV_MINI_THEMES = [
-    'smile'    => ['Smile VPN', '#0C0819', '#9044FF', '#FF881F'],
+    'smile'    => ['SmileXray', '#0C0819', '#9044FF', '#FF881F'],
     'orbit'    => ['شب بنفش',     '#0F1230', '#8B6CFF', '#2FE0D0'],
     'ocean'    => ['اقیانوس',      '#06182C', '#2F80FF', '#22D3EE'],
     'emerald'  => ['زمرد',         '#05201A', '#10B981', '#A3E635'],

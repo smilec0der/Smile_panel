@@ -48,7 +48,7 @@ function gw_card_num($v) {
 function gw_bank($num) { return GW_BANKS[substr(preg_replace('/\D/', '', (string)$num), 0, 6)] ?? ''; }
 /** '' when the gateway can be switched on, otherwise what is missing. */
 function gw_missing($id, $keys, $states) {
-    if ($id === 'overal' && !opay_allowed(OVERAL_TENANT_ID)) return 'این درگاه برای ربات شما توسط مدیریت اورال غیرفعال شده است.';
+    if ($id === 'overal' && !opay_allowed(OVERAL_TENANT_ID)) return 'این درگاه برای ربات شما توسط مدیریت SmileXray غیرفعال شده است.';
     if ($id === 'card' || $id === 'overal') return gw_cards() ? '' : 'اول یک کارت مقصد در بخش «کارت‌های مقصد» ثبت کنید.';
     if ($id === 'weswap') return gw_placeholder(trim((string)($keys['nowpayment'] ?? ''))) ? 'این درگاه به کلید API نوپیمنتس نیاز دارد.' : '';
     if ($id === 'stars') return (int)($states['starsRate'] ?? 0) > 0 ? '' : 'اول ارزش هر استار را در تنظیمات این درگاه وارد کنید.';
@@ -228,7 +228,7 @@ $TONE = [
 ];
 $stateLabels = ['nowPaymentWallet' => 'برای شارژ کیف پول', 'nowPaymentOther' => 'برای خرید و تمدید'];
 
-/* Overal pay */
+/* SmileXray pay */
 $opCfg = (array)($cfgAll['overal'] ?? []);
 $opCard = (array)($cfgAll['card'] ?? []);
 $opSms = (array)json_decode((string)setting_get('OPAY_SMS', '[]'), true);
@@ -366,7 +366,7 @@ page_head('درگاه‌های پرداخت');
     <i class="gw-ico" style="--gw:#7b5cff"><?= svg($TONE['overal'][0], 24) ?></i>
     <div><h2>OverPay</h2><p class="muted small">صفحه پرداخت اختصاصی با کارت مقصد و مبلغ دقیق؛ پیامک بانک می‌تواند پرداخت را خودکار تأیید کند.</p></div>
   </div>
-  <?php if (!$opAllowed): ?><div class="flash warn">این درگاه برای ربات شما توسط مدیریت اورال غیرفعال شده است.</div><?php endif; ?>
+  <?php if (!$opAllowed): ?><div class="flash warn">این درگاه برای ربات شما توسط مدیریت SmileXray غیرفعال شده است.</div><?php endif; ?>
   <ul class="op-status">
   <?php foreach ($opStatus as [$st, $label]): ?><li class="<?= $st ?>"><i></i><?= h($label) ?></li><?php endforeach; ?>
   </ul>

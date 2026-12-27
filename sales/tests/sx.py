@@ -1,0 +1,37 @@
+import json,subprocess,hmac,hashlib,time,urllib.parse,threading,os
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+class Mock(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.rfile.read(int(self.headers['content-length']))
+        self.send_response(200);self.end_headers()
+        self.wfile.write(b'{"ok":true,"result":{"message_id":100,"status":"administrator"}}')
+server=ThreadingHTTPServer(('127.0.0.1',11346),Mock)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+def run(*a):return subprocess.check_output(a,text=True).strip()
+def db(sql):return run('mariadb','smile4_t_1','-Nse',sql)
+conf=Path('/etc/smile-shop/config.php')
+conf.write_text(conf.read_text().replace('return [',"return ['telegram_api'=>'http://127.0.0.1:11346',"))
+db("INSERT INTO smile4_master.tenants(id,title,bot_token,bot_id,admin_id,bot_username,expires_at,webhook_secret) VALUES(1,'Smile VPN','fake',7,9,'test','2099-01-01','mock')")
+db("SET sql_mode='';INSERT INTO users(userid,name,username,refcode,date) VALUES('11','test','test','test','0')")
+db("INSERT INTO pays(hash_id,user_id,type,price,state,request_date) VALUES('receipt1',11,'INCREASE_WALLET',15000,'pending',UNIX_TIMESTAMP())")
+db("UPDATE setting SET value=JSON_SET(value,'$.cartToCartState','on') WHERE type='BOT_STATES'")
+db("UPDATE setting SET value=JSON_SET(value,'$.bankAccount','1111222233334444') WHERE type='PAYMENT_KEYS'")
+for _ in range(2):print(run('python3','/tmp/sx.py'))
+assert 'manage.py' in Path('/usr/bin/vpn-ui').read_text()
+assert Path('/etc/smile-shop/channel').read_text()=='@SmileXray'
+def api(act,*fields):
+    p=dict(auth_date=str(int(time.time())),user='{"id":11}')
+    key=hmac.digest(b'WebAppData',b'fake','sha256')
+    p['hash']=hmac.new(key,'\n'.join(k+'='+v for k,v in p.items()).encode(),hashlib.sha256).hexdigest()
+    text=run('curl','-sS','https://shop.example.org:88/overal-bot/t/1/settings/miniapp.php?api=1','-F','a='+act,'-F','hash=receipt1','-F','initData='+urllib.parse.urlencode(p),*fields)
+    print(text[:250])
+    return json.loads(text)
+assert api('sxCard')['amount']==15000
+assert api('sxReceipt','-F','num=1111222233334444','-F','receipt=@sales/overal/assets/smile/smile.jpg')['ok']
+assert db("SELECT wallet FROM users WHERE userid=11")=='0'
+assert db("SELECT state FROM pays WHERE hash_id='receipt1'")=='have_sent'
+os.chdir('/opt/smile-shop/www/overal-bot')
+result=run('php','-r',"""require 'core/master.php';require 'settings/ov_tools.php';require 'settings/sx.php';$connection=new mysqli('localhost','root','','smile4_t_1');echo (int)sxApprove('receipt1'),(int)sxApprove('receipt1');""")
+assert result=='10',result
+assert db("SELECT wallet FROM users WHERE userid=11")=='15000'

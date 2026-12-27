@@ -2,7 +2,7 @@
 /**
  * Bring previous data back into a bot database.
  *
- *  - source: another bot database (a deleted/expired bot) or an uploaded Overal backup (.zip / .sql)
+ *  - source: another bot database (a deleted/expired bot) or an uploaded SmileXray backup (.zip / .sql)
  *  - mode "merge":   keep everything the bot has now and add what is missing (nothing is deleted,
  *                    users are matched by Telegram id, wallets are never doubled, settings stay)
  *  - mode "replace": the bot database becomes an exact copy of the source (settings included)

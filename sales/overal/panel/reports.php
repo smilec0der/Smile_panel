@@ -196,7 +196,7 @@ page_head('گزارش‌ها');
         $off = ($st['offline_until'] ?? 0) > $now;
         $okAt = (int)($st['at'] ?? ($st['mz_at'] ?? 0)); ?>
       <tr><td><b><?= h($r['flag']) ?> <?= h($r['title'] ?: '#' . $r['id']) ?></b><div class="muted small mono"><?= h(parse_url((string)$r['panel_url'], PHP_URL_HOST)) ?></div></td>
-        <td><?= h($r['type'] === 'marzban' ? (function_exists('ov_is_pg') && ov_is_pg($r['id']) ? 'پاسارگاد' : 'مرزبان') : (function_exists('ov_is_op') && ov_is_op($r['id']) ? 'Over-Panel' : (!empty($st['v3']) ? '3x-ui نسخه ۳' : 'x-ui / 3x-ui'))) ?></td>
+        <td><?= h($r['type'] === 'marzban' ? (function_exists('ov_is_pg') && ov_is_pg($r['id']) ? 'پاسارگاد' : 'مرزبان') : (function_exists('ov_is_op') && ov_is_op($r['id']) ? 'SmileXray' : (!empty($st['v3']) ? '3x-ui نسخه ۳' : 'x-ui / 3x-ui'))) ?></td>
         <td><span class="pill-badge <?= $off ? 'off' : ($okAt ? 'on' : '') ?>"><?= $off ? '● آفلاین' : ($okAt ? '● در دسترس' : 'هنوز تست نشده') ?></span></td>
         <td class="muted small"><?= $okAt ? jd($okAt, 'Y/m/d H:i') : '—' ?></td>
         <td class="muted small"><?= h($st['last_error'] ?? ($off ? 'اتصال برقرار نشد' : '—')) ?></td></tr>

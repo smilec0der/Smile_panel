@@ -127,7 +127,7 @@ function bcast_start($jobId)
         $html = (string)($p['html'] ?? '');
         if (!empty($p['tg'])) foreach ($ts as $x) {
             $t = tenant_get($x['id']);
-            $r = tg($t['bot_token'], 'sendMessage', ['chat_id' => $t['admin_id'], 'text' => "📣 <b>اطلاعیه " . h_b(overal_conf('brand') ?: 'اورال') . "</b>\n\n" . $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => 'true'], 10);
+            $r = tg($t['bot_token'], 'sendMessage', ['chat_id' => $t['admin_id'], 'text' => "📣 <b>اطلاعیه " . h_b(overal_conf('brand') ?: 'SmileXray') . "</b>\n\n" . $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => 'true'], 10);
             $prog[(int)$x['id']] = ['ok' => !empty($r['ok']) ? 1 : 0, 'err' => $r['description'] ?? ''];
             usleep(60000);
         }

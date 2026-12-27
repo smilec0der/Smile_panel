@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v20: agent credit (buying on debt), agent prefix / suffix, x-ui own subscription links,
+ * SmileXray v20: agent credit (buying on debt), agent prefix / suffix, x-ui own subscription links,
  * report channel for admin actions, deleting old disabled configs from the servers.
  */
 

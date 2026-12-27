@@ -2,6 +2,17 @@
 include_once 'config.php';
 check();
 require_once __DIR__ . '/settings/ov_tools.php';
+if(!empty($from_id) && empty($update->message->successful_payment) && ($join=sxChannel($from_id))){
+    if(!empty($data))alert('ابتدا عضو کانال شوید.');
+    sendMessage('برای استفاده از SmileXray ابتدا عضو کانال شوید، سپس عضویت را بررسی کنید.',json_encode(['inline_keyboard'=>[
+        [['text'=>'🟣 عضویت در کانال','url'=>$join]],
+        [['text'=>'🟠 بررسی عضویت','callback_data'=>'haveJoined/start']]
+    ]]));
+    exit;
+}
+if(($from_id==$admin || !empty($userInfo['isAdmin'])) && (preg_match('/^(addNewMarzbanPanel|addNewServer|chh?angeServerType)/',(string)$data)||preg_match('/^addserver/i',(string)$userInfo['step']))){
+    setUser();sendMessage('برای اتصال Smile Panel، از صفحه سرورها و API Token استفاده کنید.',json_encode(['inline_keyboard'=>[[['text'=>'مدیریت سرورها','url'=>overal_panel_url().'servers.php']]]]));exit;
+}
 ov_tools_early();   // Telegram Stars: pre-checkout and successful payment
 
 // Overal: web panel — opens as a mini app (https) or with a one-time login link
@@ -919,8 +930,8 @@ if($userInfo['step'] == "increaseMyWallet" && $text != $buttonValues['cancel']){
     setUser();
 }
 if(preg_match('/increaseWalletWithCartToCart(?<hashId>.*)/',$data, $match)) {
-    $stmt = $connection->prepare("SELECT * FROM `pays` WHERE `hash_id` = ?");
-    $stmt->bind_param('s', $match['hashId']);
+    $stmt = $connection->prepare("SELECT * FROM `pays` WHERE hash_id = ? AND user_id=? AND type='INCREASE_WALLET' AND state='pending'");
+    $stmt->bind_param('ss', $match['hashId'],$from_id);
     $stmt->execute();
     $payInfo = $stmt->get_result();
     $stmt->close();
@@ -944,11 +955,12 @@ if(preg_match('/increaseWalletWithCartToCart(.*)/',$userInfo['step'], $match) an
         $name = $userInfo['name'];
         $username = $userInfo['username'];
     
-        $stmt = $connection->prepare("SELECT * FROM `pays` WHERE `hash_id` = ?");
-        $stmt->bind_param("s", $match[1]);
+        $stmt = $connection->prepare("SELECT * FROM `pays` WHERE hash_id = ? AND user_id=? AND type='INCREASE_WALLET' AND state='pending'");
+        $stmt->bind_param("ss", $match[1],$from_id);
         $stmt->execute();
         $payInfo = $stmt->get_result()->fetch_assoc();
         $stmt->close();
+        if(!$payInfo)exit;
         $price = number_format($payInfo['price']);
 
     
@@ -960,8 +972,8 @@ if(preg_match('/increaseWalletWithCartToCart(.*)/',$userInfo['step'], $match) an
         $res = ov_receipt_send($fileid, $match[1], ['title' => 'افزایش موجودی کیف پول', 'wallet' => 1, 'price' => $payInfo['price']], "approvePayment{$match[1]}", ov_card_target());
         $msgId = $res->result->message_id;
         
-        $stmt = $connection->prepare("UPDATE `pays` SET `state` = 'have_sent', `message_id` = ?, `chat_id` = ? WHERE `hash_id` = ?");
-        $stmt->bind_param("iis", $msgId, $admin, $match[1]);
+        $stmt = $connection->prepare("UPDATE `pays` SET `state` = 'have_sent', `message_id` = ?, `chat_id` = ? WHERE hash_id = ? AND user_id=? AND type='INCREASE_WALLET' AND state='pending'");
+        $stmt->bind_param("isss", $msgId, $admin, $match[1],$from_id);
         $stmt->execute();
         $stmt->close();
     }else{
@@ -977,19 +989,7 @@ if(preg_match('/^approvePayment(.*)/',$data,$match) && ($from_id == $admin || $u
     $price = $payInfo['price'];
     $userId = $payInfo['user_id'];
     
-    if($payInfo['state'] == "approved") exit();
-    
-    $stmt = $connection->prepare("UPDATE `pays` SET `state` = 'approved' WHERE `hash_id` = ?");
-    $stmt->bind_param("s", $match[1]);
-    $stmt->execute();
-    $stmt->close();
-    
-
-    $stmt = $connection->prepare("UPDATE `users` SET `wallet` = `wallet` + ? WHERE `userid` = ?");
-    $stmt->bind_param("ii", $price, $userId);
-    $stmt->execute();
-    $stmt->close();
-
+    if(!$payInfo || !sxApprove($match[1])){alert('این درخواست قبلاً بررسی شده یا معتبر نیست.');exit;}
     sendMessage("افزایش حساب شما با موفقیت تأیید شد\n✅ مبلغ " . number_format($price). " تومان به حساب شما اضافه شد",null,null,$userId);
     ov_cashback($userId, $price, 'card');
     
@@ -9648,7 +9648,7 @@ if(preg_match('/^changeServerType(\d+)/',$data,$match) && ($from_id == $admin ||
 📣 حتماً نوع پنل را درست انتخاب کنید؛ در غیر این صورت ساخت کانفیگ با مشکل روبه‌رو می‌شود.
 ⁮⁮ ⁮⁮ ⁮⁮ ⁮⁮
 ",json_encode(['inline_keyboard'=>[
-        [['text'=>"Over-Panel",'callback_data'=>"chhangeServerTypeoverpanel_" . $match[1]],['text'=>"سنایی",'callback_data'=>"chhangeServerTypesanaei_" . $match[1]]],
+        [['text'=>"SmileXray",'callback_data'=>"chhangeServerTypeoverpanel_" . $match[1]],['text'=>"سنایی",'callback_data'=>"chhangeServerTypesanaei_" . $match[1]]],
         [['text'=>"ساده",'callback_data'=>"chhangeServerTypenormal_" . $match[1]],['text'=>"علیرضا",'callback_data'=>"chhangeServerTypealireza_" . $match[1]]]
         ]]));
     exit();
@@ -9942,7 +9942,7 @@ if(preg_match('/^addServerPanePassword(.*)/',$userInfo['step'],$match) and $text
 📣 حتماً نوع پنل را درست انتخاب کنید؛ در غیر این صورت ساخت کانفیگ با مشکل روبه‌رو می‌شود.
 ⁮⁮ ⁮⁮ ⁮⁮ ⁮⁮
     ",json_encode(['inline_keyboard'=>[
-            [['text'=>"Over-Panel",'callback_data'=>"chhangeServerTypeoverpanel_" . $rowId],['text'=>"سنایی",'callback_data'=>"chhangeServerTypesanaei_" . $rowId]],
+            [['text'=>"SmileXray",'callback_data'=>"chhangeServerTypeoverpanel_" . $rowId],['text'=>"سنایی",'callback_data'=>"chhangeServerTypesanaei_" . $rowId]],
             [['text'=>"ساده",'callback_data'=>"chhangeServerTypenormal_" . $rowId],['text'=>"علیرضا",'callback_data'=>"chhangeServerTypealireza_" . $rowId]]
             ]]));
     }

@@ -1,6 +1,6 @@
 <?php
 /**
- * Live system information for the Overal admin panel (Linux /proc based)
+ * Live system information for the SmileXray admin panel (Linux /proc based)
  * and helpers for remote servers (TCP ping, SSH actions).
  */
 require_once __DIR__ . '/master.php';

@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v15: gateway order, dollar prices, pending balance, link shortener, mini app,
+ * SmileXray v15: gateway order, dollar prices, pending balance, link shortener, mini app,
  * auto-renew from the wallet, device question after purchase, ready-config management inside the bot.
  */
 

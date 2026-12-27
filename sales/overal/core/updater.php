@@ -26,7 +26,7 @@ function upd_ctl_ready()
 
 /**
  * Check an uploaded zip. Returns [ok, message, version].
- * It must be an Overal package (overal/bot.php, overal/core/master.php, overal/install-overal.sh).
+ * It must be an SmileXray package (overal/bot.php, overal/core/master.php, overal/install-overal.sh).
  */
 function upd_check_zip($path)
 {
@@ -34,7 +34,7 @@ function upd_check_zip($path)
     $z = new ZipArchive();
     if ($z->open($path) !== true) return [false, 'این فایل zip سالم نیست.', null];
     $need = ['overal/bot.php', 'overal/core/master.php', 'overal/install-overal.sh'];
-    foreach ($need as $n) if ($z->locateName($n) === false) { $z->close(); return [false, 'این فایل، بسته آپدیت اورال نیست (فایل‌های اصلی پروژه داخلش پیدا نشد).', null]; }
+    foreach ($need as $n) if ($z->locateName($n) === false) { $z->close(); return [false, 'این فایل، بسته آپدیت SmileXray نیست (فایل‌های اصلی پروژه داخلش پیدا نشد).', null]; }
     $ver = preg_replace('/\D/', '', (string)$z->getFromName('overal/VERSION')) ?: '?';
     $z->close();
     return [true, '', $ver];

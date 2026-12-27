@@ -902,6 +902,7 @@ show_menu() {
     printf '    %s6)%s  Change Web-Path        %s15)%s Xray Logs\n'             "$GREEN" "$R" "$GREEN" "$R"
     printf '    %s7)%s  Reset Login (random)   %s16)%s Restart All Cores\n'     "$GREEN" "$R" "$GREEN" "$R"
     printf '    %s8)%s  View login info        %s17)%s Get SSL (domain / server IP)\n' "$GREEN" "$R" "$GREEN" "$R"
+    printf '    %s18)%s SmileXray Telegram Shop\n' "$GREEN" "$R"
     printf '    %s9)%s  Start     (systemd)    %s0)%s  Exit\n'                  "$GREEN" "$R" "$GREEN" "$R"
     hr
 }
@@ -915,7 +916,7 @@ menu_loop() {
     local choice
     while true; do
         show_menu
-        printf '  choose [0-17]: '
+        printf '  choose [0-18]: '
         # EOF (a piped stdin) must leave, not spin forever on an empty read.
         read -r choice || { printf '\n'; return 0; }
         printf '\n'
@@ -937,6 +938,7 @@ menu_loop() {
             15) item_xray_logs ;;
             16) item_cores_restart ;;
             17) item_ssl ;;
+            18) python3 -I /opt/smile-shop/manage.py || true ;;
             0)  return 0 ;;
             "") continue ;;
             *)  warn "invalid choice: '${choice}'" ;;

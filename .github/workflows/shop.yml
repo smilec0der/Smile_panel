@@ -49,3 +49,6 @@ jobs:
           mariadb smile4_master -e 'select count(*) from tenants'
           mariadb smile4_t_1 -e 'show tables' | wc -l
           curl -fsS https://shop.example.org:88/overal-bot/panel/login.php |grep -q password
+          install -m755 vpn-ui.sh /usr/bin/vpn-ui
+          python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py
+          python3 sales/tests/sx.py || { tail -n 8 /var/lib/smile-shop/php-errors.log; exit 1; }

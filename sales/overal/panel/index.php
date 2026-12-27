@@ -43,7 +43,7 @@ page_head('داشبورد');
     <div class="op-sys-foot"><span class="live"><i></i> زنده</span><span id="sysUp">–</span><span id="sysLoad">–</span></div>
   </div>
   <div class="op-hero-main">
-    <div class="op-hero-kicker"><span class="op-tag">OVER-PANEL</span><span class="op-tag soft">⚡ ربات فروش پیشرفته</span></div>
+    <div class="op-hero-kicker"><span class="op-tag">SmileXray</span><span class="op-tag soft">⚡ ربات فروش پیشرفته</span></div>
     <h2><?= h(tenant_display_name($t)) ?></h2>
     <p class="op-hero-sub"><a href="https://t.me/<?= h($t['bot_username']) ?>" target="_blank" rel="noopener" dir="ltr">@<?= h($t['bot_username']) ?></a>
       <span class="pill-badge <?= (($t['status'] ?? 'active') === 'active') ? 'on' : 'off' ?>"><?= (($t['status'] ?? 'active') === 'active') ? 'ربات آنلاین' : 'ربات متوقف' ?></span></p>

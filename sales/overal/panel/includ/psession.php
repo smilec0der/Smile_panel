@@ -1,5 +1,5 @@
 <?php
-// Owner panel session: its own cookie, never shared with the Overal admin panel.
+// Owner panel session: its own cookie, never shared with the SmileXray admin panel.
 // Inside Telegram (mini app) the panel may sit in an iframe (Telegram Web), so that session
 // uses a second cookie that is allowed cross-site; every form still carries a CSRF token.
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -9,7 +9,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_name($__tg ? 'OVTPANELW' : 'OVTPANEL');
     session_set_cookie_params([
         'lifetime' => 0,
-        'path'     => '/overal-bot/panel/',
+        'path'     => (file_exists('/etc/smile-shop/basepath') ? '/'.trim(file_get_contents('/etc/smile-shop/basepath')).'/panel/' : '/overal-bot/panel/'),
         'secure'   => $__https,
         'httponly' => true,
         'samesite' => $__tg ? 'None' : 'Strict',

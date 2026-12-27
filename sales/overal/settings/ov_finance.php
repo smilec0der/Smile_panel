@@ -1,5 +1,5 @@
 <?php
-/** Overal v18: «بخش مالی» — charge / discharge everyone, top customers & agents by date range, top 15 buyers, incomplete payments. */
+/** SmileXray v18: «بخش مالی» — charge / discharge everyone, top customers & agents by date range, top 15 buyers, incomplete payments. */
 
 function ov_fin_view()
 {

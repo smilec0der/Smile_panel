@@ -1,6 +1,6 @@
 <?php
 /**
- * Overal v39: «OverPay» — a card-to-card page on the web (pay/overal.php)
+ * SmileXray v39: «OverPay» — a card-to-card page on the web (pay/overal.php)
  * and automatic approval from the bank SMS forwarded by the owner's phone (pay/sms.php).
  */
 
@@ -228,7 +228,7 @@ function ov_opay_page()
         [['text' => '🛒 خرید: ' . $on($c['buy'] ?? 1), 'callback_data' => 'ovGateT_buy_overal'], ['text' => '👛 شارژ کیف پول: ' . $on($c['wallet'] ?? 1), 'callback_data' => 'ovGateT_wallet_overal']],
         [['text' => '📜 پیامک‌های دریافتی', 'callback_data' => 'ovOpLog'], ['text' => '⚙️ بیشتر', 'callback_data' => 'ovGateM_overal']],
     ];
-    if (!opay_allowed(OVERAL_TENANT_ID)) array_unshift($rows, [['text' => '⛔️ این درگاه توسط مدیریت اورال برای ربات شما غیرفعال شده', 'callback_data' => 'dontsendanymore']]);
+    if (!opay_allowed(OVERAL_TENANT_ID)) array_unshift($rows, [['text' => '⛔️ این درگاه توسط مدیریت SmileXray برای ربات شما غیرفعال شده', 'callback_data' => 'dontsendanymore']]);
     $rows[] = ov_back('ovGate');
     $t = "💳 <b>OverPay</b>\n\n<b>وضعیت شما</b>\n" . ov_opay_status_rows()
        . (!empty($c['sms']) && empty($c['rand']) ? "\n<i>با تأیید پیامکی، مبلغ رندم همیشه روشن است.</i>\n" : '')
