@@ -11,6 +11,7 @@ import (
  "io"
  "net/http"
  "net/url"
+ "os"
  "strconv"
  "strings"
  "time"
@@ -69,7 +70,7 @@ func smileRemote(ctx context.Context,p model.SmilePeer)(smileReport,error){
  if e!=nil{return result,errors.New("اتصال یا بررسی گواهی ناموفق بود")}
  defer res.Body.Close()
  if res.StatusCode!=200{return result,fmt.Errorf("HTTP %d · مسیر و توکن را بررسی کنید",res.StatusCode)}
- body,e:=io.ReadAll(io.LimitReader(res.Body,4<<20))
+ body,e:=io.ReadAll(io.LimitReader(res.Body,64<<20))
  if e!=nil || json.Unmarshal(body,&result)!=nil || result.Version!=1 || result.Rows==nil{return smileReport{},errors.New("پاسخ نود معتبر نیست")}
  return result,nil
 }
@@ -80,6 +81,10 @@ func smilePeerAPI(c *gin.Context){
  if !ok || len(token)!=64 {c.AbortWithStatus(404);return}
  var grant model.SmilePeer
  if database.GetDB().Model(&model.SmilePeer{}).Where("incoming = ? AND secret = ?",true,smileDigest(token)).First(&grant).Error!=nil {c.AbortWithStatus(404);return}
+ if grant.IssuerID>0 {
+  var u model.User
+  if database.GetDB().First(&u,grant.IssuerID).Error!=nil || !u.Enable || !u.IsSuperAdmin {c.AbortWithStatus(404);return}
+ }
  report,e:=smileLocal()
  if e!=nil{c.AbortWithStatus(503);return}
  report.Manage=grant.Manage
@@ -98,6 +103,14 @@ func smileRoutes(g,api *gin.RouterGroup){
  remote.POST("/defaults",(&SettingController{}).getDefaultSettings)
  admin.GET("/manage/:peer/*path",smileForward)
  admin.POST("/manage/:peer/*path",smileForward)
+ admin.GET("/shop",func(c *gin.Context){
+  var cfg struct{Host string;Port int}
+  data,e:=os.ReadFile("/etc/overal/shop.json")
+  if e!=nil || json.Unmarshal(data,&cfg)!=nil || cfg.Host=="" || cfg.Port<1 || cfg.Port>65535 || strings.Trim(cfg.Host,"abcdefghijklmnopqrstuvwxyz0123456789-.")!="" {
+   jsonObj(c,"",nil);return
+  }
+  jsonObj(c,fmt.Sprintf("https://%s:%d/overal-bot/panel/",cfg.Host,cfg.Port),nil)
+ })
  admin.GET("/peers",func(c *gin.Context){
   var list []model.SmilePeer
   e:=database.GetDB().Order("id").Find(&list).Error
@@ -109,7 +122,8 @@ func smileRoutes(g,api *gin.RouterGroup){
   p:=model.SmilePeer{Name:name,Incoming:c.PostForm("mode")=="issue"}
   issued:=""
   if p.Incoming{
-   p.Manage=c.PostForm("scope")=="manage"
+   p.PanelAccess=c.PostForm("scope")=="panel"
+   p.Manage=p.PanelAccess || c.PostForm("scope")=="manage"
    p.IssuerID=session.GetLoginUser(c).Id
    var b [32]byte
    if _,err:=rand.Read(b[:]);err!=nil{jsonObj(c,nil,err);return}
@@ -120,8 +134,21 @@ func smileRoutes(g,api *gin.RouterGroup){
    p.Address,e=smileURL(c.PostForm("address"))
    if e!=nil{jsonObj(c,nil,e);return}
    p.Secret=strings.TrimSpace(c.PostForm("token"))
+   if raw:=c.PostForm("id");raw!="" && raw!="0" {
+    id,err:=strconv.ParseUint(raw,10,32)
+    var old model.SmilePeer
+    if err!=nil || id==0 || database.GetDB().Where("id=? AND incoming=?",id,false).First(&old).Error!=nil {c.AbortWithStatus(404);return}
+    p.ID=old.ID
+    if p.Secret=="" && old.Address==p.Address {p.Secret=old.Secret}
+   }
    if _,err:=hex.DecodeString(p.Secret);err!=nil || len(p.Secret)!=64{jsonObj(c,nil,errors.New("توکن نامعتبر"));return}
    r,e:=smileRemote(c.Request.Context(),p);if e!=nil{jsonObj(c,nil,e);return};p.Manage=r.Manage
+   if c.PostForm("mode")=="test"{jsonObj(c,len(r.Rows),nil);return}
+   if p.ID>0 {
+    result:=database.GetDB().Model(&p).Where("incoming=?",false).Select("Name","Secret","Address","Manage").Updates(&p)
+    if result.Error!=nil || result.RowsAffected!=1{jsonObj(c,nil,errors.New("ویرایش انجام نشد"));return}
+    jsonObj(c,nil,nil);return
+   }
   }
   if database.GetDB().Create(&p).Error!=nil{jsonObj(c,nil,errors.New("ذخیره نشد. تکراری بودن توکن را بررسی کنید"));return}
   jsonObj(c,issued,nil)
@@ -141,7 +168,7 @@ func smileRoutes(g,api *gin.RouterGroup){
    if database.GetDB().Where("id = ? AND incoming = ?",id,false).First(&peer).Error!=nil{c.AbortWithStatus(404);return}
    r,e=smileRemote(c.Request.Context(),peer)
   }
-  jsonObj(c,gin.H{"rows":r.Rows,"ms":time.Since(start).Milliseconds()},e)
+  jsonObj(c,gin.H{"manage":id==0 || r.Manage,"rows":r.Rows,"ms":time.Since(start).Milliseconds()},e)
  })
  admin.GET("/backup",smileBackup)
  admin.POST("/restore",smileRestore)

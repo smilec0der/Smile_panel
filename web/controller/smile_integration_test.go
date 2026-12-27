@@ -59,6 +59,21 @@ func TestSmileDelegatedInventory(t *testing.T) {
  call("GET","list","",403)
  if e=db.Model(&grant).Update("manage",true).Error;e!=nil{t.Fatal(e)}
  call("GET","list","",200)
+ auth:=gin.New()
+ auth.GET("/panel/api/test",(&APIController{}).checkAPIAuth,requireSuperAdmin(),func(c *gin.Context){c.Status(204)})
+ verify:=func(key string,status int){
+  req:=httptest.NewRequest("GET","/panel/api/test",nil)
+  req.Header.Set("Authorization","Bearer "+key)
+  w:=httptest.NewRecorder()
+  auth.ServeHTTP(w,req)
+  if w.Code!=status || w.Header().Get("Set-Cookie")!="" {t.Fatalf("API auth %d want %d",w.Code,status)}
+ }
+ verify(token,403)
+ if e=db.Model(&grant).Update("panel_access",true).Error;e!=nil{t.Fatal(e)}
+ verify(token,204)
+ verify(token+"x",403)
+ if e=db.Model(&grant).Update("panel_access",false).Error;e!=nil{t.Fatal(e)}
+ verify(token,403)
  id:=strconv.Itoa(in.Id)
  values:=url.Values{"remark":{"remote"},"port":{"26833"},"protocol":{"vless"},"enable":{"true"},"settings":{in.Settings}}
  values.Set("port","26834")

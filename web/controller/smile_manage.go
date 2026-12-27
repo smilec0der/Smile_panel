@@ -15,13 +15,14 @@ import (
 )
 
 // The delegated principal is scoped to the node inbound router, never a login cookie.
-func smilePrincipal(c *gin.Context) {
+func smilePrincipal(c *gin.Context) { smileAuthorize(c,false) }
+func smileAuthorize(c *gin.Context, panel bool) {
  raw,ok:=strings.CutPrefix(c.GetHeader("Authorization"),"Bearer ")
  var p model.SmilePeer
  var u model.User
  db:=database.GetDB()
  if !ok || len(raw)!=64 || db.Where("incoming = ? AND secret = ?",true,smileDigest(raw)).First(&p).Error!=nil ||
- !p.Manage || p.IssuerID<=0 || db.First(&u,p.IssuerID).Error!=nil || !u.Enable || !u.IsSuperAdmin {
+ (panel && !p.PanelAccess) || !p.Manage || p.IssuerID<=0 || db.First(&u,p.IssuerID).Error!=nil || !u.Enable || !u.IsSuperAdmin {
   c.AbortWithStatus(403);return
  }
  c.Header("Cache-Control","no-store")

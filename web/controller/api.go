@@ -28,7 +28,11 @@ func NewAPIController(g *gin.RouterGroup, customGeo *service.CustomGeoService) *
 // checkAPIAuth is a middleware that returns 404 for unauthenticated API requests
 // to hide the existence of API endpoints from unauthorized users
 func (a *APIController) checkAPIAuth(c *gin.Context) {
-	if !session.IsLogin(c) {
+	if c.GetHeader("Authorization")!="" {
+        smileAuthorize(c,true)
+        return
+    }
+    if !session.IsLogin(c) {
 		c.AbortWithStatus(http.StatusNotFound)
 		return
 	}

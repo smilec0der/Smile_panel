@@ -6,6 +6,7 @@ type SmilePeer struct {
     Name string `json:"name"`
     Address string `json:"address"`
     Incoming bool `json:"incoming"`
+    PanelAccess bool `json:"panelAccess" gorm:"default:false"`
     Manage bool `json:"manage" gorm:"default:false"`
     IssuerID int `json:"-"`
     Secret string `json:"-" gorm:"uniqueIndex"`

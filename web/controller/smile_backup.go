@@ -139,14 +139,27 @@ func smileRestore(c *gin.Context){
  if e!=nil{c.AbortWithStatus(400);return}
  defer src.Close()
  if c.PostForm("confirm")!="RESTORE"{c.AbortWithStatus(400);return}
- z,e:=zip.NewReader(src,h.Size)
- if e!=nil{c.AbortWithStatus(400);return}
+
  base:=filepath.Dir(config.GetDBPath())
  stage,e:=os.MkdirTemp(base,".smile-restored-")
  if e!=nil{c.AbortWithStatus(500);return}
  keep:=false
  defer func(){if !keep{os.RemoveAll(stage)}}()
- if smileExtract(z,stage)!=nil{jsonObj(c,nil,errors.New("بسته، دیتابیس یا گواهی معتبر نیست"));return}
+ if filepath.Ext(h.Filename)==".db" {
+  path:=filepath.Join(stage,"panel.db")
+  out,err:=os.OpenFile(path,os.O_CREATE|os.O_EXCL|os.O_WRONLY,0600)
+  if err!=nil{c.AbortWithStatus(500);return}
+  n,err:=io.Copy(out,io.LimitReader(src,(1<<30)+1))
+  if out.Close()!=nil || err!=nil || n>1<<30 || database.ValidateSQLiteDB(path)!=nil {jsonObj(c,nil,errors.New("SQLite نامعتبر"));return}
+  db,err:=sql.Open("sqlite3",path+"?mode=ro")
+  if err!=nil{c.AbortWithStatus(400);return}
+  defer db.Close()
+  for _,table:=range []string{"users","inbounds","settings","accounts","account_inbounds","client_traffics"}{
+   var count int
+   if db.QueryRow("SELECT count(*) FROM "+table).Scan(&count)!=nil || table=="users" && count==0 {jsonObj(c,nil,errors.New("دیتابیس ناسازگار"));return}
+  }
+  db.Close()
+ } else if z,err:=zip.NewReader(src,h.Size);err!=nil || smileExtract(z,stage)!=nil{jsonObj(c,nil,errors.New("بسته، دیتابیس یا گواهی معتبر نیست"));return}
  safe,e:=os.MkdirTemp(base,".smile-before-")
  if e!=nil{c.AbortWithStatus(500);return}
  backup,e:=smileArchive(safe)
