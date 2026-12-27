@@ -229,7 +229,7 @@ function opay_phone_steps($os, $url)
         ['and-4', "<b>۴. کار: درخواست HTTP</b>\n\nدر بخش <b>Actions</b> روی ➕ بزنید ← <b>Connectivity</b> (یا Web Interactions) ← <b>HTTP Request</b>."],
         ['and-5', "<b>۵. آدرس و POST</b>\n\n▫️ <b>Request method</b> ← <code>POST</code>\n▫️ <b>URL</b> ← این آدرس را Paste کنید:\n\n$u\n\n⚠️ این آدرس محرمانه است."],
         ['and-6', "<b>۶. متن پیامک در بدنه</b>\n\nتب <b>Content body</b>:\n▫️ Content type ← <code>text/plain</code>\n▫️ داخل کادر، از دکمه <b>…</b> (Magic Text) گزینه <b>SMS message</b> را انتخاب کنید تا متن پیامک فرستاده شود.\n\n✔️ را بزنید."],
-        ['and-7', "<b>۷. ذخیره و باتری</b>\n\nیک اسم بدهید (مثلاً Overal) و ✔️ ذخیره کنید.\n\n⚠️ در تنظیمات گوشی ← Apps ← MacroDroid ← Battery را روی <b>Unrestricted / بدون محدودیت</b> بگذارید، وگرنه گوشی برنامه را می‌بندد."],
+        ['and-7', "<b>۷. ذخیره و باتری</b>\n\nیک اسم بدهید (مثلاً SmileXray) و ✔️ ذخیره کنید.\n\n⚠️ در تنظیمات گوشی ← Apps ← MacroDroid ← Battery را روی <b>Unrestricted / بدون محدودیت</b> بگذارید، وگرنه گوشی برنامه را می‌بندد."],
         ['and-8', "<b>۸. تست</b>\n\nدر MacroDroid روی ماکرو نگه دارید ← <b>Test actions</b>.\n\nبعد «🧪 تست اتصال» را در ربات بزنید، و برای تست کامل یک خرید آزمایشی کارت به کارت کنید."],
     ];
 }
