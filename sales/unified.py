@@ -90,6 +90,25 @@ def restore_defaults(host,port):
                 write(path,before)
                 raise
         if path==dbconf:print('MariaDB defaults apply on next service restart. No shared database restart performed.')
+def trusted_root():
+    def owned(p):
+        return not p.is_symlink() and p.stat().st_uid==0 and not p.stat().st_mode & 0o022
+    return (ROOT.is_dir() and owned(ROOT) and
+            all(p.is_file() and owned(p) for p in (ROOT/'shop.json',ROOT/'version')) and
+            (ROOT/'version').read_text().strip() in (SHA,PREVIOUS))
+
+def store_conflicts():
+    result=[]
+    for name in ('/etc/overal','/var/lib/overal','/etc/cron.d/smile-sales','/etc/systemd/system/smile-shop.service','/etc/apache2/apache2.conf','/var/lib/mysql/mysql.ibd'):
+        path=Path(name)
+        if not os.path.lexists(path):continue
+        if (name in ('/etc/overal','/var/lib/overal') and not path.is_symlink() and path.is_dir()
+                and not path.is_mount() and path.stat().st_uid==0 and not path.stat().st_mode & 0o022
+                and not any(path.iterdir())):
+            continue
+        result.append(name)
+    return result
+
 def main():
     check(os.geteuid()==0 and os.uname().machine=='x86_64','Root and Linux amd64 required')
     check('VERSION_CODENAME=noble' in Path('/etc/os-release').read_text(),'This combined installer targets Ubuntu 24.04')
@@ -104,20 +123,28 @@ def main():
         unit,exe,db,listeners=panel['discover']()
         print('Active panel:',unit,exe,db,panel['snapshot'](db),flush=True)
         check(shutil.disk_usage(exe.parent).free>2*exe.stat().st_size+3*db.stat().st_size+2200000000,'Insufficient disk space for packages and backup')
-        if '--check' in sys.argv:return
+        marker=ROOT/'shop.json'
+        existing=os.path.lexists(ROOT)
+        conflicts=[] if existing and trusted_root() else ([str(ROOT)] if existing else store_conflicts())
+        if conflicts:
+            print('Store setup blocked. Existing paths:',', '.join(conflicts),flush=True)
+            print('Store markers present:',', '.join(x for x in ('config.php','shop.json','smile-db-ready','apache.conf','tls') if not Path('/etc/overal').is_symlink() and os.path.lexists('/etc/overal/'+x)) or 'none',flush=True)
+            if '--check' in sys.argv:return
+            check('--panel-on-conflict' in sys.argv,'Store left untouched. Use --panel-on-conflict to upgrade only the panel when blocked.')
+            cmd('/usr/bin/python3',auto)
+            print('PANEL ONLY. Store and Mini App setup skipped. No existing store files changed.')
+            return
+        if '--check' in sys.argv:
+            print('Store:', 'recognized' if existing else 'no conflicting paths')
+            return
         if not sys.stdin.isatty():
             tty=os.open('/dev/tty',os.O_RDWR)
             os.dup2(tty,0)
             os.close(tty)
             sys.stdin=open(0,'r',closefd=False)
-        marker=ROOT/'shop.json'
-        if ROOT.exists():
-            check(not ROOT.is_symlink() and marker.is_file() and marker.stat().st_uid==0 and (ROOT/'version').read_text().strip() in (SHA,PREVIOUS),'Another store already exists. No overwrite.')
+        if existing:
             conf=json.loads(marker.read_text())
         else:
-            for path in ['/etc/overal','/var/lib/overal','/etc/cron.d/smile-sales','/etc/systemd/system/smile-shop.service','/etc/apache2/apache2.conf','/var/lib/mysql/mysql.ibd']:
-                check(not os.path.lexists(path),'Existing service or installation detected: '+path+' . No overwrite.')
-            check(not ROOT.is_symlink(),'Unexpected shop link')
             if not shutil.which('openssl'):
                 cmd('apt-get','update','-qq')
                 cmd('apt-get','install','-y','openssl','ca-certificates')
@@ -134,6 +161,7 @@ def main():
                 (folder/'version').write_text(SHA)
                 (folder/'shop.json').write_text(json.dumps(conf))
                 (folder/'shop.json').chmod(0o600)
+                check(not store_conflicts() and not os.path.lexists(ROOT),'Store paths changed during setup.')
                 folder.rename(ROOT)
         host,port=conf['host'],conf['port']
         os.chdir(ROOT)
