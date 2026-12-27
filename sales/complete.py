@@ -24,8 +24,8 @@ def panel(shop):
             return False
         for path in ['/usr/bin/vpn-ui','/usr/local/bin/vpn-ui','/etc/vpn-ui','/etc/x-ui','/usr/local/x-ui','/etc/systemd/system/vpn-ui.service']:
             check(not os.path.lexists(path),'Existing installation: '+path)
-        units=subprocess.check_output(['systemctl','list-unit-files','--no-legend','vpn-ui.service','x-ui.service','smile-panel.service'],text=True)
-        check(not units.strip(),'Existing panel service found')
+        units=subprocess.check_output(['systemctl','list-unit-files','--no-legend','--no-pager','--type=service'],text=True)
+        check(not {'vpn-ui.service','x-ui.service','smile-panel.service'}.intersection(units.split()),'Existing panel service found')
         with tempfile.TemporaryDirectory(dir='/opt') as stage:
             exe=lib['download'](Path(stage))
             root.mkdir(mode=0o700)
