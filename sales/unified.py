@@ -3,11 +3,11 @@
 import os,sys,hashlib,subprocess,runpy,tempfile,shutil,json,re,socket,sqlite3,tarfile,fcntl
 from pathlib import Path
 from contextlib import closing
-BASE='https://github.com/smilec0der/Smile_panel/releases/download/v1.9.4-smile.2/'
+BASE='https://github.com/smilec0der/Smile_panel/releases/download/v1.9.4-smile.3/'
 ARCHIVE='Smile-Store-3.tar.gz'
-SHA='a120748e2477e6fd5c1d0e8bcb38eca79b2742d8937ac136d07a87b7312dbfb0'
-PIN='502bcaaf0023f6eddb99737afd3e781f312589ba54b74bf3053895880dc9feaa'
-AUTO='https://raw.githubusercontent.com/smilec0der/Smile_panel/c9ef43b606d6250567b78d2b34785c3435c9e966/smile-auto.py'
+SHA='7421d0866c6da92b10aaf1125fea5f1cdad7311ea59508fc2bdf5d0742872470'
+PIN='53695725a2e40e393035aeb49a3ed84b3942a330f5db71b889b6b41af9e7674f'
+AUTO=BASE+'smile-auto.py'
 ROOT=Path('/opt/smile-shop')
 def check(ok,msg):
     if not ok: raise RuntimeError(msg)
@@ -69,7 +69,7 @@ def main():
         panel=runpy.run_path(str(auto))
         unit,exe,db,listeners=panel['discover']()
         print('Active panel:',unit,exe,db,panel['snapshot'](db),flush=True)
-        check(shutil.disk_usage(exe.parent).free>2*exe.stat().st_size+2*db.stat().st_size+2200000000,'Insufficient disk space for packages and backup')
+        check(shutil.disk_usage(exe.parent).free>2*exe.stat().st_size+3*db.stat().st_size+2200000000,'Insufficient disk space for packages and backup')
         if '--check' in sys.argv:return
         if not sys.stdin.isatty():
             tty=os.open('/dev/tty',os.O_RDWR)
@@ -104,6 +104,15 @@ def main():
         host,port=conf['host'],conf['port']
         os.chdir(ROOT)
         if not Path('/etc/overal/smile-db-ready').exists():
+            import time
+            pre=Path(tempfile.mkdtemp(dir=exe.parent,prefix=".smile-preflight-"))
+            print("Private pre-install database backup:",pre,flush=True)
+            deadline=time.monotonic()+180
+            def limit(*args):
+                check(time.monotonic()<deadline,'Database backup timed out; installation stopped.')
+            with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as src, closing(sqlite3.connect(pre/db.name)) as dst:
+                src.backup(dst,pages=256,progress=limit)
+            panel['snapshot'](pre/db.name)
             cmd('bash','packages.sh')
         if not Path('/etc/overal/tls/manual').exists() and conf['cert'] and not matches(host,conf['cert'],conf['key']):
             conf['cert']=input('Correct fullchain PEM path: ').strip()
