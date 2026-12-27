@@ -57,8 +57,9 @@
  <div class="sm-tools"><a-button :disabled="saving" @click="save('test')">تست اتصال</a-button>
  <a-button type="primary" icon="check" :loading="saving" @click="save('connect')">تأیید و ذخیره نود</a-button></div></div></a-modal>
  <article>
- <div class="sm-tools"><h3>اینباندها · [[rows.length]]</h3><a-input v-model="q" placeholder="نام، نود، پورت یا پروتکل" allow-clear></a-input>
- <a-button @click="selected=null">همهٔ سرورها</a-button></div>
+ <div class="sm-tools"><h3>اینباندها · [[rows.length]]</h3>
+ <a-select v-model="protocol" style="min-width:145px"><a-select-option value="">همهٔ پروتکل‌ها</a-select-option><a-select-option v-for="proto in protocols" :key="proto" :value="proto">[[proto]]</a-select-option></a-select><a-input v-model="q" placeholder="نام، نود، پورت یا پروتکل" allow-clear></a-input>
+ <a-button :type="selected===null?'primary':'default'" @click="selected=null">همهٔ سرورها</a-button></div>
  <div style="overflow:auto"><table><thead><tr><th>سرور</th><th>اینباند</th><th>پروتکل</th><th>پورت</th><th>وضعیت</th><th>مشتری</th><th>مصرف / سقف</th></tr></thead>
  <tbody><tr v-for="r in rows" :key="r.source+'-'+r.id">
  <td><a v-if="r.manage" :href="manageUrl(r.source)">[[r.node]] ↗</a><span v-else>[[r.node]]</span></td><td>[[r.name || '#'+r.id]]</td><td dir="ltr">[[r.protocol]]</td><td>[[r.port]]</td>
@@ -84,12 +85,12 @@ async function smRequest(path,body){
 const app=new Vue({
  el:'#app',delimiters:['[[',']]'],mixins:[MediaQueryMixin],
  data:{themeSwitcher,pageClass:'sm-page',shop:shopPage,shopUrl:'',editing:false,editId:0,pageTitle:shopPage?'ربات فروش':backupPage?'پشتیبان و بازیابی':'مدیریت نودها',backup:backupPage,
- peers:[],selected:null,name:'',token:'',address:'',q:'',busy:false,saving:false,archive:null,confirmText:'',saved:''},
- computed:{rows(){return this.peers.filter(p=>this.selected===null||p.id===this.selected).flatMap(p=>p.rows.map(r=>({...r,source:p.id,node:p.name,manage:p.manage}))).filter(r=>[r.node,r.name,r.port,r.protocol].join(' ').toLowerCase().includes(this.q.trim().toLowerCase()))}},
+ peers:[],selected:null,name:'',token:'',address:'',q:'',protocol:'',busy:false,saving:false,archive:null,confirmText:'',saved:''},
+ computed:{protocols(){return Array.from(new Set(this.peers.flatMap(p=>p.rows.map(r=>r.protocol)))).sort()},rows(){return this.peers.filter(p=>this.selected===null||p.id===this.selected).flatMap(p=>p.rows.map(r=>({...r,source:p.id,node:p.name,manage:p.manage}))).filter(r=>(!this.protocol || this.protocol===r.protocol) && [r.node,r.name,r.port,r.protocol].join(' ').toLowerCase().includes(this.q.trim().toLowerCase()))}},
  methods:{
  gb(n){return (n/1073741824).toFixed(2)+' GB'},
  async load(){
- if(this.busy)return;this.busy=true;
+ if(this.busy){this.reloadPending=true;return}this.busy=true;
  try{
  const list=await smRequest('peers');
 
@@ -98,7 +99,7 @@ const app=new Vue({
  const queue=next.slice();
  const worker=async()=>{while(queue.length){const p=queue.shift();try{Object.assign(p,await smRequest('inventory/'+p.id))}catch(e){p.err=e.message}}};
  await Promise.all(Array.from({length:4},worker));this.peers=next;
- }catch(e){this.$message.error(e.message)}finally{this.busy=false}
+ }catch(e){this.$message.error(e.message)}finally{this.busy=false;if(this.reloadPending){this.reloadPending=false;this.load()}}
  },
  manageUrl(id){return '{{ .base_path }}panel/'+(id?'nodes/'+id+'/':'')+'inbounds'},
  editNode(p){this.editId=p?p.id:0;this.name=p?p.name:'';this.address=p?p.address:'';this.token='';this.editing=true},
@@ -110,7 +111,7 @@ const app=new Vue({
  this.closeNode();this.$message.success('نود ذخیره شد');this.selected=null;await this.load()
  }catch(e){this.$message.error(e.message)}finally{this.saving=false}
  },
- async remove(p){if(this.busy||!confirm('لغو دسترسی '+p.name+'؟'))return;
+ async remove(p){if(!confirm('لغو دسترسی '+p.name+'؟'))return;
  try{await smRequest('remove',{id:p.id});this.selected=null;await this.load()}catch(e){this.$message.error(e.message)}},
  async restore(){
  if(!confirm('بازیابی، اطلاعات محلی را جایگزین می‌کند. ادامه می‌دهید؟'))return;

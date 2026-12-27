@@ -17,11 +17,6 @@ DirectoryIndex index.php index.html
 ServerTokens Prod
 ServerSignature Off
 TraceEnable Off
-StartServers 1
-MinSpareServers 1
-MaxSpareServers 2
-MaxRequestWorkers 4
-MaxConnectionsPerChild 250
 KeepAliveTimeout 2
 Timeout 90
 ErrorLog /var/log/smile-shop/error.log
@@ -41,7 +36,6 @@ DocumentRoot /opt/smile-shop/www
  php_admin_flag display_errors Off
  php_admin_flag session.cookie_secure On
  php_admin_flag session.cookie_httponly On
- php_admin_value memory_limit 96M
  <FilesMatch "\.php$">
   SetHandler application/x-httpd-php
  </FilesMatch>

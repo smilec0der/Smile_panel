@@ -1,9 +1,9 @@
 /* Smile_Panel • shared navigation and surfaces */
-body .bo-shell,body #app.login-app{
+body,body .bo-shell,body #app.login-app{
  --accent:#7436e5;--accent-strong:#6424cd;--accent-weak:#f1e8ff;--on-accent:white;
  --bg:#f8f5ff;--border:#e6ddf7;--radius-md:12px;--radius-lg:16px;
 }
-body.dark .bo-shell,body.dark #app.login-app{
+body.dark,body.dark .bo-shell,body.dark #app.login-app{
  --accent:#ffb068;--accent-strong:#7436e5;--on-accent:#fff;--accent-weak:#392356;
  --bg:#100b1b;--surface:#1c152e;--surface-2:#291d40;--border:#403056;
 }
@@ -57,4 +57,4 @@ body.dark .bo-shell,body.dark #app.login-app{
 .sm-work .ant-btn:hover,.bo-shell .ant-btn-primary:hover{border-color:#ff8b38;box-shadow:0 0 0 2px #ff8b382b}
 .sm-work input[type=file]::file-selector-button{border:none;background:#ff912f;color:#281436;padding:9px 16px;border-radius:9px;cursor:pointer}
 .sm-head{border-inline-start:4px solid #ff932c}
-@media(max-width:980px){.bo-shell .bo-rail-brand strong{display:none}}
+@media(max-width:560px){.bo-shell .bo-rail-brand strong{display:none}}
