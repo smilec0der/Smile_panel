@@ -124,12 +124,12 @@ if (isset($_GET['api'])) {
         foreach ($rows as $o) {
             $exp = (int)$o['expire_date'];
             $us = $use[(string)$o['id']] ?? null;
-            $sub = $o['token'] ? ov_short($botUrl . 'settings/subLink.php?token=' . $o['token']) : '';
+            $sub = $o['token'] ? (smile_link_by_token($o['token'])?:'') : '';
             $orders[] = ['id' => (int)$o['id'], 'remark' => $o['remark'], 'plan' => (string)($o['ptitle'] ?? ''), 'server' => trim(($o['sflag'] ?? '') . ' ' . ($o['stitle'] ?? '')),
                 'expire' => $exp, 'left' => max(0, $exp - $now), 'total' => max(1, (int)($o['pdays'] ?? 30)) * 86400,
                 'used' => $us ? $us['used'] : null, 'vol' => $us ? $us['total'] : ((float)($o['pvol'] ?? 0) * 1073741824),
                 'on' => $us ? $us['on'] : ($exp === 0 || $exp > $now),
-                'sub' => $sub, 'botSub'=>$o['token']?$botUrl.'settings/subLink.php?token='.rawurlencode($o['token']):'', 'page' => $o['token'] ? $botUrl . 'settings/subLink.php?token=' . rawurlencode($o['token']) . '&view=1' : '',
+                'sub' => $sub, 'page' => $sub,
                 'qr' => $o['token'] ? 'subLink.php?token=' . rawurlencode($o['token']) . '&view=1&qr=sub' : '',
                 // v84: «افزودن به Happ» (iPhone)
                 'happ' => $o['token'] && ov_happ_on() ? $botUrl . 'settings/import.php?u=' . rawurlencode($botUrl . 'settings/subLink.php?token=' . $o['token']) . '&app=happ' : '',
@@ -147,17 +147,21 @@ if (isset($_GET['api'])) {
     }
 
     if ($act === 'catalog') {
+        require_once __DIR__.'/catalog.php';
         $servers = [];
+        $categories=ov_q("SELECT * FROM server_categories WHERE parent=0 AND active=1 ORDER BY id");
+        $meta=[];
+        foreach($categories as $cat)$meta[$cat['id']]=ov_json_setting('sxcat_'.$cat['id'])?:[];
         foreach (ov_q("SELECT * FROM server_info WHERE active=1 AND state=1 ORDER BY id") as $s) {
             $cats = [];
-            foreach (ov_q("SELECT * FROM server_categories WHERE parent=0 ORDER BY id") as $c) {
+            foreach ($categories as $c) {
                 $plans = [];
                 foreach (ov_q("SELECT * FROM server_plans WHERE server_id=? AND catid=? AND active=1 AND price > 0 ORDER BY price", 'ii', (int)$s['id'], (int)$c['id']) as $p) {
                     $price = (int)$p['price'];
                     $final = (int)ov_auto_discount($price, (int)$s['id'], (int)$p['id']);
                     $of = ov_offer_for((int)$p['id']);
                     if(isset($p['smile_mini']) && !$p['smile_mini'])continue;
-                    $plans[] = ['smile'=>explode(',',(string)($p['smile_protocols']??'')),'id' => (int)$p['id'], 'title' => $p['title'], 'vol' => (float)$p['volume'], 'days' => (float)$p['days'], 'ip' => (int)$p['limitip'],
+                    $plans[] = ['group'=>sxGroup($c,$meta[$c['id']],$p),'smile'=>explode(',',(string)($p['smile_protocols']??'')),'id' => (int)$p['id'], 'title' => $p['title'], 'vol' => (float)$p['volume'], 'days' => (float)$p['days'], 'ip' => (int)$p['limitip'],
                         'price' => $final, 'old' => $final < $price ? $price : 0, 'desc' => mb_substr(trim(strip_tags((string)$p['descr'])), 0, 160),
                         'full' => (int)$p['inbound_id'] > 0 && (int)$p['acount'] <= 0,
                         // v75: offer badge, «شگفت‌انگیز» timer and stock
@@ -808,11 +812,25 @@ body .wallet .wl{width:48px;height:48px;border-radius:16px;box-shadow:0 4px 16px
 .sxnum{display:block;color:white;background:transparent;margin:27px auto 16px;font-weight:800;font-size:clamp(15px,4.7vw,22px)}
 @media(prefers-reduced-motion:no-preference){body .sm-brand{animation:sxPulse 3s ease-in-out infinite alternate}@keyframes sxPulse{to{box-shadow:0 0 18px #ff832944,inset 0 0 28px #9537ff55}}}
 body .sm-brand{border-radius:18px;background:linear-gradient(105deg,#822be040,#ff81251f);box-shadow:inset 0 0 22px #9128ed36,0 6px 20px #fe89201c}
+
+.sx-list{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
+.sx-group{display:grid;width:100%;grid-template-columns:52px minmax(0,1fr) max-content;gap:14px;align-items:center;text-align:start;padding:17px;border-radius:20px;line-height:1.55}
+.sx-mark{display:grid;place-items:center;width:52px;height:52px;background:#fff;border-radius:16px;box-shadow:0 4px 20px #893af035;color:#7731ca}
+.sx-mark img{width:37px;height:37px;object-fit:contain}
+.sx-info,.sx-price{display:grid;gap:3px;overflow-wrap:anywhere;white-space:normal}
+.sx-info b{font-size:16px;line-height:1.6}.sx-info small,.sx-price{font-size:12px;color:var(--mut)}
+.sx-price{text-align:end}.sx-price b{font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.sx-group:disabled{opacity:.55}.sx-group:active{border-color:#ff8c35}
+body .plans{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+body .plans .plan{min-width:0;height:auto;padding-top:36px;gap:5px;overflow-wrap:anywhere;white-space:normal}
+body .sm-icons b{width:100%;display:block;text-align:center;line-height:1.7;overflow-wrap:anywhere}
+body .h1{overflow-wrap:anywhere;line-height:1.6}
+@media(max-width:390px){.sx-group{grid-template-columns:52px minmax(0,1fr);padding:14px;gap:10px}.sx-price{grid-column:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap}}
 </style>
 <script>
 function smileBadges(p){
  const icons={'wg-c':['WireGuard','wg.png'],awg:['Amnezia','awg.png'],openvpn:['OpenVPN','ov.ico'],openconnect:['Cisco','cisco.svg'],l2tp:['L2TP','l2tp.svg']};
- const title=document.createElement('b');title.textContent=p.title||'';
+ const title=document.createElement('b');title.textContent=[p.title,p.location].filter(Boolean).join(' · ');
  const labels=[...new Set((p.smile||[]).filter(Boolean).map(k=>['vmess','vless','trojan','shadowsocks'].includes(k)?'v2ray':k))];
  if(!labels.length)return '';
  icons.v2ray=['V2Ray','v2.png'];
@@ -992,7 +1010,6 @@ function svcView(id,qr){return function(){DT.id=id;var o=D.orders.filter(functio
    +'<button class="glass" data-renew="'+o.id+'"><span class="ico">'+IC('renew','♻️')+'</span>'+T('b_renew','تمدید')+'</button>'
    +'<button class="glass" data-vol="'+o.id+'"><span class="ico">'+IC('volume','🔋')+'</span>'+T('b_vol','افزایش حجم')+'</button>'
    +'<button class="glass" data-day="'+o.id+'"><span class="ico">'+IC('day','⏰')+'</span>'+T('b_day','افزایش زمان')+'</button>'
-   +(o.botSub&&o.botSub!==o.sub?'<button class="glass" data-copy="'+esc(o.botSub)+'"><span class="ico">🤖</span>ساب ربات</button>':'')
     +(o.sub?'<button class="glass" data-copy="'+esc(o.sub)+'"><span class="ico">🔗</span>'+T('b_sub','کپی لینک ساب')+'</button>':'')
    +(o.qr?'<button class="glass" data-dt="con" data-jump><span class="ico">'+ic('qr',20)+'</span>'+T('b_qr','QR کد')+'</button>':'')
    +(o.happ?'<button class="glass" data-open="'+esc(o.happ)+'"><span class="ico">🍏</span>افزودن به Happ</button>':'')
@@ -1024,19 +1041,25 @@ function minPrice(s){var m=0;s.cats.forEach(function(c){c.plans.forEach(function
 V.buy=function(){if(!CAT)return '<div class="sk" style="height:46px;margin-bottom:16px"></div><div class="sk" style="height:80px;margin-bottom:10px"></div><div class="sk" style="height:80px;margin-bottom:10px"></div><div class="sk" style="height:80px"></div>';
   if(!CAT.sell)return '<div class="empty glass" style="margin-top:40px"><span class="ico">⏸</span><p>فروش فعلاً متوقف است. کمی بعد دوباره سر بزن.</p></div>';
   if(!CAT.servers.length)return '<div class="empty glass" style="margin-top:40px"><span class="ico">'+IC('empty','🛰')+'</span><p>فعلاً سروری برای فروش نیست.</p></div>';
-  var h='<div class="bar"><div class="steps"><div class="on">لوکیشن</div><div>پلن</div><div>پرداخت</div></div></div><div class="h1">کجا وصل شی؟</div><p class="lead">لوکیشن سرویست رو انتخاب کن.</p><div class="stag">';
-  CAT.servers.forEach(function(s){var m=minPrice(s);h+='<button class="loc glass'+(s.full?' off':'')+'" data-srv="'+s.id+'"><span class="fl">'+esc(s.flag||'🌐')+'</span><div><b>'+esc(s.title)+'</b><small>'+(s.full?'ظرفیت تکمیل':fa(s.count)+' پلن')+'</small></div>'
-   +(m&&!s.full?'<span class="from">از<b class="num"> '+money(m)+'</b><br>تومان</span>':'<span class="go">'+ic('go',20)+'</span>')+'</button>';});
-  return h+'</div>';};
-function planView(){var s=CAT.servers.filter(function(x){return x.id==B.srv;})[0];if(!s)return V.buy();
-  var c=s.cats.filter(function(x){return x.id==B.cat;})[0]||s.cats[0];B.cat=c.id;
-  var h='<div class="bar"><button class="back glass" data-back aria-label="برگشت">'+ic('back')+'</button><div class="steps"><div class="ok">لوکیشن</div><div class="on">پلن</div><div>پرداخت</div></div></div>'
-   +'<div class="h1">'+esc((s.flag||'')+' '+s.title)+'</div><p class="lead">حجم و زمان مناسبت رو انتخاب کن.</p>';
-  if(s.cats.length>1)h+='<div class="seg glass">'+s.cats.map(function(k){return '<button class="'+(k.id==c.id?'on':'')+'" data-cat="'+k.id+'">'+esc(k.title)+'</button>';}).join('')+'</div>';
+  const groups=new Map();
+  CAT.servers.forEach(s=>s.cats.forEach(c=>c.plans.forEach(p=>{
+    const a=p.group||{key:c.id,name:'VPN',period:''};
+    if(!groups.has(a.key))groups.set(a.key,{...a,id:c.id,title:c.title,plans:[]});
+    groups.get(a.key).plans.push({...p,srv:s.id,location:s.title,full:s.full||p.full});
+  })));
+  CAT.groups=Array.from(groups.values());
+  return '<div class="steps"><div class="on">دسته‌بندی</div><div>پلن</div><div>پرداخت</div></div><h1 class="h1">انتخاب سرویس</h1><p class="lead">پروتکل و مدت اشتراک را انتخاب کنید.</p><div class="sx-list">'+CAT.groups.map((g,i)=>{
+    const avail=g.plans.filter(p=>!p.full);
+    return '<button class="sx-group glass" data-group="'+i+'" '+(avail.length?'':'disabled')+'><span class="sx-mark">'+(g.icon?'<img alt="" src="../assets/smile/'+esc(g.icon)+'">':ic('lock',24))+'</span><span class="sx-info"><b dir="auto">'+esc(g.title)+'</b><small><bdi>'+esc(g.name)+'</bdi> · '+fa(esc(g.period))+'</small><small>'+fa(g.plans.length)+' پلن</small></span><span class="sx-price">'+(avail.length?'از <b>'+money(Math.min(...avail.map(p=>p.price)))+'</b> تومان':'تکمیل ظرفیت')+'</span></button>';
+  }).join('')+'</div>';};
+function planView(){
+  const s=CAT.servers.find(x=>x.id===B.srv),c=B.group!=null?CAT.groups[B.group]:s&&s.cats.find(x=>x.id===B.cat)||s&&s.cats[0];
+  if(!c)return V.buy();B.cat=c.id;
+  var h='<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><div class="steps"><div class="ok">دسته‌بندی</div><div class="on">پلن</div><div>پرداخت</div></div></div><h1 class="h1">'+esc(c.title)+'</h1><p class="lead">حجم و تعداد کاربر را انتخاب کنید.</p>';
   if(c.plans.length>1)h+='<div class="vt"><button class="'+(PV2==='card'?'on':'')+'" data-pv="card">کارتی</button><button class="'+(PV2==='tab'?'on':'')+'" data-pv="tab">مقایسه</button></div>';
   var best=0,bv=1e18;if(c.plans.length>2)c.plans.forEach(function(p){if(p.vol>0&&p.price/p.vol<bv){bv=p.price/p.vol;best=p.id;}});
   if(PV2==='tab'&&c.plans.length>1)h+='<div class="glass" style="padding:0;overflow:hidden"><table class="ctab"><tr><th>حجم</th><th>زمان</th><th>کاربر</th><th>قیمت</th><th>هر گیگ</th></tr>'+c.plans.map(function(p){return '<tr class="'+(p.id==B.plan?'on':'')+'" data-plan="'+p.id+'"'+(p.full?' style="opacity:.4"':'')+'><td class="num">'+smileBadges(p)+(p.vol>0?fa(p.vol):'∞')+'</td><td class="num">'+(p.days>0?fa(p.days):'∞')+'</td><td class="num">'+(p.ip>0?fa(p.ip):'∞')+'</td><td class="num">'+money(p.price)+'</td><td class="num">'+(p.vol>0?money(p.price/p.vol):'—')+'</td></tr>';}).join('')+'</table></div>';
-  else h+='<div class="plans stag">'+c.plans.map(function(p){return '<button class="plan glass'+(p.id==B.plan?' on':'')+(p.full?' off':'')+'" data-plan="'+p.id+'">'+(p.amazing?'<span class="tag amz">⚡️ '+fa(p.pct||Math.round((1-p.price/p.old)*100))+'٪ شگفت‌انگیز</span>':p.old?'<span class="tag hot">'+fa(p.pct||Math.round((1-p.price/p.old)*100))+'٪ تخفیف</span>':p.id===best?'<span class="tag">به‌صرفه‌ترین</span>':'')+smileBadges(p)+'<span class="chk"></span>'
+  else h+='<div class="plans stag">'+c.plans.map(function(p){return '<button class="plan glass'+(p.id==B.plan?' on':'')+(p.full?' off':'')+'" '+(p.full?'disabled':'')+' data-plan="'+p.id+'">'+(p.amazing?'<span class="tag amz">⚡️ '+fa(p.pct||Math.round((1-p.price/p.old)*100))+'٪ شگفت‌انگیز</span>':p.old?'<span class="tag hot">'+fa(p.pct||Math.round((1-p.price/p.old)*100))+'٪ تخفیف</span>':p.id===best?'<span class="tag">به‌صرفه‌ترین</span>':'')+smileBadges(p)+'<span class="chk"></span>'
    +'<div class="gb num">'+(p.vol>0?fa(p.vol):'∞')+' <small>'+(p.vol>0?'گیگ':'نامحدود')+'</small></div><div class="d">'+(p.days>0?fa(p.days)+' روز':'بدون محدودیت زمان')+(p.ip>0?' · '+fa(p.ip)+' کاربر':'')+(p.full?' · تکمیل':'')+'</div>'
    +'<div class="old num">'+(p.old?money(p.old):'')+'</div><div class="pr num">'+money(p.price)+' <small>تومان</small></div>'+(p.vol>0?'<div class="per num">هر گیگ '+money(p.price/p.vol)+'</div>':'')
    +(p.ends&&p.old?'<div class="ptm" data-end="'+p.ends+'" data-short="1">⏳ <span>--</span></div>':'')+(p.left>=0&&p.old?'<div class="pst">📦 فقط '+fa(p.left)+' عدد</div>':'')+'</button>';}).join('')+'</div>';
@@ -1227,11 +1250,12 @@ function bind(){
   on('[data-invite]',function(){hap('sel');show(inviteView);});
   on('[data-amz]',function(el){var x=(D.amazing||[])[+el.dataset.amz];if(!x)return;hap();if(D.preview&&!x.id){toast('این فقط پیش‌نمایش است.');return;}el.classList.add('busy');
     cat().then(function(){el.classList.remove('busy');tab='buy';stack=[V.buy];B={srv:x.srv,cat:x.cat,plan:x.id};show(planView);}).catch(fail);});
+  on('[data-group]',function(el){hap('sel');B={group:+el.dataset.group};PV2='card';show(planView);});
   on('[data-srv]',function(el){hap('sel');B={srv:+el.dataset.srv};show(planView);});
   on('[data-cat]',function(el){hap('sel');B.cat=+el.dataset.cat;B.plan=0;stack[stack.length-1]=planView;repaint();});
   on('[data-pv]',function(el){hap('sel');PV2=el.dataset.pv;repaint();});
-  on('[data-plan]',function(el){hap('sel');var n=$('#rname');if(n)B.name=n.value;B.plan=+el.dataset.plan;stack[stack.length-1]=planView;repaint();});
-  on('[data-checkout]',function(el){var s=CAT.servers.filter(function(x){return x.id==B.srv;})[0],c=s.cats.filter(function(x){return x.id==B.cat;})[0],p=c.plans.filter(function(x){return x.id==B.plan;})[0];if(!p)return;
+  on('[data-plan]',function(el){hap('sel');var n=$('#rname');if(n)B.name=n.value;B.plan=+el.dataset.plan;if(B.group!=null)B.srv=CAT.groups[B.group].plans.find(p=>p.id===B.plan).srv;stack[stack.length-1]=planView;repaint();});
+  on('[data-checkout]',function(el){var s=CAT.servers.filter(function(x){return x.id==B.srv;})[0],c=s.cats.filter(function(x){return x.id==B.cat;})[0],p=c.plans.filter(function(x){return x.id==B.plan;})[0];if(!p||p.full||s.full)return;
     if(D.preview){toast('این فقط پیش‌نمایش است؛ خرید انجام نمی‌شود.');return;}
     var n=$('#rname');if(n){B.name=n.value.trim();if(!/^[a-z]+[0-9]+$/.test(B.name)){hap('error');toast('اسم سرویس: حروف انگلیسی کوچک و بعد عدد، مثل ali123');n.focus();return;}}
     el.classList.add('busy');

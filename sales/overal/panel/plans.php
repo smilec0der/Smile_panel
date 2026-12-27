@@ -42,6 +42,8 @@ handle_post(function ($a) use ($tab) {
             if($f['limitip']<1 || $f['limitip']>3)throw new RuntimeException('تعداد کاربران بین ۱ تا ۳ باشد.');
             $ids=smile_plan_ids($f['inbound_id'],$_POST['smile_ids']??'');
             $types=smile_validate($ids,smile_panel_list($f['server_id']));
+            require_once __DIR__.'/../settings/catalog.php';
+            if(!sxValidPlan(json_decode(setting_get('sxcat_'.$f['catid'],'{}'),true)?:[],implode(',',$types),$f['days']))throw new RuntimeException('مدت یا پروتکل این پلن با دسته انتخاب‌شده هماهنگ نیست.');
             $f['protocol']=in_array($types[0],['vmess','vless'],true)?$types[0]:'vless';
         } elseif ($f['inbound_id'] > 0) {
             // the inbound must exist on the panel, and the plan takes its network type

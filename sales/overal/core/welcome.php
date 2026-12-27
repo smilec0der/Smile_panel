@@ -56,6 +56,7 @@ function welcome_send_file($token, $chatId, $type, $file, $caption = '', $markup
     if ($caption !== '') { $post['caption'] = $caption; $post['parse_mode'] = 'HTML'; }
     if ($markup) $post['reply_markup'] = $markup;
     $ch = curl_init("$api/bot$token/$method");
+    sxTelegramCurl($ch);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $post, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10]);
     $r = json_decode((string)curl_exec($ch), true);
     curl_close($ch);

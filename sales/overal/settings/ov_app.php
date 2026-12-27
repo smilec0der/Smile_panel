@@ -858,6 +858,7 @@ function app_tg($chat, $text)
     if ((string)$chat === '' || empty($botToken)) return;
     $base = defined('OVERAL_TG') ? OVERAL_TG : 'https://api.telegram.org';
     $ch = curl_init($base . '/bot' . $botToken . '/sendMessage');
+    sxTelegramCurl($ch);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_POSTFIELDS => ['chat_id' => (string)$chat, 'text' => $text, 'parse_mode' => 'HTML']]);
     curl_exec($ch); curl_close($ch);
 }

@@ -48,7 +48,7 @@ while ($row_servers = $result_servers->fetch_assoc()) {
             'document' => new CURLFile("ssh2.sftp://{$sftp}{$remote_file}", 'text/plain', basename($remote_file)),
             'caption' => $message
         );
-        $ch = curl_init();
+        $ch = sxTelegramCurl(curl_init());
         curl_setopt($ch, CURLOPT_URL, $url);
         curl_setopt($ch, CURLOPT_POST, 1);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $post_fields);

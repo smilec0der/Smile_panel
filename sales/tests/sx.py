@@ -48,4 +48,4 @@ assert 'password' in run('curl','-fsS','https://shop.example.org:8443/shoptest/p
 assert 'SmileXray' in run('curl','-fsS','https://shop.example.org:8443/shoptest/t/1/settings/miniapp.php')
 
 caption=run('php','-r',"""require 'settings/ov_delivery.php';function ov_mv($id,$v){return $v;}$botUrl='https://shop.example.org:8443/shoptest/t/1/';$url='https://example.org/sub/example';$GLOBALS['smile_names'][$url]='WireGuard';echo ov_config_caption('wg-c','Example',10,30,$url,'','sanaei','exampletoken');""")
-assert 'https://example.org/sub/example' in caption and 'settings/subLink.php?token=exampletoken' in caption
+assert 'https://example.org/sub/example' in caption and 'subLink.php' not in caption and 'Smile Panel' not in caption

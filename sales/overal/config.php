@@ -132,6 +132,7 @@ function overal_bot_call($method, $datas){
     curl_setopt($ch, CURLOPT_POSTFIELDS, $hasFile ? array_filter($datas, function ($v) { return $v !== null; }) : http_build_query($datas));
     curl_setopt($ch, CURLOPT_TIMEOUT, 30);
     if (function_exists('ov_tg_proxy') && ($ovProxy = ov_tg_proxy())) curl_setopt($ch, CURLOPT_PROXY, $ovProxy);
+    sxTelegramCurl($ch);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
     $res = curl_exec($ch);
     if (curl_error($ch)) {

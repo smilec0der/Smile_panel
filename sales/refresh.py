@@ -24,11 +24,11 @@ def menu(source):
     check('bash' in source.splitlines()[0],'Unrecognized vpn-ui command. No changes.')
     prefix='if [[ $# == 0 && -t 0 ]]; then\n    printf \'\\n[Enter] VPN Panel    [18] SmileXray Telegram Shop\\n\'\n    read -r sx_choice\n    if [[ "$sx_choice" == 18 ]]; then exec python3 -I /opt/smile-shop/manage.py; fi\nfi\n'
     return source.replace('\n','\n'+prefix,1)
-def upgrade():
+def upgrade(initial=False):
     check(os.geteuid()==0,'Requires sudo')
     os.umask(0o077)
     os.environ.pop('OVERAL_CONFIG',None)
-    lock=open('/run/smile-deploy.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if not initial:lock=open('/run/smile-deploy.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     check(secure(R) and secure(C) and (C/'smile-db-ready').exists() and (R/'version').read_text().strip()=='isolated-7ab8b172d5159e8ef0b8e3b15346ce92694d19fa1ca923330cf8c028de848b69','Requires the existing separate Smile .4 store')
     group=grp.getgrnam('smilebot').gr_gid
     manifest=json.loads(zlib.decompress(base64.b64decode(PAYLOAD)))
@@ -42,9 +42,13 @@ def upgrade():
             if p.exists():
                 check(secure(p),'Unsafe file '+str(p))
                 if p.read_bytes()==data:continue
-                check(digest(p.read_bytes())==old,'Modified file preserved: '+str(p))
-            else:check(not old,'Missing original: '+str(p))
+                check(digest(p.read_bytes()) in old,'Modified file preserved: '+str(p))
+            else:check(not old[0],'Missing original: '+str(p))
             changes[p]=(data,group if 'www' in p.parts else 0,0o640 if 'www' in p.parts else 0o644)
+    cron=Path('/etc/cron.d/smilexray-poll')
+    schedule=b'* * * * * smilebot /usr/bin/php /opt/smile-shop/poll.php\n'
+    if os.path.lexists(cron):check(secure(cron) and cron.read_bytes()==schedule,'Custom poll job found')
+    else:changes[cron]=(schedule,0,0o644)
     cli=Path(shutil.which('vpn-ui') or '/usr/bin/vpn-ui').resolve()
     check(cli.is_file() and secure(cli) and secure(cli.parent),'Unexpected vpn-ui command')
     code=menu(cli.read_text()).encode()
@@ -70,7 +74,7 @@ def upgrade():
         host,port=cfg['host'],cfg['port']
         base=(C/'basepath').read_text().strip() if (C/'basepath').exists() else 'overal-bot'
         cmd('curl','-q','--noproxy','*','--retry','4','--retry-connrefused','-fsS','--max-time','12','--resolve',f'{host}:{port}:127.0.0.1','-o','/dev/null',f'https://{host}:{port}/{base}/panel/login.php')
-        cmd('php',R/'manage.php','brand')
+        if not initial:cmd('php',R/'manage.php','brand')
     except BaseException:
         for p in reversed(done):
             dest=backup/str(p).lstrip('/')
@@ -79,6 +83,7 @@ def upgrade():
         if done:subprocess.run(['systemctl','reload','smile-shop'])
         raise
     print('SmileXray installed. Run sudo vpn-ui > 18.')
+    if initial:return
     if not (C/'channel').exists():
         if subprocess.run(['php',R/'manage.php','check','@SmileXray']).returncode==0:
             write(C/'channel',b'@SmileXray',group,0o640)

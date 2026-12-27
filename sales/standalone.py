@@ -138,7 +138,7 @@ def deploy(conf):
         print('Sidebar link unavailable. Use the HTTPS URL above. Existing metadata preserved.')
 def safe(p):
     return not p.is_symlink() and p.stat().st_uid==0 and not p.stat().st_mode & 0o022
-def main():
+def main(install_patch=None):
     check(os.geteuid()==0 and os.uname().machine=='x86_64' and 'VERSION_CODENAME=noble' in Path('/etc/os-release').read_text(),'Requires Ubuntu 24.04 amd64 root')
     os.umask(0o022)
     lock=open('/run/smile-deploy.lock','a')
@@ -184,6 +184,14 @@ def main():
                 (folder/'shop.json').chmod(0o600)
                 folder.rename(ROOT)
     deploy(conf)
+    if install_patch:
+        install_patch(initial=True)
+        cmd('php',ROOT/'manage.php','first')
+        if input('Configure Telegram proxy / polling now? [y/N] ').strip().lower()=='y':
+            import getpass
+            proxy=getpass.getpass('Proxy URL e.g. socks5h://host:port (empty for direct): ')
+            mode='poll' if input('Receive via polling instead of webhook? [y/N] ').strip().lower()=='y' else 'webhook'
+            cmd('php',ROOT/'manage.php','proxy',mode,input=proxy.encode())
     print('Use a NEW Telegram bot. Keep its credentials private.',flush=True)
     cmd('php','activate.php')
     (ROOT/'.activated').touch()

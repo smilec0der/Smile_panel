@@ -340,7 +340,7 @@ function ov_more_handle()
             if (($doc->file_size ?? 0) > 2 * 1048576) { sendMessage('⚠️ فایل حداکثر ۲ مگابایت.'); exit; }
             global $botToken;
             $f = bot('getFile', ['file_id' => $doc->file_id]);
-            $raw = !empty($f->ok) ? (string)@file_get_contents(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : '';
+            $raw = !empty($f->ok) ? (string)@sxTelegramGet(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : '';
         }
         $n = 0;
         foreach (preg_split('/\R/u', $raw) as $ln) {

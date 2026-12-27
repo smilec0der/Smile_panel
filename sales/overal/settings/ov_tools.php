@@ -70,6 +70,7 @@ function ov_send_file($chat, $path, $caption = '', $name = null)
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 60,
         CURLOPT_POSTFIELDS => ['chat_id' => $chat, 'caption' => $caption, 'parse_mode' => 'HTML', 'document' => new CURLFile($path, 'text/csv', $name ?: basename($path))]]);
     if ($p = ov_tg_proxy()) curl_setopt($ch, CURLOPT_PROXY, $p);
+    sxTelegramCurl($ch);
     $r = json_decode((string)curl_exec($ch));
     curl_close($ch);
     return $r;
@@ -81,6 +82,7 @@ function ov_send_file($chat, $path, $caption = '', $name = null)
 function ov_tg_proxy()
 {
     global $botState;
+    if(function_exists('sxTransport') && is_file(sxTransportFile()))return sxTransport()['proxy'];
     $p = trim((string)($botState['tgProxy'] ?? ''));
     return preg_match('~^(socks5h?|socks4|https?)://[^\s]+:\d+$~i', $p) ? $p : '';
 }
@@ -771,7 +773,7 @@ function ov_tools_handle()
         if (empty($update->message->photo)) { sendMessage('⚠️ یک عکس بفرستید.'); exit; }
         $f = bot('getFile', ['file_id' => end($update->message->photo)->file_id]);
         global $botToken;
-        $raw = !empty($f->ok) ? @file_get_contents(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : false;
+        $raw = !empty($f->ok) ? @sxTelegramGet(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : false;
         $src = $raw ? @imagecreatefromstring($raw) : false;
         if (!$src) { sendMessage('❌ دریافت عکس ممکن نشد؛ دوباره بفرستید.'); exit; }
         $w = imagesx($src); $h = imagesy($src); $side = min($w, $h);

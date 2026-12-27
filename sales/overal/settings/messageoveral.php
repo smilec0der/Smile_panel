@@ -43,6 +43,7 @@ function ovb_multi(array $calls)
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(array_filter($p, fn($v) => $v !== null)),
             CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 8]);
         if ($proxy) curl_setopt($ch, CURLOPT_PROXY, $proxy);
+    sxTelegramCurl($ch);
         curl_multi_add_handle($mh, $ch); $hs[$k] = $ch;
     }
     do { $st = curl_multi_exec($mh, $run); if ($run) curl_multi_select($mh, 1.0); } while ($run && $st === CURLM_OK);

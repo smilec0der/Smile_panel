@@ -1,6 +1,17 @@
 <?php
 if(PHP_SAPI!=='cli')exit;
 require __DIR__.'/overal/core/master.php';
+if(($argv[1]??'')==='first'){
+    $db=new mysqli(overal_conf('db_host'),overal_conf('db_user'),overal_conf('db_pass'),tenant_db_name(1));
+    $db->query("UPDATE setting SET value=JSON_SET(value,'$.miniAppState','on') WHERE type='BOT_STATES'");
+    exit;
+}
+if(($argv[1]??'')==='proxy'){
+    $proxy=sxParseProxy(stream_get_contents(STDIN));
+    $mode=($argv[2]??'')==='poll'?'poll':'webhook';
+    sxSaveTransport(compact('proxy','mode'));
+    exit;
+}
 $t=tenant_get(1);
 if(!$t)exit(1);
 $token=$t['bot_token'];

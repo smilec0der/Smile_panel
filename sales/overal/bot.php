@@ -811,7 +811,7 @@ if($data=="inviteFriends"){
         $inviteAmount = number_format($stmt->get_result()->fetch_assoc()['value']??0) . " تومان";
         $stmt->close();
         
-        $getBotInfo = json_decode(file_get_contents(OVERAL_TG . "/bot" . $botToken . "/getMe"),true);
+        $getBotInfo = json_decode(sxTelegramGet(OVERAL_TG . "/bot" . $botToken . "/getMe"),true);
         $botId = $getBotInfo['result']['username'];
         
         $link = "t.me/$botId?start=" . $from_id;
@@ -1118,8 +1118,8 @@ if($data=="editRewardChannel" && ($from_id == $admin || $userInfo['isAdmin'] == 
     setUser($data);
 }
 if($userInfo['step'] == "editRewardChannel" && ($from_id == $admin || $userInfo['isAdmin'] == true) && $text != $buttonValues['cancel']){
-    $botId = json_decode(file_get_contents(OVERAL_TG . "/bot$botToken/getme"))->result->id;
-    $result = json_decode(file_get_contents(OVERAL_TG . "/bot$botToken/getChatMember?chat_id=$text&user_id=$botId"));
+    $botId = json_decode(sxTelegramGet(OVERAL_TG . "/bot$botToken/getme"))->result->id;
+    $result = json_decode(sxTelegramGet(OVERAL_TG . "/bot$botToken/getChatMember?chat_id=$text&user_id=$botId"));
     if($result->ok){
         if($result->result->status == "administrator"){
             setSettings('rewardChannel', $text);
@@ -1136,8 +1136,8 @@ if($data=="editLockChannel" && ($from_id == $admin || $userInfo['isAdmin'] == tr
     setUser($data);
 }
 if($userInfo['step'] == "editLockChannel" && ($from_id == $admin || $userInfo['isAdmin'] == true) && $text != $buttonValues['cancel']){
-    $botId = json_decode(file_get_contents(OVERAL_TG . "/bot$botToken/getme"))->result->id;
-    $result = json_decode(file_get_contents(OVERAL_TG . "/bot$botToken/getChatMember?chat_id=$text&user_id=$botId"));
+    $botId = json_decode(sxTelegramGet(OVERAL_TG . "/bot$botToken/getme"))->result->id;
+    $result = json_decode(sxTelegramGet(OVERAL_TG . "/bot$botToken/getChatMember?chat_id=$text&user_id=$botId"));
     if($result->ok){
         if($result->result->status == "administrator"){
             setSettings("lockChannel", $text);

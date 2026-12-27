@@ -144,10 +144,11 @@ function tenant_log($tenantId, $action, $details = '')
     overal_q("INSERT INTO activity_log (tenant_id, `action`, details) VALUES (?,?,?)", 'iss', (int)$tenantId, $action, mb_substr($details, 0, 500));
 }
 
+require_once __DIR__.'/telegram.php';
 function tg($token, $method, $params = [], $timeout = 15)
 {
     $api = rtrim(overal_conf('telegram_api') ?: 'https://api.telegram.org', '/');
-    $ch = curl_init("{$api}/bot{$token}/{$method}");
+    $ch = sxTelegramCurl(curl_init("{$api}/bot{$token}/{$method}"));
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
@@ -165,6 +166,7 @@ function tg($token, $method, $params = [], $timeout = 15)
 
 function tenant_set_webhook($t, $dropPending = true)
 {
+    if(sxTransport()['mode']==='poll')return tg($t['bot_token'],'deleteWebhook',['drop_pending_updates'=>'false']);
     return tg($t['bot_token'], 'setWebhook', [
         'url' => tenant_bot_url($t['id']) . 'bot.php',
         'secret_token' => $t['webhook_secret'],

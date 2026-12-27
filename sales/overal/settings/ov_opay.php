@@ -291,6 +291,7 @@ function ov_tg_multipart($method, array $p, $file = null, $field = 'pic')
     global $botToken;
     if ($file) $p[$field] = new CURLFile($file, 'image/png', basename($file));
     $ch = curl_init(OVERAL_TG . "/bot{$botToken}/$method");
+    sxTelegramCurl($ch);
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $p, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40]);
     $r = curl_exec($ch); curl_close($ch);
     return json_decode((string)$r);

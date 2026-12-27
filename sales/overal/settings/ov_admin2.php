@@ -663,7 +663,7 @@ function ov_admin2_handle()
         if (!$doc) { sendMessage(ov_mv('not_supported_backup_file', 'فایل وارد پشتیبانی نمی شود')); exit; }
         global $botToken;
         $f = bot('getFile', ['file_id' => $doc->file_id]);
-        $raw = !empty($f->ok) ? (string)@file_get_contents(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : '';
+        $raw = !empty($f->ok) ? (string)@sxTelegramGet(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : '';
         if (substr($raw, 0, 15) !== 'SQLite format 3') { sendMessage(ov_mv('not_supported_backup_file', 'فایل وارد پشتیبانی نمی شود، لطفا فایل بک آپ پنل را بفرستید')); exit; }
         $tmp = OVERAL_DATA . '/up-' . (int)$m[1] . '.db'; file_put_contents($tmp, $raw);
         $r = ov_xui_upload_db((int)$m[1], $tmp);
@@ -995,7 +995,7 @@ function ov_admin2_handle()
         if (!$fid) { sendMessage(ov_mv('send_file_only', 'لطفا فقط فایل ارسال کنید')); exit; }
         global $botToken;
         $f = bot('getFile', ['file_id' => $fid]);
-        $raw = !empty($f->ok) ? @file_get_contents(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : false;
+        $raw = !empty($f->ok) ? @sxTelegramGet(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : false;
         $img = $raw ? @imagecreatefromstring($raw) : false;
         if (!$img) { sendMessage('❌ عکس قابل خواندن نیست؛ دوباره بفرستید.'); exit; }
         $w = imagesx($img); $h = imagesy($img); $side = 512; $sc = min($side / $w, $side / $h);
@@ -1023,7 +1023,7 @@ function ov_admin2_handle()
         if (($doc->file_size ?? 0) > 1048576) { sendMessage('⚠️ فایل خیلی بزرگ است.'); exit; }
         global $botToken;
         $f = bot('getFile', ['file_id' => $doc->file_id]);
-        $raw = !empty($f->ok) ? (string)@file_get_contents(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : '';
+        $raw = !empty($f->ok) ? (string)@sxTelegramGet(OVERAL_TG . "/file/bot{$botToken}/" . $f->result->file_path) : '';
         $raw = preg_replace('/^\xEF\xBB\xBF/', '', $raw);
         $j = json_decode($raw, true);
         if (!is_array($j)) { sendMessage("❌ فایل JSON سالم نیست: " . json_last_error_msg() . "\nچیزی تغییر نکرد."); exit; }

@@ -94,6 +94,7 @@ function ov_air_photo($fileId)
     $ch = curl_init($base . '/file/bot' . $botToken . '/' . $path);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40, CURLOPT_CONNECTTIMEOUT => 10]);
     if (function_exists('ov_tg_proxy') && ($px = ov_tg_proxy())) curl_setopt($ch, CURLOPT_PROXY, $px);
+    sxTelegramCurl($ch);
     $img = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     if ($img === false || $code !== 200 || strlen($img) < 200) throw new RuntimeException('عکس رسید از تلگرام دریافت نشد');
     return $img;

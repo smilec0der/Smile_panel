@@ -52,12 +52,7 @@ function ov_links_block($remark, array $links, $sub = '', $orderToken = '')
         $t .= "<b>همهٔ کانفیگ‌های «" . $e($remark) . "» (" . count($links) . " عدد)</b>\n"
             . "<blockquote expandable>" . implode("\n\n", array_map(function ($l) use ($e) { return "<code>" . $e($l) . "</code>"; }, $links)) . "</blockquote>";
     }
-    if ($sub !== '') $t .= ($t !== '' ? "\n\n" : '') . "🖇 لینک سابسکریپشن Smile Panel\n<code>" . $e($sub) . "</code>";
-    if($sub!=='' && preg_match('~^https://~',$sub)){
-        global $botUrl;
-        $row=isset($GLOBALS['smile_names'][$sub]) && $orderToken!=='' ? [['token'=>$orderToken]] : ov_q("SELECT o.token FROM orders_list o JOIN smile_sales s ON s.sid=o.server_id AND s.order_key=SHA2(o.uuid,256) WHERE s.ready=1 AND BINARY s.url=? LIMIT 1",'s',$sub);
-        if(!empty($row[0]['token']))$t.="\n\n🤖 ساب ربات\n<code>".$e($botUrl.'settings/subLink.php?token='.rawurlencode($row[0]['token']))."</code>";
-    }
+    if ($sub !== '') $t .= ($t !== '' ? "\n\n" : '') . "🖇 لینک سابسکریپشن\n<code>" . $e($sub) . "</code>";
     return $t . "\n\n" . $e(ov_mv('config_delivery_copy', 'با لمس کردن هر یک از لینک ها، خودکار کپی میشود'));
 }
 
@@ -320,7 +315,7 @@ function ov_order_detail_layout(array $c, array $kb)
     if ($links !== '' || $sub !== '') {
         $msg .= "\n\n<blockquote><b>اطلاعات اتصال</b>\n";
         if ($links !== '') $msg .= "🔗 لینک اتصال:\n$links\n";
-        if ($sub !== '') $msg .= ($links !== '' ? "\n" : '') . "🖇 لینک سابسکریپشن Smile Panel\n$sub";
+        if ($sub !== '') $msg .= ($links !== '' ? "\n" : '') . "🖇 لینک سابسکریپشن\n$sub";
         $msg = rtrim($msg) . "</blockquote>\n" . $e(ov_mv('config_delivery_copy', 'با لمس کردن هر یک از لینک ها، خودکار کپی میشود'));
     }
 

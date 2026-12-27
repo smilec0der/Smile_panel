@@ -135,6 +135,7 @@ function backup_send_to_owner($tenantId, $caption)
     [$path, $name] = backup_bot_zip($tenantId, 'full');
     $api = rtrim(overal_conf('telegram_api') ?: 'https://api.telegram.org', '/');
     $ch = curl_init("{$api}/bot{$t['bot_token']}/sendDocument");
+    sxTelegramCurl($ch);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 120, CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => ['chat_id' => $t['admin_id'], 'caption' => $caption, 'document' => new CURLFile($path, 'application/zip', $name)]]);
     $res = json_decode((string)curl_exec($ch), true);
@@ -233,6 +234,7 @@ function backup_app_send_to_owner($tenantId, $caption)
     [$path, $name] = backup_app_zip($tenantId);
     $api = rtrim(overal_conf('telegram_api') ?: 'https://api.telegram.org', '/');
     $ch = curl_init("{$api}/bot{$t['bot_token']}/sendDocument");
+    sxTelegramCurl($ch);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 120, CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => ['chat_id' => $t['admin_id'], 'caption' => $caption, 'document' => new CURLFile($path, 'application/zip', $name)]]);
     $res = json_decode((string)curl_exec($ch), true);

@@ -152,6 +152,7 @@ function btn_emoji_preview($tenant, $id)
     if ($path === '') return null;
     $api = rtrim(overal_conf('telegram_api') ?: 'https://api.telegram.org', '/');
     $ch = curl_init("{$api}/file/bot{$tenant['bot_token']}/{$path}");
+    sxTelegramCurl($ch);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15]);
     $data = curl_exec($ch);
     curl_close($ch);
