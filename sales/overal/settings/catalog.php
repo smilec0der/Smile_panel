@@ -19,7 +19,7 @@ function sxNames($types){
     return implode(' + ',array_column(sxProtocols($types),0));
 }
 function sxMark($p){
-    if($p[0]==='V2Ray')return '<b dir="ltr" style="display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:linear-gradient(140deg,#1679ff,#4841eb);color:white;font:bold 16px Arial;letter-spacing:-1px">V2</b>';
+    if($p[0]==='V2Ray')return '<img alt="V2" style="width:28px;height:28px;border-radius:8px;object-fit:cover;clip-path:inset(0 round 7px)" src="../assets/smile/v2mark.png">';
     if(!$p[1])return htmlspecialchars($p[0]);
     return '<img style="width:26px;height:26px;object-fit:contain" src="../assets/smile/'.$p[1].'" alt="">';
 }

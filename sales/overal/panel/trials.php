@@ -1,41 +1,72 @@
 <?php
 require __DIR__.'/includ/ui.php';
 require_once __DIR__.'/../settings/trials.php';
-$plans=sxTrialPlans(q(SX_TRIAL_SQL));
-handle_post(function($a)use($plans){
-    if($a!=='save')return;
-    $read=function($name,$max=3650){
-        $v=post_int($name);
-        if($v<1||$v>$max)throw new RuntimeException('تعداد و زمان باید مثبت و در محدوده مجاز باشند.');
-        return $v;
-    };
-    $cfg=['limit'=>$read('limit',100),'days'=>$read('days'),'rules'=>[]];
-    foreach($plans as $k=>$rows){
-        $plan=post_int('plan_'.$k);
-        if(!$plan)continue;
-        $gb=round((float)post_str('gb_'.$k,12),3);
-        if(!isset($rows[$plan])||$gb<0.001||$gb>1000)throw new RuntimeException('پلن یا حجم نامعتبر است.');
-        $cfg['rules'][$k]=compact('plan','gb')+['hours'=>$read('hours_'.$k,8760),'limit'=>$read('limit_'.$k,100),'days'=>$read('days_'.$k)];
+require_once __DIR__.'/../settings/smile.php';
+require_once __DIR__.'/../settings/xui_compat.php';
+$connection=$conn;
+$cfg=json_decode(setting_get('sx_trials','{}'),true)?:[];
+$servers=q("SELECT id,title FROM server_info WHERE active=1 AND state=1");
+handle_post(function($a)use($cfg,$servers){
+    q(SX_TRIAL_DDL);q(SX_GIFT_DDL);
+    if($a==='preview'){
+        $rule=$cfg['rules'][post_str('key',20)]??null;
+        $msg=trim((string)($_POST['msg']??''));
+        if(empty($rule['sid'])||!$msg||mb_strlen($msg)>2500)throw new RuntimeException('پلن و متن پیام را بررسی کنید.');
+        $msg=strtr($msg,['{hours}'=>$rule['hours'],'{gb}'=>$rule['gb'],'{protocol}'=>SX_PROTOCOLS[$rule['proto']][0]]);
+        $_SESSION['sxGift']=['batch'=>bin2hex(random_bytes(16)),'rule'=>$rule,'msg'=>$msg,'until'=>time()+600];
+        return;
     }
-    q(SX_TRIAL_DDL);
-    setting_set('sx_trials',json_encode($cfg,JSON_THROW_ON_ERROR));
-    flash('ok','سهمیه‌های تست ذخیره شد.');
+    if($a==='cancel'){unset($_SESSION['sxGift']);return;}
+    if($a==='send'){
+        $p=$_SESSION['sxGift']??[];
+        if(empty($p)||$p['until']<time()||$p['batch']!==post_str('batch')||!in_array($p['rule'],$cfg['rules'],true))throw new RuntimeException('پیش‌نمایش را تکرار کنید.');
+        $n=q("INSERT INTO sx_gifts(batch,uid,uuid,rule,message) SELECT ?,userid,NULL,?,? FROM users WHERE userid>0 AND COALESCE(step,'')<>'banned'",'sss',$p['batch'],json_encode($p['rule']),$p['msg']);
+        unset($_SESSION['sxGift']);flash('ok',"تعداد $n هدیه در صف قرار گرفت.");return;
+    }
+    if($a!=='save')return;
+    $new=['direct'=>true,'days'=>post_int('days'),'limit'=>post_int('limit'),'rules'=>[]];
+    if($new['days']<1||$new['days']>3650||$new['limit']<1||$new['limit']>100)throw new RuntimeException('بازه نامعتبر است.');
+    foreach($_POST['iid']??[] as $i=>$value){
+        if(!empty($_POST['remove'][$i])||trim($value)==='')continue;
+        $sid=(int)$_POST['sid'][$i];$iid=(int)$value;$base=rtrim(trim($_POST['base'][$i]),'/');
+        $gb=round((float)$_POST['gb'][$i],3);$hours=(int)$_POST['hours'][$i];$title=mb_substr(trim($_POST['title'][$i]),0,45);
+        if(!in_array($sid,array_column($servers,'id'))||!$title||$iid<1||$gb<0.001||$gb>1000||$hours<1||$hours>8760||!filter_var($base,FILTER_VALIDATE_URL)||!preg_match('~^https://[^@?#]+$~D',$base))throw new RuntimeException('مشخصات تست یا نشانی ساب نامعتبر است.');
+        $list[$sid]??=smile_panel_list($sid);
+        $type=smile_validate([$iid],$list[$sid])[0];$proto=array_key_first(sxProtocols($type));
+        $flow=($_POST['flow'][$i]??'')==='vision'?'xtls-rprx-vision':'';
+        $key='t'.substr(hash('sha256',"$sid/$iid/$base/$type/$gb/$hours/$flow"),0,15);
+        $new['rules'][$key]=compact('sid','iid','base','gb','hours','title','type','proto','flow')+['plan'=>0,'days'=>$new['days'],'limit'=>$new['limit']];
+    }
+    setting_set('sx_trials',json_encode($new));flash('ok','پلن‌های تست ذخیره شدند.');
 });
-$cfg=json_decode(setting_get('sx_trials','{}'),true);
 page_head('تست رایگان');
-function sxNumber($key,$label,$value,$max,$step=1){
-    echo '<label>'.h($label).'<input type="number" dir="ltr" required min="'.$step.'" max="'.$max.'" step="'.$step.'" name="'.h($key).'" value="'.h($value).'"></label>';
-}
+$rules=array_filter($cfg['rules']??[],fn($r)=>isset($r['sid']));
 ?>
-<main class="wrap"><form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="save">
-<section class="card"><h3>سقف مشترک همه پروتکل‌ها برای هر کاربر</h3>
-<?php sxNumber('limit','تعداد دفعات',$cfg['limit']??1,100);sxNumber('days','در چند روز گذشته',$cfg['days']??30,3650); ?>
-<p>برای سهمیه مستقل، سقف مشترک را بالاتر ببرید. هر تست تک‌کاربره است و اینباند و آدرس ساب را از پلن انتخابی می‌گیرد. حجم و اعتبار جداست. فقط پلن‌های فعال پولی از یک خانواده پروتکل قابل انتخاب‌اند. ذخیره این صفحه جایگزین تست‌های قدیمی می‌شود.</p></section>
-<?php if(!$plans): ?><p>ابتدا در بخش پلن‌ها یک پلن اشتراکی فعال متصل به پنل بسازید.</p><?php endif ?>
-<?php foreach($plans as $k=>$rows): $r=$cfg['rules'][$k]??[]; ?>
-<section class="card"><h3><?= h(SX_PROTOCOLS[$k][0]) ?></h3>
-<label>پلن مرجع<select name="plan_<?= h($k) ?>"><option value="0">غیرفعال</option>
-<?php foreach($rows as $p): ?><option value="<?= (int)$p['id'] ?>" <?= ($r['plan']??0)==$p['id']?'selected':'' ?>><?= h($p['location'].' · '.$p['title']) ?></option><?php endforeach ?></select></label>
-<?php sxNumber('gb_'.$k,'حجم به گیگابایت',$r['gb']??0.5,1000,0.001);sxNumber('hours_'.$k,'اعتبار به ساعت',$r['hours']??24,8760);sxNumber('limit_'.$k,'تعداد دفعات',$r['limit']??1,100);sxNumber('days_'.$k,'در چند روز گذشته',$r['days']??30,3650); ?>
-</section><?php endforeach ?><button class="btn primary">ذخیره تنظیمات تست</button></form></main>
-<?php page_foot(); ?>
+<main class="wrap">
+<?php if($p=$_SESSION['sxGift']??null): ?>
+<section class="card"><h3>تأیید هدیه برای <?= (int)qv("SELECT COUNT(*) FROM users WHERE userid>0 AND COALESCE(step,'')<>'banned'") ?> کاربر</h3>
+<p><?= h($p['rule']['title']) ?> · <?= h($p['rule']['gb']) ?> گیگ · <?= h($p['rule']['hours']) ?> ساعت</p><pre style="white-space:pre-wrap"><?= h($p['msg']) ?></pre>
+<p>برای هر نفر یک حساب جدا ساخته می‌شود و لینک شخصی به پیام اضافه می‌شود. قبل از تأیید ظرفیت سرور را بررسی کنید.</p>
+<form method="post"><?=csrf_field()?><input type="hidden" name="batch" value="<?=h($p['batch'])?>"><button class="btn primary" name="action" value="send">تأیید ساخت و ارسال برای همه</button><button class="btn" name="action" value="cancel">لغو</button></form></section>
+<?php endif ?>
+<form method="post"><?=csrf_field()?><input type="hidden" name="action" value="save">
+<section class="card"><h3>سهمیه مشترک هر کاربر</h3><label>تعداد دفعات<input type="number" min="1" name="limit" value="<?= (int)($cfg['limit']??1) ?>"></label><label>در چند روز گذشته<input type="number" min="1" name="days" value="<?= (int)($cfg['days']??30) ?>"></label>
+<p>هر تست تک‌کاربره و مستقل از پلن فروش است. برای افزودن، ردیف آخر را پر و ذخیره کنید. نوع پروتکل از روی اینباند تعیین می‌شود.</p>
+<?php if(!$rules&&!empty($cfg['rules'])): ?><p>تست‌های قبلی تا اولین ذخیره فعال هستند. ذخیره، فهرست قبلی را با ردیف‌های زیر جایگزین می‌کند.</p><?php endif ?></section>
+<?php foreach([...array_values($rules),[]] as $i=>$r): ?>
+<section class="card grid"><h3 class="full"><?= $r?h(SX_PROTOCOLS[$r['proto']][0]):'افزودن تست' ?></h3>
+<label>نام تست<input name="title[<?=$i?>]" value="<?=h($r['title']??'')?>"></label>
+<label>سرور<select name="sid[<?=$i?>]"><?php foreach($servers as $s): ?><option value="<?=$s['id']?>" <?= ($r['sid']??0)==$s['id']?'selected':'' ?>><?=h($s['title'])?></option><?php endforeach ?></select></label>
+<label>شناسه اینباند<input type="number" min="1" name="iid[<?=$i?>]" value="<?=h($r['iid']??'')?>"></label>
+<label>آدرس پایه ساب بدون شناسه<input name="base[<?=$i?>]" dir="ltr" placeholder="https://domain/sub" value="<?=h($r['base']??'')?>"></label>
+<label>حجم به گیگ<input type="number" min=".001" step=".001" name="gb[<?=$i?>]" value="<?=h($r['gb']??0.5)?>"></label>
+<label>اعتبار به ساعت<input type="number" min="1" name="hours[<?=$i?>]" value="<?=h($r['hours']??2)?>"></label>
+<label><input type="checkbox" name="flow[<?=$i?>]" value="vision" <?= !empty($r['flow'])?'checked':'' ?>> VLESS Vision</label>
+<?php if($r): ?><label><input type="checkbox" name="remove[<?=$i?>]" value="1"> حذف</label><?php endif ?></section>
+<?php endforeach ?><button class="btn primary">ذخیره تنظیمات تست</button></form>
+<?php if($rules): ?><section class="card"><h3>هدیه همگانی خارج از سهمیه</h3>
+<form method="post"><?=csrf_field()?><input type="hidden" name="action" value="preview"><select name="key"><?php foreach($rules as $k=>$r): ?><option value="<?=h($k)?>"><?=h($r['title'])?></option><?php endforeach ?></select>
+<textarea name="msg" required maxlength="2500">{hours} ساعت اکانت تست {protocol} با حجم {gb} گیگ برای شما فعال شد.</textarea>
+<button class="btn primary">پیش‌نمایش هدیه</button></form>
+<?php foreach(q('SELECT state,COUNT(*) n FROM sx_gifts GROUP BY state') as $x)echo '<p>'.h($x['state']).' · '.(int)$x['n'].'</p>'; ?></section><?php endif ?>
+</main><?php page_foot(); ?>

@@ -45,6 +45,10 @@ def upgrade(initial=False):
                 check(digest(p.read_bytes()) in old,'Modified file preserved: '+str(p))
             else:check(not old[0],'Missing original: '+str(p))
             changes[p]=(data,group if 'www' in p.parts else 0,0o640 if 'www' in p.parts else 0o644)
+    gift=Path('/etc/cron.d/smilexray-gifts')
+    job=b'* * * * * smilebot /usr/bin/php /opt/smile-shop/gifts.php\n'
+    if os.path.lexists(gift):check(secure(gift) and gift.read_bytes()==job,'Custom gift job found')
+    else:changes[gift]=(job,0,0o644)
     cron=Path('/etc/cron.d/smilexray-poll')
     schedule=b'* * * * * smilebot /usr/bin/php /opt/smile-shop/poll.php\n'
     if os.path.lexists(cron):check(secure(cron) and cron.read_bytes()==schedule,'Custom poll job found')

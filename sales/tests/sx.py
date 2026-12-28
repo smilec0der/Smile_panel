@@ -54,7 +54,7 @@ testpath=str(Path(__file__).resolve().with_name('trials.php'))
 os.chdir('/opt/smile-shop/www/overal-bot')
 run('php',testpath)
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
-assert len(api('catalog')['trialLinks'])==1
+assert len(api('trials')['trialLinks'])==1
 token=db("SELECT sub_id FROM smile_sales WHERE ready=1 ORDER BY sub_id LIMIT 1")
 mock=Path('mock')
 mock.mkdir(mode=0o755)
@@ -64,7 +64,7 @@ mock.chmod(0o755)
 db("UPDATE smile_sales SET url=CONCAT('https://shop.example.org:88/overal-bot/mock/',sub_id)")
 db("INSERT INTO setting(type,value) VALUES ('sx_sub_host','shop')")
 hosted='https://shop.example.org:88/overal-bot/t/1/s/'
-assert api('catalog')['trialLinks'][0]['url'].startswith(hosted)
+assert api('trials')['trialLinks'][0]['url'].startswith(hosted)
 assert run('curl','-fsS',hosted+token)=='mock-sub'
 (mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^[a-f0-9]+(/configs/.+)?$ reply.php [END]\n')
 (mock/'reply.php').write_text('''<?php
@@ -105,7 +105,7 @@ assert db('SELECT panel_user FROM smile4_master.tenants WHERE id=1')=='example'
 url='https://shop.example.org:88/overal-bot/panel/'
 jar='/tmp/sx.cookies'
 run('curl','-fsS','-c',jar,'-d','username=example&password=temporary-test-password',url+'login.php')
-for page in ('certificate','telegram','settings','subscription','category','plans'):
+for page in ('certificate','telegram','settings','subscription','category','plans','trials'):
     html=run('curl','-fsS','-b',jar,url+page+'.php')
     assert '<main class="wrap"' in html and 'name="csrf"' in html,page
 assert not Path('/tmp/hook-change').exists()

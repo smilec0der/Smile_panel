@@ -35,3 +35,12 @@ if(sxClaim('11','wg-c')===$url||count($clients)!==2)exit(5);
 ov_q("UPDATE setting SET value=JSON_SET(value,'$.limit',3) WHERE type='sx_trials'");
 try{sxClaim('11','wg-c');exit(6);}catch(DomainException $e){}
 ov_q("UPDATE setting SET value=JSON_SET(value,'$.limit',1) WHERE type='sx_trials'");
+
+function tg($token,$method,$data){global $calls;$calls++;return ['ok'=>true];}
+$calls=0;
+ov_q(SX_GIFT_DDL);
+$r=array_replace($rule,['sid'=>91,'iid'=>1,'plan'=>0,'type'=>'wg-c','proto'=>'wg-c','base'=>'https://panel.example.org/sub','title'=>'Test']);
+ov_q("INSERT INTO sx_gifts(batch,uid,rule,message) VALUES ('test',11,?,'hello')",'s',json_encode($r));
+sxGiftBatch('mock');sxGiftBatch('mock');
+if($calls!==1||count($clients)!==3)exit(12);
+ov_q("DELETE FROM sx_gifts WHERE batch='test'");

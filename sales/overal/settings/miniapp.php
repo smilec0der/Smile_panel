@@ -89,7 +89,7 @@ if (isset($_GET['api'])) {
     $act0 = (string)($_POST['a'] ?? 'home');
     if ($preview) {
         // sample user for the panel preview; nothing can be bought
-        if ($act0 === 'catalog') $user = ['id' => 0];
+        if (in_array($act0,['catalog','trials'],true)) $user = ['id' => 0];
         elseif ($act0 === 'history') $out(['list' => [['title' => 'خرید سرویس', 'price' => 190000, 'date' => time() - 3600, 'in' => false, 'state' => 'ok', 'wallet' => true],
             ['title' => 'شارژ کیف پول', 'price' => 300000, 'date' => time() - 86400 * 2, 'in' => true, 'state' => 'ok', 'wallet' => false], ['title' => 'تمدید سرویس', 'price' => 120000, 'date' => time() - 86400 * 9, 'in' => false, 'state' => 'wait', 'wallet' => false]]]);
         elseif ($act0 !== 'home') $out(['error' => 'این فقط پیش‌نمایش است؛ خرید و پرداخت در آن انجام نمی‌شود.'], 400);
@@ -117,6 +117,7 @@ if (isset($_GET['api'])) {
     if(!$preview && in_array($act,['sxCard','sxReceipt'],true))sxCard($uid,$act,$out);
     $now = time();
 
+    if($act==='trials')$out(['trials'=>sxTrials($uid),'trialLinks'=>sxTrialLinks($uid),'trialCap'=>array_intersect_key(ov_json_setting('sx_trials'),['days'=>1,'limit'=>1])]);
     if($act==='trial' && !$preview){
         try{$out(['url'=>sxClaim($uid,(string)($_POST['proto']??''))]);}
         catch(DomainException $e){$out(['error'=>$e->getMessage()],409);}
@@ -178,7 +179,7 @@ if (isset($_GET['api'])) {
             if ($cats) $servers[] = ['id' => (int)$s['id'], 'title' => $s['title'], 'flag' => $s['flag'], 'full' => (int)$s['ucount'] <= 0,
                 'count' => array_sum(array_map(fn($c) => count($c['plans']), $cats)), 'cats' => $cats];
         }
-        $out(['trialCap'=>array_intersect_key(ov_json_setting('sx_trials'),['days'=>1,'limit'=>1]),'trials'=>sxTrials($uid),'trialLinks'=>sxTrialLinks($uid),'servers' => $servers, 'sell' => ($botState['sellState'] ?? 'on') === 'on' || (int)$uid === (int)$admin, 'manualName' => ($botState['remark'] ?? '') === 'manual']);
+        $out(['servers' => $servers, 'sell' => ($botState['sellState'] ?? 'on') === 'on' || (int)$uid === (int)$admin, 'manualName' => ($botState['remark'] ?? '') === 'manual']);
     }
 
     if ($act === 'bot') {
@@ -837,7 +838,8 @@ function sxIcons(items){
  const list=items&&items.length?items:[['VPN','']];
  return '<span class="sx-stack" dir="ltr" data-count="'+Math.min(list.length,3)+'">'+list.map(([name,file])=>{
    const tag=name==='V2Ray'?'V2':name.slice(0,2).toUpperCase();
-   return file&&file!=='v2.png'?'<img alt="'+name+'" src="../assets/smile/'+file+'">':'<strong aria-label="'+name+'">'+tag+'</strong>';
+   if(file==='v2.png')return '<strong class="sx-v2" aria-label="V2Ray"></strong>';
+   return file?'<img alt="'+name+'" src="../assets/smile/'+file+'">':'<strong aria-label="'+name+'">'+tag+'</strong>';
  }).join('')+'</span>';
 }
 function smileBadges(p){
@@ -884,7 +886,12 @@ body .sv-t small{font-size:12px;margin-top:3px}
 body .gg .gc,body .gg.big .gc{margin-top:-6px;gap:2px}
 body .gg .gc b,body .gg.big .gc b{font-weight:750;color:var(--ink);text-shadow:0 1px 2px #19092640;letter-spacing:-.035em!important}
 </style>
-</head>
+<style>
+body .sx-stack strong.sx-v2{background:#000 url(../assets/smile/v2mark.png) 47% 50%/176% auto no-repeat}
+body .sm-brand{padding:9px 14px;margin:0 auto 17px;position:relative;top:-3px}
+body .gg .gc,body .gg.big .gc{margin-top:-11px;gap:0}
+body .tabs button{min-width:0;font-size:clamp(9px,2.7vw,12px);padding-inline:1px}
+</style></head>
 <?php $season=['christmas'=>['❄','کریسمس مبارک','🎄'],'nowruz'=>['🌷','نوروزتان پیروز','🌱'],'valentine'=>['♥','ولنتاین مبارک','💌']][$MINI_UI['theme']]??null; ?>
 <body class="<?= $season?'season':'' ?>">
 <?php if($season): ?><div class="sm-season"><i><?= $season[0] ?></i><?= $season[1] ?><i><?= $season[2] ?></i></div><?php endif ?>
@@ -945,9 +952,9 @@ function paint(keep){var fn=stack[stack.length-1],v=$('#v'),y=window.scrollY;sto
   if(tg&&tg.BackButton){if(stack.length>1)tg.BackButton.show();else tg.BackButton.hide();}}
 function repaint(){paint(true);}
 if(tg&&tg.BackButton)tg.BackButton.onClick(function(){hap('sel');back();});
-function tabs(){return '<nav class="tabs">'+[['home',T('tab_home','خانه')],['svc',T('tab_svc','سرویس‌ها')],['buy',T('tab_buy','خرید')],['wal',T('tab_wal','کیف پول')],['sup',T('tab_sup','پشتیبانی')]].map(function(t){
+function tabs(){return '<nav class="tabs">'+[['home',T('tab_home','خانه')],['svc',T('tab_svc','سرویس‌ها')],['buy',T('tab_buy','خرید')],['trial','تست'],['wal',T('tab_wal','کیف پول')],['sup',T('tab_sup','پشتیبانی')]].map(function(t){
   return t[0]==='buy'?'<button class="buy'+(tab==='buy'?' on':'')+'" data-tab="buy" aria-label="خرید"><span class="dot">'+ic('buy',26,2.4)+'</span>'+T('tab_buy','خرید')+'</button>'
-  :'<button class="'+(tab===t[0]?'on':'')+'" data-tab="'+t[0]+'">'+ic(t[0])+t[1]+'</button>';}).join('')+'</nav>';}
+  :'<button class="'+(tab===t[0]?'on':'')+'" data-tab="'+t[0]+'">'+(t[0]==='trial'?'<span style="font-size:18px">🎁</span>':ic(t[0]))+t[1]+'</button>';}).join('')+'</nav>';}
 
 /* ---------- service helpers ---------- */
 function svcState(o){var days=Math.floor(o.left/86400), volLeft=o.vol>0&&o.used!=null?Math.max(0,o.vol-o.used):null;
@@ -1085,9 +1092,8 @@ function inviteView(){var iv=D.invite||{},share='https://t.me/share/url?url='+en
 var B={},PV2='card';
 function minPrice(s){var m=0;s.cats.forEach(function(c){c.plans.forEach(function(p){if(!m||p.price<m)m=p.price;});});return m;}
 V.buy=function(){if(!CAT)return '<div class="sk" style="height:46px;margin-bottom:16px"></div><div class="sk" style="height:80px;margin-bottom:10px"></div><div class="sk" style="height:80px;margin-bottom:10px"></div><div class="sk" style="height:80px"></div>';
-  const trials=Object.keys(CAT.trials||{}).length||(CAT.trialLinks||[]).length?'<button class="sm-trial" data-trials><span style="font-size:27px">🎁</span><span><b>تست رایگان</b><small>پروتکل را انتخاب کن یا لینک تستت را ببین</small></span></button>':'';
-  if(!CAT.sell)return trials+ '<div class="empty glass" style="margin-top:40px"><span class="ico">⏸</span><p>فروش فعلاً متوقف است. کمی بعد دوباره سر بزن.</p></div>';
-  if(!CAT.servers.length)return trials+'<div class="empty glass" style="margin-top:40px"><span class="ico">'+IC('empty','🛰')+'</span><p>فعلاً سروری برای فروش نیست.</p></div>';
+  if(!CAT.sell)return  '<div class="empty glass" style="margin-top:40px"><span class="ico">⏸</span><p>فروش فعلاً متوقف است. کمی بعد دوباره سر بزن.</p></div>';
+  if(!CAT.servers.length)return '<div class="empty glass" style="margin-top:40px"><span class="ico">'+IC('empty','🛰')+'</span><p>فعلاً سروری برای فروش نیست.</p></div>';
   const groups=new Map();
   CAT.servers.forEach(s=>s.cats.forEach(c=>c.plans.forEach(p=>{
     const a=p.group||{key:c.id,name:'VPN',period:''};
@@ -1095,15 +1101,17 @@ V.buy=function(){if(!CAT)return '<div class="sk" style="height:46px;margin-botto
     groups.get(a.key).plans.push({...p,srv:s.id,location:s.title,full:s.full||p.full});
   })));
   CAT.groups=Array.from(groups.values());
-  return '<div class="steps"><div class="on">دسته‌بندی</div><div>پلن</div><div>پرداخت</div></div><h1 class="h1">انتخاب سرویس</h1><p class="lead">پروتکل و مدت اشتراک را انتخاب کنید.</p>'+trials+'<div class="sx-list">'+CAT.groups.map((g,i)=>{
+  return '<div class="steps"><div class="on">دسته‌بندی</div><div>پلن</div><div>پرداخت</div></div><h1 class="h1">انتخاب سرویس</h1><p class="lead">پروتکل و مدت اشتراک را انتخاب کنید.</p><div class="sx-list">'+CAT.groups.map((g,i)=>{
     const avail=g.plans.filter(p=>!p.full);
     return '<button class="sx-group glass" data-group="'+i+'" '+(avail.length?'':'disabled')+'><span class="sx-mark">'+sxIcons(g.icons||[[g.name,g.icon]])+'</span><span class="sx-info"><b dir="auto">'+esc(g.title)+'</b><small><bdi>'+esc(g.name)+'</bdi> · '+fa(esc(g.period))+'</small><small>'+fa(g.plans.length)+' پلن</small></span><span class="sx-price">'+(avail.length?'از <b>'+money(Math.min(...avail.map(p=>p.price)))+'</b> تومان':'تکمیل ظرفیت')+'</span></button>';
   }).join('')+'</div>';};
+var TR=null;
+V.trial=function(){if(!TR)return '<div class="sk" style="height:100px"></div>';return trialView()+(!Object.keys(TR.trials).length?'<p class="lead">فعلاً تست جدیدی فعال نیست.</p>':'')};
 function trialView(){
- let h='<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h1 class="h1">تست رایگان</h1></div>';
- if(CAT.trialCap&&CAT.trialCap.limit)h+='<p class="lead">سقف مشترک همه پروتکل‌ها · '+fa(CAT.trialCap.limit)+' بار در '+fa(CAT.trialCap.days)+' روز گذشته</p>';
- (CAT.trialLinks||[]).forEach(l=>{h+='<button class="sm-trial" data-copy="'+esc(l.url)+'">کپی لینک تست '+esc((CAT.trials[l.proto]||{}).name||l.proto)+'</button>'});
- return h+Object.entries(CAT.trials||{}).map(([k,r])=>'<button class="sm-trial" data-claim="'+esc(k)+'">'+sxIcons([[r.name,r.icon]])+'<span><b>'+esc(r.name)+'</b><small><bdi class="num">'+fa(r.gb)+'</bdi> گیگ · '+fa(r.hours)+' ساعت · تک‌کاربره</small><small>'+fa(r.limit)+' بار در '+fa(r.days)+' روز</small></span></button>').join('');
+ let h='<div class="bar"><h1 class="h1">تست رایگان</h1></div>';
+ if(TR.trialCap&&TR.trialCap.limit)h+='<p class="lead">سقف مشترک همه پروتکل‌ها · '+fa(TR.trialCap.limit)+' بار در '+fa(TR.trialCap.days)+' روز گذشته</p>';
+ (TR.trialLinks||[]).forEach(l=>{h+='<button class="sm-trial" data-copy="'+esc(l.url)+'">کپی لینک تست '+esc((TR.trials[l.proto]||{}).name||l.proto)+'</button>'});
+ return h+Object.entries(TR.trials||{}).map(([k,r])=>'<button class="sm-trial" data-claim="'+esc(k)+'">'+sxIcons([[r.name,r.icon]])+'<span><b>'+esc(r.name)+'</b><small><bdi class="num">'+fa(r.gb)+'</bdi> گیگ · '+fa(r.hours)+' ساعت · تک‌کاربره</small><small>'+fa(r.limit)+' بار در '+fa(r.days)+' روز</small></span></button>').join('');
 }
 function planView(){
   const s=CAT.servers.find(x=>x.id===B.srv),c=B.group!=null?CAT.groups[B.group]:s&&s.cats.find(x=>x.id===B.cat)||s&&s.cats[0];
@@ -1268,7 +1276,7 @@ function guideView(){var g=D.guide||[],dv=g[DT.dev]||g[0];if(!dv)return '<p clas
   +'<div class="gtext glass">'+esc(dv.text||'')+'</div>'+(dv.link?'<button class="b2 pri" style="width:100%;margin-top:10px;padding:13px" data-open="'+esc(dv.link)+'">⬇️ '+esc(dv.lt)+'</button>':'');}
 
 /* ---------- events ---------- */
-function goTab(t){hap('sel');if(t==='buy'&&!CAT)cat().then(function(){if(tab==='buy'&&stack.length===1)paint();}).catch(fail);if(t==='wal')W.hist=null;home(t);}
+function goTab(t){hap('sel');if(t==='trial'){home(t);api('trials').then(r=>{TR=r;if(tab==='trial'&&stack.length===1)paint()}).catch(fail);return;}if(t==='buy'&&!CAT)cat().then(function(){if(tab==='buy'&&stack.length===1)paint();}).catch(fail);if(t==='wal')W.hist=null;home(t);}
 function copy(v){(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){hap('success');toast('کپی شد ✅');},function(){prompt('کپی کن:',v);});}
 function on(sel,fn){document.querySelectorAll(sel).forEach(function(el){el.onclick=function(e){e.stopPropagation();fn(el,e);};});}
 function bind(){
@@ -1296,16 +1304,13 @@ function bind(){
   on('[data-renew]',function(el){var o=D.orders.filter(function(x){return x.id==el.dataset.renew;})[0];el.classList.add('busy');startCheckout('renewAccount'+el.dataset.renew,{title:'تمدید سرویس',rows:[['سرویس',o?o.remark:''],['پلن',o?o.plan:'']]});});
   on('[data-vol]',function(el){el.classList.add('busy');startCheckout('increaseAVolume'+el.dataset.vol,{title:'افزایش حجم'});});
   on('[data-day]',function(el){el.classList.add('busy');startCheckout('increaseADay'+el.dataset.day,{title:'افزایش زمان'});});
-  on('[data-trials],[data-test]',function(el){cat().then(function(c){
-    if(Object.keys(c.trials||{}).length||(c.trialLinks||[]).length)show(trialView);
-    else startCheckout('getTestAccount',{title:'اکانت تست رایگان',list:true});
-  }).catch(fail);});
+  on('[data-test]',()=>goTab('trial'));
   on('[data-claim]',function(el){
     const proto=el.dataset.claim;
-    if(el.disabled||!confirm('تست '+CAT.trials[proto].name+' از سهمیه شما صادر شود؟'))return;
+    if(el.disabled||!confirm('تست '+TR.trials[proto].name+' از سهمیه شما صادر شود؟'))return;
     el.disabled=true;el.classList.add('busy');
     api('trial',{proto}).then(function(r){
-        CAT.trialLinks.unshift({proto,url:r.url});hap('success');
+        TR.trialLinks.unshift({proto,url:r.url});hap('success');
         show(()=>'<div class="bar"><button data-back class="back glass">'+ic('back')+'</button></div><h1 class="h1">تست شما آماده است</h1><button class="main" data-copy="'+esc(r.url)+'">کپی لینک سابسکریپشن</button><button class="link" data-copy="'+esc(r.url)+'">'+esc(r.url)+'</button>');
     }).catch(fail).finally(()=>{el.disabled=false;el.classList.remove('busy')});
   });

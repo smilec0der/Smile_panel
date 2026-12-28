@@ -57,8 +57,8 @@ function smile_client($types,$uuid,$email,$cap,$volume,$expiry,$sub,$flow) {
         'flow'=>$flow==='None'?'':$flow,'security'=>'auto','totalGB'=>(int)floor((float)$volume*1073741824),
         'expiryTime'=>(int)$expiry,'limitIp'=>0,'userLimitOverride'=>(int)$cap,'subId'=>$sub,'reset'=>0,'tgId'=>0];
 }
-function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId,$trial=null) {
-    $plan=ov_q('SELECT * FROM server_plans WHERE id=? AND server_id=?','ii',$planId,$sid)[0]??null;
+function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId,$trial=null,$custom=null) {
+    $plan=$custom??ov_q('SELECT * FROM server_plans WHERE id=? AND server_id=?','ii',$planId,$sid)[0]??null;
     if(!$plan)return (object)['success'=>false,'msg'=>'پلن پیدا نشد.'];
     if(empty($plan['smile_base']))return null;
     $lock='sm:'.substr(hash('sha256',$sid.'|'.$key),0,56);
