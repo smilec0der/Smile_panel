@@ -291,9 +291,8 @@ func TestGetSubsReportsAccountWithNoTrafficRowYet(t *testing.T) {
 
 // THE GATE. The accounts tables can be fully populated while the backfill has not
 // been verified, and until it is, settings.clients is the only truth. An account
-// row must not be read then, however tempting it looks, so the legacy per-inbound
-// aggregation (collapse and all) is what an unmigrated panel keeps getting.
-func TestGetSubsIgnoresAccountsBeforeMigrationCompletes(t *testing.T) {
+// row must not be read then. The single traffic row still serves both memberships.
+func TestSmileSharedTrafficBeforeMigration(t *testing.T) {
 	newSubTestDB(t)
 	// Deliberately NOT calling markAccountsMigrated.
 
@@ -304,14 +303,14 @@ func TestGetSubsIgnoresAccountsBeforeMigrationCompletes(t *testing.T) {
 	vless := seedSubInbound(t, model.VLESS, 40601, "Germany", subClient(email, subId))
 	trojan := seedSubInbound(t, model.Trojan, 40602, "France", subClient(email, subId))
 	seedTraffic(t, vless.Id, email, gb, gb, 100*gb, expiry)
-	seedAccount(t, email, 100*gb, expiry, vless.Id, trojan.Id)
+	seedAccount(t, email, 500*gb, 0, vless.Id, trojan.Id)
 
 	_, _, traffic, err := subSvc().GetSubs(subId, "vpn.example.com")
 	if err != nil {
 		t.Fatalf("GetSubs: %v", err)
 	}
-	if traffic.Total != 0 || traffic.ExpiryTime != 0 {
-		t.Errorf("total/expire = %d/%d, want 0/0: an unmigrated panel must keep the legacy answer, not read half-built account rows",
+	if traffic.Total != 100*gb || traffic.ExpiryTime != expiry || traffic.Up != gb || traffic.Down != gb {
+		t.Errorf("total/expire = %d/%d, expected one shared traffic row before migration",
 			traffic.Total, traffic.ExpiryTime)
 	}
 }
@@ -806,13 +805,48 @@ func TestSubUsageMatchesTheLegacyFoldForDistinctIdentities(t *testing.T) {
 	}
 }
 
-// A negative expiry is a not-yet-started account, and this endpoint has always
-// reported it as "no expiry" rather than as a date in 1970.
-func TestSubUsageReportsNotYetStartedAccountsAsNoExpiry(t *testing.T) {
-	usage := newSubUsage()
-	usage.add("a@x", xray.ClientTraffic{Total: 10, ExpiryTime: -86400000}, true)
-	if got := usage.result().ExpiryTime; got != 0 {
-		t.Errorf("expire = %d, want 0", got)
+func TestSmileSubscriptionLimits(t *testing.T) {
+	const email = "shared@example.com"
+	const id = "shared-test"
+	const pending = -30 * 86400000
+	expiry := time.Now().Add(48 * time.Hour).UnixMilli()
+	for _, tc := range []struct {
+		name string
+		account, row, client, want int64
+		accountEnd, rowEnd, clientEnd, end int64
+	}{
+		{"traffic only limit", 0, 50*gb, 0, 50*gb, 0, expiry, 0, expiry},
+		{"account before traffic", 25*gb, -1, 0, 25*gb, expiry, 0, 0, expiry},
+		{"pending in settings", 0, -1, 30*gb, 30*gb, 0, 0, pending, pending},
+		{"first connection", 10*gb, 10*gb, 10*gb, 10*gb, pending, expiry, pending, expiry},
+		{"no limits", 0, 0, 0, 0, 0, 0, 0, 0},
+		{"depleted", 2*gb, 2*gb, 0, 2*gb, expiry, expiry, 0, expiry},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			newSubTestDB(t)
+			markAccountsMigrated(t)
+			c := subClient(email,id)
+			c["totalGB"],c["expiryTime"] = tc.client,tc.clientEnd
+			a := seedSubInbound(t, model.VLESS, 45210, "A", c)
+			b := seedSubInbound(t, model.Trojan, 45211, "B", c)
+			seedAccount(t,email,tc.account,tc.accountEnd,a.Id,b.Id)
+			var used int64
+			if tc.row >= 0 {
+				seedTraffic(t,b.Id,email,gb,2*gb,tc.row,tc.rowEnd)
+				used = 3*gb
+			}
+			svc := subSvc()
+			for _, links := range []bool{false,true} {
+				_,_,tr,err := svc.smileUsage(id,"example.org",links,nil)
+				if err!=nil || tr.Total!=tc.want || tr.ExpiryTime!=tc.end || tr.Up+tr.Down!=used {
+					t.Fatalf("links=%t: %+v %v",links,tr,err)
+				}
+				p := svc.BuildPageData(id,"example.org",tr,0,nil,"","","","/")
+				if p.Expire!=tc.end/1000 || (p.Total=="∞")!=(tc.want==0) || (tc.want>0 && p.Remained=="") {
+					t.Fatalf("unexpected page: %+v",p)
+				}
+			}
+		})
 	}
 }
 

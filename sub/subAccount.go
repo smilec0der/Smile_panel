@@ -114,10 +114,8 @@ func (sc *subScope) account(email string) *model.Account {
 	return account
 }
 
-// traffic is the account-wide view of one identity: quota and expiry from the
-// ACCOUNT (one value, however many inbounds serve it) and usage from its single
-// client_traffics row. ok is false when the email has no account, and the caller
-// then keeps reading the inbound's own preloaded row.
+// A traffic row belongs to an identity, even when its owning inbound is
+// disabled or the accounts backfill has not yet been marked complete.
 func (sc *subScope) traffic(email string) (xray.ClientTraffic, bool) {
 	if sc == nil {
 		return xray.ClientTraffic{}, false
@@ -127,30 +125,29 @@ func (sc *subScope) traffic(email string) (xray.ClientTraffic, bool) {
 		return cached.traffic, cached.ok
 	}
 
-	account := sc.account(email)
-	if account == nil {
-		sc.traffics[key] = identityTraffic{}
+	if key == "" {
 		return xray.ClientTraffic{}, false
 	}
-
+	account := sc.account(email)
 	row, counted := accountTrafficRow(key)
-	if !counted {
-		// Never counted: no traffic row exists yet. Usage is zero and the enable
-		// flag is the account's own, so a brand-new but disabled account still shows
-		// its ⛔️N/A marker instead of looking like a working node.
-		row = xray.ClientTraffic{Enable: account.Enable}
-	} else {
-		// Both flags matter and they legitimately disagree for a while: the account
-		// carries the operator's intent while the traffic row is what the
-		// enforcement job flipped when the quota ran out. Either being false means
-		// the account cannot be used right now.
-		row.Enable = row.Enable && account.Enable
+	if account != nil {
+		if !counted {
+			row.Enable = account.Enable
+		} else {
+			row.Enable = row.Enable && account.Enable
+		}
+		// An empty projection must not erase a limit still enforced by the
+		// traffic service. A started timer supersedes a pending duration.
+		if account.TotalGB > 0 {
+			row.Total = account.TotalGB
+		}
+		if account.ExpiryTime > 0 || (account.ExpiryTime < 0 && row.ExpiryTime <= 0) {
+			row.ExpiryTime = account.ExpiryTime
+		}
 	}
-	row.Total = account.TotalGB
-	row.ExpiryTime = account.ExpiryTime
-
-	sc.traffics[key] = identityTraffic{traffic: row, ok: true}
-	return row, true
+	ok := counted || account != nil
+	sc.traffics[key] = identityTraffic{traffic: row, ok: ok}
+	return row, ok
 }
 
 // accountTrafficRow reads the ONE client_traffics row an identity has.
@@ -232,9 +229,8 @@ func (sc *subScope) uniqueName(name string, inbound *model.Inbound, separator st
 //   - upload and download add up;
 //   - total adds up UNLESS some entry is unlimited (0), which makes the whole
 //     subscription unlimited;
-//   - expiry survives only if every entry agrees on it, and only if it is a real
-//     expiry: a negative value encodes a not-yet-started account and has always
-//     been reported here as "no expiry".
+//   - expiry survives only if every entry agrees on it, including negative
+//     durations. Only the wire headers omit not-yet-started timers.
 //
 // The rules are order independent (total collapses to 0 the moment any entry is 0
 // and never recovers; expiry collapses the moment any entry disagrees), which is
@@ -251,9 +247,7 @@ func (f *quotaFold) add(t xray.ClientTraffic) {
 		f.traffic.Up = t.Up
 		f.traffic.Down = t.Down
 		f.traffic.Total = t.Total
-		if t.ExpiryTime > 0 {
-			f.traffic.ExpiryTime = t.ExpiryTime
-		}
+		f.traffic.ExpiryTime = t.ExpiryTime
 		return
 	}
 	f.traffic.Up += t.Up

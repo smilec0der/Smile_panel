@@ -67,7 +67,7 @@ func (s *SubClashService) GetClash(subId string, host string) (string, string, e
 		}
 		for _, client := range clients {
 			if client.Enable && client.SubID == subId {
-				ct, accountBacked, _ := s.SubService.resolveTraffic(inbound, client.Email)
+				ct, accountBacked := s.SubService.memberUsage(inbound, client)
 				usage.add(client.Email, ct, accountBacked)
 				proxies = append(proxies, s.getProxies(inbound, client, host)...)
 			}
@@ -105,7 +105,7 @@ func (s *SubClashService) GetClash(subId string, host string) (string, string, e
 		return "", "", err
 	}
 
-	header := fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", traffic.Up, traffic.Down, traffic.Total, traffic.ExpiryTime/1000)
+	header := fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", traffic.Up, traffic.Down, traffic.Total, max(int64(0), traffic.ExpiryTime/1000))
 	return string(finalYAML), header, nil
 }
 

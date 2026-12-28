@@ -203,7 +203,7 @@ footer a{color:#ffd2af}
 <aside><div>مصرف کل<b>{{ .used }}</b></div><div>دانلود<b>{{ .download }}</b></div><div>آپلود<b>{{ .upload }}</b></div></aside>
 <p>آخرین فعالیت‌ <time id="seen">ثبت نشده</time><br>وضعیت آنلاین بر اساس تبادل داده در ۹۰ ثانیهٔ اخیر است.</p>
 
-{{ if .expire }}<p id="expiry" data-exp="{{ .expire }}"></p>{{ end }}
+<p id="expiry" data-exp="{{ .expire }}" aria-live="polite"></p>
 </article>
 {{ if .v2 }}
 <article class="v2-panel">
@@ -265,9 +265,11 @@ document.querySelectorAll('.file').forEach(a=>{
 });
 
 const exp=document.querySelector('#expiry');
-if(exp){
- const seconds=Number(exp.dataset.exp);
- exp.textContent=seconds<0?'اعتبار از اولین اتصال':Math.max(0,Math.ceil((seconds*1000-Number("{{ .serverNow }}"))/86400000))+' روز باقی‌مانده';
+function showExpiry(seconds,now){
+ if(!Number.isFinite(seconds)||!Number.isFinite(now))return;
+ const left=seconds<0?-seconds:seconds-now/1000;
+ const duration=left>=86400?Math.ceil(left/86400)+' روز':left>=3600?Math.ceil(left/3600)+' ساعت':Math.ceil(left/60)+' دقیقه';
+ exp.textContent=seconds===0?'اعتبار زمانی نامحدود':seconds<0?duration+' اعتبار از اولین اتصال':left<=0?'اعتبار تمام شده':duration+' باقی‌مانده';
 }
 document.querySelectorAll('.v2-panel .cred').forEach(card=>{
  const field=card.querySelector('textarea');
@@ -296,6 +298,7 @@ document.querySelectorAll('.cred button,#copyFeed').forEach(btn=>btn.onclick=asy
 });
 function updateStats(data){
  const {totalByte:total,usedByte:used,last,now}=data;
+ showExpiry(Number(data.expire??exp.dataset.exp),now);
  const pct=total>0?Math.max(0,Math.min(100,100*(1-used/total))):100;
  const dial=document.querySelector('#dial');
  dial.style.setProperty('--level',pct+'%');

@@ -119,6 +119,22 @@ func (s *SubService) resolveTraffic(inbound *model.Inbound, email string) (traff
 	return row, false, ok
 }
 
+// Read all memberships of one identity exactly once. Old clients can have
+// limits only in settings.clients until the first traffic sample is written.
+func (s *SubService) memberUsage(inbound *model.Inbound, client model.Client) (xray.ClientTraffic, bool) {
+	row, shared, found := s.resolveTraffic(inbound, client.Email)
+	if !found {
+		row.Enable = client.Enable
+	}
+	if row.Total == 0 && client.TotalGB > 0 {
+		row.Total = client.TotalGB
+	}
+	if row.ExpiryTime == 0 || (row.ExpiryTime < 0 && client.ExpiryTime > 0) {
+		row.ExpiryTime = client.ExpiryTime
+	}
+	return row, shared || identityKey(client.Email) != ""
+}
+
 // GetSubs retrieves subscription links for a given subscription ID and host.
 func (s *SubService) GetSubs(subId string, host string) ([]string, int64, xray.ClientTraffic, error) {
 	return s.smileUsage(subId,host,true,nil)
@@ -157,15 +173,15 @@ func (s *SubService) smileUsage(subId, host string, links bool, view *smileView)
 			}
 		}
 		for _, client := range clients {
-			if client.Enable && client.SubID == subId {
+			if client.SubID == subId {
 				// Count every matching client's usage so the subscriber page shows the
 				// account's remaining traffic/days for ALL protocols, including ones with
 				// no raw link (wg-c/awg deliver via the Clash sub and gre via the page's
 				// config downloads; the credential VPNs add a connection-info line via
 				// getLink).
-				ct, accountBacked, _ := s.resolveTraffic(inbound, client.Email)
+				ct, accountBacked := s.memberUsage(inbound, client)
 				usage.add(client.Email, ct, accountBacked)
-				if !links { continue }
+				if !links || !client.Enable { continue }
 				link := s.getLink(inbound, client.Email)
 				if view != nil { view.collect(inbound,client.ID,client.Email,client.Password,host,link) }
 				if link != "" {

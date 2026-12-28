@@ -117,7 +117,7 @@ func (a *SUBController) subs(c *gin.Context) {
 		c.Header("Cache-Control","private, no-store")
 		if err != nil { c.Status(404); return }
 		p := a.subService.BuildPageData(subId,hostHeader,traffic,lastOnline,nil,"","","","/")
-		c.JSON(200,gin.H{"totalByte":p.TotalByte,"usedByte":p.DownloadByte+p.UploadByte,
+		c.JSON(200,gin.H{"expire":p.Expire,"totalByte":p.TotalByte,"usedByte":p.DownloadByte+p.UploadByte,
 			"total":p.Total,"remained":p.Remained,"used":p.Used,"up":p.Upload,"down":p.Download,
 			"last":lastOnline,"now":time.Now().UnixMilli()})
 		return
@@ -195,7 +195,7 @@ func (a *SUBController) subs(c *gin.Context) {
 				"total":        page.Total,
 				"used":         page.Used,
 				"remained":     page.Remained,
-				"expire":       page.Expire,
+				"expire":       max(int64(0), page.Expire),
 				"lastOnline":   page.LastOnline,
 				"datepicker":   page.Datepicker,
 				"downloadByte": page.DownloadByte,
