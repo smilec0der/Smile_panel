@@ -27,7 +27,11 @@ handle_post(function($a)use($cfg,$servers){
     $new=['direct'=>true,'days'=>post_int('days'),'limit'=>post_int('limit'),'rules'=>[]];
     if($new['days']<1||$new['days']>3650||$new['limit']<1||$new['limit']>100)throw new RuntimeException('بازه نامعتبر است.');
     foreach($_POST['iid']??[] as $i=>$value){
-        if(!empty($_POST['remove'][$i])||trim($value)==='')continue;
+        if(!empty($_POST['remove'][$i]))continue;
+        if(trim($value)===''){
+            if(!empty($_POST['sid'][$i])||trim($_POST['title'][$i])!==''||$i<count(array_filter($cfg['rules']??[],fn($r)=>isset($r['sid']))))throw new RuntimeException('برای هر تست یک اینباند فعال انتخاب کنید.');
+            continue;
+        }
         $sid=(int)$_POST['sid'][$i];$iid=(int)$value;$base=rtrim(trim($_POST['base'][$i]),'/');
         $gb=round((float)$_POST['gb'][$i],3);$hours=(int)$_POST['hours'][$i];$title=mb_substr(trim($_POST['title'][$i]),0,45);
         if(!in_array($sid,array_column($servers,'id'))||!$title||$iid<1||$gb<0.001||$gb>1000||$hours<1||$hours>8760||!filter_var($base,FILTER_VALIDATE_URL)||!preg_match('~^https://[^@?#]+$~D',$base))throw new RuntimeException('مشخصات تست یا نشانی ساب نامعتبر است.');
@@ -54,10 +58,13 @@ $rules=array_filter($cfg['rules']??[],fn($r)=>isset($r['sid']));
 <p>هر تست تک‌کاربره و مستقل از پلن فروش است. برای افزودن، ردیف آخر را پر و ذخیره کنید. نوع پروتکل از روی اینباند تعیین می‌شود.</p>
 <?php if(!$rules&&!empty($cfg['rules'])): ?><p>تست‌های قبلی تا اولین ذخیره فعال هستند. ذخیره، فهرست قبلی را با ردیف‌های زیر جایگزین می‌کند.</p><?php endif ?></section>
 <?php foreach([...array_values($rules),[]] as $i=>$r): ?>
-<section class="card grid"><h3 class="full"><?= $r?h(SX_PROTOCOLS[$r['proto']][0]):'افزودن تست' ?></h3>
+<section class="card grid" data-test-plan><h3 class="full"><?= $r?h(SX_PROTOCOLS[$r['proto']][0]):'افزودن تست' ?></h3>
 <label>نام تست<input name="title[<?=$i?>]" value="<?=h($r['title']??'')?>"></label>
-<label>سرور<select name="sid[<?=$i?>]"><?php foreach($servers as $s): ?><option value="<?=$s['id']?>" <?= ($r['sid']??0)==$s['id']?'selected':'' ?>><?=h($s['title'])?></option><?php endforeach ?></select></label>
-<label>شناسه اینباند<input type="number" min="1" name="iid[<?=$i?>]" value="<?=h($r['iid']??'')?>"></label>
+<label>سرور<select data-server name="sid[<?=$i?>]"><option value="">انتخاب سرور</option><?php foreach($servers as $s): ?><option value="<?=$s['id']?>" <?= ($r['sid']??0)==$s['id']?'selected':'' ?>><?=h($s['title'])?></option><?php endforeach ?></select></label>
+<div class="full">
+<label>اینباند تست<select data-inbound name="iid[<?=$i?>]" data-current="<?= (int)($r['iid']??0) ?>" style="width:100%;max-width:100%"></select></label>
+<button type="button" class="btn" data-reload>بازخوانی اینباندها</button>
+<small role="status"></small></div>
 <label>آدرس پایه ساب بدون شناسه<input name="base[<?=$i?>]" dir="ltr" placeholder="https://domain/sub" value="<?=h($r['base']??'')?>"></label>
 <label>حجم به گیگ<input type="number" min=".001" step=".001" name="gb[<?=$i?>]" value="<?=h($r['gb']??0.5)?>"></label>
 <label>اعتبار به ساعت<input type="number" min="1" name="hours[<?=$i?>]" value="<?=h($r['hours']??2)?>"></label>
@@ -69,4 +76,37 @@ $rules=array_filter($cfg['rules']??[],fn($r)=>isset($r['sid']));
 <textarea name="msg" required maxlength="2500">{hours} ساعت اکانت تست {protocol} با حجم {gb} گیگ برای شما فعال شد.</textarea>
 <button class="btn primary">پیش‌نمایش هدیه</button></form>
 <?php foreach(q('SELECT state,COUNT(*) n FROM sx_gifts GROUP BY state') as $x)echo '<p>'.h($x['state']).' · '.(int)$x['n'].'</p>'; ?></section><?php endif ?>
-</main><?php page_foot(); ?>
+</main>
+<script>
+window.addEventListener('load',()=>{
+ const cache=new Map();
+ document.querySelectorAll('[data-test-plan]').forEach(card=>{
+  const server=card.querySelector('[data-server]'),list=card.querySelector('[data-inbound]'),status=card.querySelector('[role=status]');
+  let seq=0, selected=Number(list.dataset.current);
+  async function load(refresh=false){
+   const sid=server.value,request=++seq;
+   list.replaceChildren(new Option('انتخاب اینباند',''));
+   status.textContent='';
+   if(!sid){status.textContent='ابتدا سرور را انتخاب کنید.';return;}
+   status.textContent='در حال دریافت از پنل…';
+   try{
+    if(refresh||!cache.has(sid))cache.set(sid,api('inbounds_list',{server_id:sid}));
+    const data=await cache.get(sid);
+    if(request!==seq)return;
+    if(!Array.isArray(data?.inbounds)||data.error)throw Error(data?.error||'دریافت ناموفق بود.');
+    for(const row of data.inbounds){
+     const opt=new Option([row.remark||'بدون نام',row.protocol,':'+row.port,'#'+row.id,row.enable?'فعال':'خاموش'].join(' · '),row.id);
+     opt.disabled=!row.enable;
+     list.add(opt);
+     if(row.enable&&Number(row.id)===selected)list.value=row.id;
+    }
+    status.textContent=selected&&!list.value?'اینباند قبلی در دسترس نیست. دوباره انتخاب کنید.':data.inbounds.length?data.inbounds.length+' اینباند':'اینباندی پیدا نشد.';
+   }catch(e){if(request===seq){cache.delete(sid);status.textContent=e.message||'اتصال ناموفق بود.';}}
+  }
+  server.onchange=()=>{selected=0;load()};
+  list.onchange=()=>{selected=Number(list.value);status.textContent=''};
+  card.querySelector('[data-reload]').onclick=()=>load(true);
+  load();
+ });
+});
+</script><?php page_foot(); ?>

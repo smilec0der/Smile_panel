@@ -888,14 +888,19 @@ body .gg .gc b,body .gg.big .gc b{font-weight:750;color:var(--ink);text-shadow:0
 </style>
 <style>
 body .sx-stack strong.sx-v2{background:#000 url(../assets/smile/v2mark.png) 47% 50%/176% auto no-repeat}
-body .sm-brand{padding:9px 14px;margin:0 auto 17px;position:relative;top:-3px}
+body .sm-brand>span{min-width:0;overflow-wrap:anywhere;flex:1}
+.sm-brand .trial-entry{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:5px 11px;color:white;font:inherit;font-size:13px;border-radius:16px;background:linear-gradient(120deg,#6524bc,#a13ec9 55%,#db6026);border:1px solid #ffc08680;box-shadow:0 3px 14px #9132ed55;cursor:pointer}
+.sm-brand .trial-entry:active{transform:scale(.96)}
+@media(max-width:370px){body .sm-brand{font-size:16px}body .sm-brand img{width:32px;height:32px}.sm-brand .trial-entry{padding:4px 7px;font-size:12px}}
+body .sm-brand{padding:9px 10px;margin:0 auto 17px;position:relative;top:-3px}
 body .gg .gc,body .gg.big .gc{margin-top:-11px;gap:0}
 body .tabs button{min-width:0;font-size:clamp(9px,2.7vw,12px);padding-inline:1px}
 </style></head>
 <?php $season=['christmas'=>['❄','کریسمس مبارک','🎄'],'nowruz'=>['🌷','نوروزتان پیروز','🌱'],'valentine'=>['♥','ولنتاین مبارک','💌']][$MINI_UI['theme']]??null; ?>
 <body class="<?= $season?'season':'' ?>">
 <?php if($season): ?><div class="sm-season"><i><?= $season[0] ?></i><?= $season[1] ?><i><?= $season[2] ?></i></div><?php endif ?>
-<div class="sm-brand"><img width="44" height="44" src="<?= $MINI_UI['logo']?'miniapp.php?img='.rawurlencode($MINI_UI['logo']):'../assets/smile/smile.jpg' ?>" alt=""><?= htmlspecialchars($UIname ?: 'SmileXray') ?></div>
+<div class="sm-brand"><img width="44" height="44" src="<?= $MINI_UI['logo']?'miniapp.php?img='.rawurlencode($MINI_UI['logo']):'../assets/smile/smile.jpg' ?>" alt=""><span><?= htmlspecialchars($UIname ?: 'SmileXray') ?></span>
+<button class="trial-entry" data-tab="trial" dir="rtl"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h24v6H4zM6 19v9h20v-9M16 13v15M16 13C3 13 6 1 12 7zM16 13c13 0 10-12 4-6z"/><path fill="#ffe27a" stroke="none" d="M27 1l1.5 4L32 6.5 28.5 8 27 12l-1.5-4L22 6.5 25.5 5z"/><path d="M10 21q6 6 12 0" stroke-linecap="round"/></svg>تست رایگان</button></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient>
 <linearGradient id="gOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3BE38A"/><stop offset="1" stop-color="#2FE0D0"/></linearGradient>
 <linearGradient id="gWarn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB547"/><stop offset="1" stop-color="#FF8A3D"/></linearGradient>
@@ -952,9 +957,9 @@ function paint(keep){var fn=stack[stack.length-1],v=$('#v'),y=window.scrollY;sto
   if(tg&&tg.BackButton){if(stack.length>1)tg.BackButton.show();else tg.BackButton.hide();}}
 function repaint(){paint(true);}
 if(tg&&tg.BackButton)tg.BackButton.onClick(function(){hap('sel');back();});
-function tabs(){return '<nav class="tabs">'+[['home',T('tab_home','خانه')],['svc',T('tab_svc','سرویس‌ها')],['buy',T('tab_buy','خرید')],['trial','تست'],['wal',T('tab_wal','کیف پول')],['sup',T('tab_sup','پشتیبانی')]].map(function(t){
+function tabs(){return '<nav class="tabs">'+[['home',T('tab_home','خانه')],['svc',T('tab_svc','سرویس‌ها')],['buy',T('tab_buy','خرید')],['wal',T('tab_wal','کیف پول')],['sup',T('tab_sup','پشتیبانی')]].map(function(t){
   return t[0]==='buy'?'<button class="buy'+(tab==='buy'?' on':'')+'" data-tab="buy" aria-label="خرید"><span class="dot">'+ic('buy',26,2.4)+'</span>'+T('tab_buy','خرید')+'</button>'
-  :'<button class="'+(tab===t[0]?'on':'')+'" data-tab="'+t[0]+'">'+(t[0]==='trial'?'<span style="font-size:18px">🎁</span>':ic(t[0]))+t[1]+'</button>';}).join('')+'</nav>';}
+  :'<button class="'+(tab===t[0]?'on':'')+'" data-tab="'+t[0]+'">'+ic(t[0])+t[1]+'</button>';}).join('')+'</nav>';}
 
 /* ---------- service helpers ---------- */
 function svcState(o){var days=Math.floor(o.left/86400), volLeft=o.vol>0&&o.used!=null?Math.max(0,o.vol-o.used):null;
