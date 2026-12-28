@@ -71,4 +71,5 @@ jobs:
       - run: |
           sudo systemctl is-active vpn-ui
           sudo python3 /tmp/Smile.py --panel-only | grep 'Existing panel preserved'
+          sudo python3 sales/tests/merge.py
           sudo systemctl stop vpn-ui

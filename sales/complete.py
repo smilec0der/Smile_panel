@@ -3,6 +3,7 @@ import argparse,base64,os,sys,runpy,tempfile,time,zlib,subprocess,fcntl
 from pathlib import Path
 SHOP_SOURCE=''
 PATCH_SOURCE=''
+MERGE_SOURCE=''
 def unpack(source):
     ns={'__name__':'embedded'}
     exec(compile(zlib.decompress(base64.b64decode(source)),'<Smile>','exec'),ns)
@@ -51,10 +52,21 @@ def main():
     group=parser.add_mutually_exclusive_group()
     group.add_argument('--panel-only',action='store_true')
     group.add_argument('--shop-only',action='store_true',help='Update an existing isolated shop')
+    group.add_argument('--import-xui',metavar='DB_OR_ZIP')
+    parser.add_argument('--ids',help='Comma separated source inbound IDs')
+    parser.add_argument('--apply',action='store_true')
     args=parser.parse_args()
+    if not args.import_xui and (args.apply or args.ids is not None):parser.error('Use --import-xui')
     shop,patch=unpack(SHOP_SOURCE),unpack(PATCH_SOURCE)
     check,cmd=shop['check'],shop['cmd']
     check(os.geteuid()==0 and os.uname().machine=='x86_64' and 'VERSION_CODENAME=noble' in Path('/etc/os-release').read_text() and Path('/run/systemd/system').is_dir(),'Requires Ubuntu 24.04 amd64 with systemd and sudo')
+    if args.import_xui:
+        selected={int(v) for v in args.ids.split(',')} if args.ids!=None else set()
+        with open('/run/smile-deploy.lock','a') as lock,tempfile.TemporaryDirectory() as work:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            helper=Path(work)/'auto.py'
+            shop['fetch'](shop['AUTO'],shop['PIN'],helper)
+            return unpack(MERGE_SOURCE)['transfer'](runpy.run_path(str(helper)),args.import_xui,selected,args.apply)
     if args.shop_only:
         return patch['upgrade']()
     if not args.panel_only and not sys.stdin.isatty():

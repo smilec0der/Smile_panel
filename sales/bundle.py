@@ -26,7 +26,7 @@ print('Packaged',len(manifest),'changes')
 
 if len(sys.argv)>3:
     code=(src/'complete.py').read_text()
-    for key,p in [('SHOP_SOURCE',src/'standalone.py'),('PATCH_SOURCE',Path(sys.argv[2]))]:
+    for key,p in [('SHOP_SOURCE',src/'standalone.py'),('PATCH_SOURCE',Path(sys.argv[2])),('MERGE_SOURCE',src/'xui_merge.py')]:
         value=base64.b64encode(zlib.compress(p.read_bytes().replace(b'\r\n',b'\n'),9)).decode()
         code=code.replace(key+"=''",key+"='"+value+"'")
     compile(code,'Smile.py','exec')
