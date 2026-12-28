@@ -93,6 +93,7 @@ assert 'error' in sendPurchase(1)
 assert sendPurchase(50000)['ok']
 assert 'error' in sendPurchase(50000)
 assert api('pay',invoice='service1')['state']=='have_sent'
+assert any(x.get('track')=='service1' and x['state']=='wait' for x in api('history')['list'])
 def approve(i):
     update={'update_id':i,'callback_query':{'id':str(i),'from':{'id':9,'first_name':'admin'},'data':'acceptservice1','message':{'chat':{'id':9,'type':'private'},'message_id':100,'reply_markup':{'inline_keyboard':[[{'text':'ok','callback_data':'acceptservice1'}]]}}}}
     run('curl','-sS','https://shop.example.org:88/overal-bot/t/1/bot.php','-H','X-Telegram-Bot-Api-Secret-Token: mock','-H','Content-Type: application/json','-d',json.dumps(update))
@@ -101,9 +102,13 @@ for _ in range(25):
     if db("SELECT COUNT(*) FROM orders_list WHERE userid=11")=='1':break
     time.sleep(.2)
 paid=api('pay',invoice='service1')
+assert any(x.get('track')=='service1' and x['state']=='ok' for x in api('history')['list'])
 assert paid['paid'] and paid['delivery'] and paid['delivery']['sub'].startswith('https://panel.example.org/sub/'),paid
 assert db("SELECT COUNT(*) FROM orders_list WHERE userid=11")=='1'
 assert db('SELECT wallet FROM users WHERE userid=11')=='0'
+db("SET sql_mode='';INSERT INTO pays(hash_id,user_id,type,price,state,request_date,plan_id) SELECT 'service2',11,'BUY_SUB',50000,'declined',UNIX_TIMESTAMP(),id FROM server_plans WHERE server_id=91 LIMIT 1")
+declined=api('pay',invoice='service2')
+assert declined['state']=='declined' and not declined['delivery'] and not declined['paid']
 db("DELETE FROM server_config WHERE id=91")
 
 (mock/token).write_text('mock-sub')

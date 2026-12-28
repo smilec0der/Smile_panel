@@ -260,7 +260,8 @@ if (isset($_GET['api'])) {
             $st = (string)$p['state'];
             $list[] = ['title' => $title, 'price' => (int)$p['price'], 'date' => (int)$p['request_date'], 'in' => $t === 'INCREASE_WALLET',
                 'state' => in_array($st, ['paid', 'paid_with_wallet', 'approved'], true) ? 'ok' : ($st === 'declined' ? 'no' : 'wait'),
-                'wallet' => $st === 'paid_with_wallet'];
+                'wallet' => $st === 'paid_with_wallet',
+                'track'=>($t==='BUY_SUB'&&in_array($st,['have_sent','declined','approved'],true)&&!empty($p['message_id']))?$p['hash_id']:null];
         }
         $out(['list' => $list]);
     }
@@ -1187,7 +1188,7 @@ function methodsOf(r){var m=[],disc=null;
     var t=b.t, e=(t.match(/^[^؀-ۿA-Za-z0-9]+/)||[''])[0].trim(), label=t.slice(e.length).trim()||t;
     var kind=/^(?:increaseWallet|pay)WithCartToCart/.test(b.cb||'')?'transfer':b.url?'url':/^freeTrial/.test(b.cb)?'free':/Wallet/.test(b.cb)&&!/Tron/.test(b.cb)?'wallet':'chat';
     if(b.url&&/overal\.php|opay/.test(b.url))kind='card';
-    var ik=kind==='wallet'?'pay_wallet':kind==='card'?'pay_card':kind==='url'?(/nowpay|plisio|bitpay|crypto/i.test(b.url)?'pay_crypto':'pay_online'):/Stars/i.test(b.cb||'')?'pay_stars':/Tron|Ton|WeSwap|Pm|crypto/i.test(b.cb||'')?'pay_crypto':'pay_card';
+    var ik=kind==='wallet'?'pay_wallet':kind==='card'||kind==='transfer'?'pay_card':kind==='url'?(/nowpay|plisio|bitpay|crypto/i.test(b.url)?'pay_crypto':'pay_online'):/Stars/i.test(b.cb||'')?'pay_stars':/Tron|Ton|WeSwap|Pm|crypto/i.test(b.cb||'')?'pay_crypto':'pay_card';
     label=label.replace(/\s*(مبلغ\s*)?([\d,٬]+\s*تومان|رایگان)\s*$/,'').replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});
     m.push({t:label,e:e,ik:ik,kind:kind,cb:b.cb,url:b.url});});});
   var rank={transfer:1,wallet:0,free:0,card:1,url:2,chat:3};m.sort(function(a,b){return rank[a.kind]-rank[b.kind];});
@@ -1223,7 +1224,7 @@ function optView(title,lead,r){return function(){var b=(r.messages||[]).reduce(f
   return h;};}
 function checkout(){var c=C,m=c.methods[c.sel]||c.methods[0];
   var h='<div class="bar"><button class="back glass" data-back aria-label="برگشت">'+ic('back')+'</button><div class="steps"><div class="ok">انتخاب</div><div class="ok">جزئیات</div><div class="on">پرداخت</div></div></div>'
-  +'<div class="h1">'+esc(c.title)+'</div><p class="lead">بعد از پرداخت، سرویس همین‌جا و توی ربات تحویل داده می‌شه.</p>';
+  +'<div class="h1">'+esc(c.title)+'</div><p class="lead">در پرداخت کارت به کارت، رسید را همین‌جا ارسال و نتیجه را پیگیری کنید.</p>';
   if(c.note)h+='<div class="note">'+esc(c.note)+'</div>';
   h+='<div class="rc">'+c.rows.map(function(r){return '<div class="row"><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>';}).join('')+(c.inv?'<div class="inv">'+esc(c.inv)+'</div>':'')
    +(c.base&&c.base>c.pay.price?'<div class="row off"><span>🎉 تخفیف</span><b class="num">− '+money(c.base-c.pay.price)+' تومان</b></div>':'')
@@ -1249,6 +1250,7 @@ function live(m,o){o=o||{};if(o.free)C=null;hap();var btn=$('[data-paynow]');if(
   }).catch(function(e){if(btn)btn.classList.remove('busy');fail(e);});}
 var transfer=null;
 function trackPurchase(hash){
+ W.hist=null;
  let status='رسید شما برای مدیر ارسال شد. نتیجه به‌صورت خودکار اینجا نمایش داده می‌شود.',timer,busy=false;
  const visible=()=>stack[stack.length-1]===view;
  function view(){return '<div class="res"><div class="tick wait">'+ic('wal',38)+'</div><h2>پیگیری خرید سرویس</h2><p class="lead">'+esc(status)+'</p><bdi>'+esc(hash)+'</bdi></div><button class="main" id="checkReceipt">بررسی وضعیت</button><button class="b2" data-tab="svc">سرویس‌های من</button>'}
@@ -1272,14 +1274,15 @@ function trackPurchase(hash){
 }
 function openTransfer(){
  const invoice=C.pay,hash=invoice.hash;
- if(!C.methods[C.sel].cb.endsWith(hash))return toast('فاکتور تغییر کرد. خرید را دوباره انتخاب کنید.');
+ if(!hash||C.methods[C.sel].cb!==(invoice.type==='BUY_SUB'?'payWithCartToCart':'increaseWalletWithCartToCart')+hash)return toast('فاکتور تغییر کرد. خرید را دوباره انتخاب کنید.');
  api('sxCard',{hash:hash}).then(function(data){
-  if(!C||C.pay!==invoice)return;
+  if(!C||C.pay!==invoice||stack[stack.length-1]!==checkout)return;
+  if(+invoice.price!==+data.amount)return toast('مبلغ فاکتور عوض شده است. دوباره انتخاب کنید.');
   transfer=Object.assign({hash:hash},data);
-  show(function(){return '<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h2>واریز کارت به کارت</h2></div>'+(data.purchase?'<h3>'+esc(data.title)+'</h3>':'')+''+
+  show(function(){return '<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h2>واریز کارت به کارت</h2></div>'+(data.purchase?'<h3>'+esc(data.title)+'</h3>':'')+
   '<div class="wallet"><span class="wl"><img src="../assets/smile/smilexray.png"></span><div class="lbl">SmileXray</div><button dir="ltr" class="sxnum" data-copy="'+esc(data.num.replace(/\s|-/g,''))+'">'+esc(data.num)+' '+ic('copy',16)+'</button><div>'+esc(data.holder)+'</div></div>'+
   '<div class="rc"><div class="tot"><span>مبلغ واریز</span><b>'+money(data.amount)+' تومان</b></div><p>'+money(data.amount*10)+' ریال</p></div>'+
-  '<p class="lead">مبلغ را در موبایل‌بانک واریز کنید و تصویر رسید را بفرستید. پس از تأیید مدیر، '+(data.purchase?'سرویس در همین صفحه و بخش سرویس‌ها نمایش داده می‌شود.':'کیف پول شارژ می‌شود.')+'</p><input type="file" id="sxFile" accept="image/jpeg,image/png" class="in"><button class="main" data-receipt>ارسال رسید به مدیر</button>';});
+  '<p class="lead">مبلغ را واریز و تصویر رسید (JPG یا PNG تا ۵ مگابایت) را همین‌جا ارسال کنید. پس از تأیید مدیر، '+(data.purchase?'سرویس در همین صفحه و بخش سرویس‌ها نمایش داده می‌شود.':'کیف پول شارژ می‌شود.')+'</p><input type="file" id="sxFile" accept="image/jpeg,image/png" class="in"><button class="main" data-receipt>ارسال رسید به مدیر</button>';});
  }).catch(fail);
 }
 function payNow(){var m=C.methods[C.sel];if(!m)return;
@@ -1324,7 +1327,7 @@ V.wal=function(){var d=D,mn=d.minCharge||0,mx=d.maxCharge||0;
   else{h+='<div class="fbar">'+[['all','همه'],['in','واریز'],['out','خرید']].map(function(x){return '<button class="glass'+(W.f===x[0]?' on':'')+'" data-wf="'+x[0]+'">'+x[1]+'</button>';}).join('')+'</div>';
     var L=W.hist.filter(function(x){return W.f==='all'||(W.f==='in'?x.in:!x.in);}),g='',cur='';
     L.forEach(function(x){var dl=dayLabel(x.date);if(dl!==cur){if(cur)g+='</div>';g+='<div class="hgrp">'+dl+'</div><div class="hist glass">';cur=dl;}
-      g+='<div class="hrow"><span class="ico">'+(x.in?IC('charge','💰'):x.title.indexOf('تمدید')>=0?IC('renew','♻️'):x.title.indexOf('حجم')>=0?IC('volume','🔋'):x.title.indexOf('زمان')>=0?IC('day','⏰'):IC('buy','🛍'))+'</span><div><b>'+esc(x.title)+'</b><small>'+new Date(x.date*1000).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})+(x.wallet?' · از کیف پول':'')+'</small></div>'
+      g+='<div class="hrow"><span class="ico">'+(x.in?IC('charge','💰'):x.title.indexOf('تمدید')>=0?IC('renew','♻️'):x.title.indexOf('حجم')>=0?IC('volume','🔋'):x.title.indexOf('زمان')>=0?IC('day','⏰'):IC('buy','🛍'))+'</span><div><b>'+esc(x.title)+'</b><small>'+new Date(x.date*1000).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'})+(x.wallet?' · از کیف پول':'')+'</small>'+(x.track?'<button class="b2" data-track="'+esc(x.track)+'">پیگیری خرید</button>':'')+'</div>'
       +'<div class="amt num'+(x.in&&x.state==='ok'?' in':'')+'">'+(x.in?'+':'−')+money(x.price)+'<small style="color:'+(x.state==='ok'?'var(--ok)':x.state==='no'?'var(--bad)':'var(--warn)')+'">'+(x.state==='ok'?'موفق':x.state==='no'?'رد شد':'در انتظار')+'</small></div></div>';});
     h+=(g?g+'</div>':'<p class="lead" style="text-align:center;padding:20px">چیزی نیست.</p>');}
   return h;};
@@ -1353,13 +1356,14 @@ function goTab(t){hap('sel');if(t==='trial'){home(t);api('trials').then(r=>{TR=r
 function copy(v){(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){hap('success');toast('کپی شد ✅');},function(){prompt('کپی کن:',v);});}
 function on(sel,fn){document.querySelectorAll(sel).forEach(function(el){el.onclick=function(e){e.stopPropagation();fn(el,e);};});}
 function bind(){
+  on('[data-track]',el=>trackPurchase(el.dataset.track));
   on('[data-receipt]',function(el){
     const file=$('#sxFile').files[0];
     if(!file||file.size>5000000)return toast('تصویر رسید تا ۵ مگابایت انتخاب کنید');
     if(el.disabled)return;el.disabled=true;
     const sent=transfer;
     api('sxReceipt',{receipt:file,hash:sent.hash,num:sent.num,amount:sent.amount}).then(function(){
-      if(sent.purchase){hap('success');C=null;stack=[];trackPurchase(sent.hash);return;}
+      if(sent.purchase){hap('success');if(transfer!==sent||!el.isConnected)return;C=null;W.hist=null;stack=[V[tab]];trackPurchase(sent.hash);return;}
       hap('success');C=null;stack=[];show(result('wait','رسید ارسال شد','پس از تأیید مدیر، مبلغ به کیف پول اضافه می‌شود.',false));
       load().catch(fail);
     }).catch(function(e){el.disabled=false;fail(e)});
