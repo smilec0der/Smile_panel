@@ -24,7 +24,7 @@ jobs:
           echo '127.0.0.1 shop.example.org' >> /etc/hosts
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=shop.example.org' -addext 'subjectAltName=DNS:shop.example.org' -keyout /tmp/key -out /usr/local/share/ca-certificates/shop.crt
           update-ca-certificates
-          printf '%s\n' '#!/bin/sh' 'case "$1" in' 'enable) if [ "$3" = smile-shop.service ]; then (sleep 3; /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k start) >/tmp/shop-start.log 2>&1 & fi;;' 'restart) /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k stop; sleep 1; /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k start;;' 'is-failed) exit 1;;' 'is-active) test -f /run/smile-shop/httpd.pid;;' 'esac' >/usr/local/bin/systemctl
+          printf '%s\n' '#!/bin/sh' 'case "$1" in' 'enable) if [ "$3" = smile-shop.service ]; then (sleep 3; /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k start) >/tmp/shop-start.log 2>&1 & fi;;' 'reload) /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k graceful;;' 'restart) /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k stop; sleep 1; /usr/sbin/apache2 -f /etc/smile-shop/apache.conf -k start;;' 'is-failed) exit 1;;' 'is-active) test -f /run/smile-shop/httpd.pid;;' 'esac' >/usr/local/bin/systemctl
           chmod +x /usr/local/bin/systemctl
           python3 - <<'PY'
           import sys,shutil

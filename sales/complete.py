@@ -55,7 +55,9 @@ def main():
     group.add_argument('--import-xui',metavar='DB_OR_ZIP')
     parser.add_argument('--ids',help='Comma separated source inbound IDs')
     parser.add_argument('--apply',action='store_true')
+    parser.add_argument('--random-path',action='store_true',help='Rotate the existing shop path and sync Telegram')
     args=parser.parse_args()
+    if args.random_path and not (args.upgrade or args.shop_only):parser.error('Use --upgrade or --shop-only with --random-path')
     if not args.import_xui and (args.apply or args.ids is not None):parser.error('Use --import-xui')
     shop,patch=unpack(SHOP_SOURCE),unpack(PATCH_SOURCE)
     check,cmd=shop['check'],shop['cmd']
@@ -69,15 +71,18 @@ def main():
     cli=Path('/usr/bin/smile-panel')
     if not args.shop_only and os.path.lexists(cli):
         check(not cli.is_symlink() and cli.is_file() and shop['safe'](cli) and b'VPNUI_BIN' in cli.read_bytes(),'Unexpected smile-panel command')
+    def update_store():
+        patch['upgrade']()
+        if args.random_path:cmd('python3','-I',shop['ROOT']/'manage.py','--random-path')
     if args.upgrade:
         with open('/run/smile-deploy.lock','a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             unpack(PANEL_SOURCE)['main']()
-        if (shop['ROOT']/'.activated').is_file():patch['upgrade']()
+        if (shop['ROOT']/'.activated').is_file():update_store()
         elif shop['ROOT'].exists():print('Unrecognized or unfinished shop preserved. Check its status.')
         return
     if args.shop_only:
-        return patch['upgrade']()
+        return update_store()
     if not args.panel_only and not sys.stdin.isatty():
         fd=os.open('/dev/tty',os.O_RDWR)
         os.dup2(fd,0)

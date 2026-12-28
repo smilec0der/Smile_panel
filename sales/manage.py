@@ -34,9 +34,9 @@ def channel():
     public(C/'channel',name)
     Path('/var/lib/smile-shop/restored-channel').unlink(missing_ok=True)
     print('Channel updated. Additional channel locks in the shop still apply.')
-def network():
+def network(rotate=False):
     old=json.loads((C/'shop.json').read_text())
-    def ask(key,current):return input(f'{key} [{current}]: ').strip() or current
+    def ask(key,current):return current if rotate else input(f'{key} [{current}]: ').strip() or current
     host=ask('DNS name',old['host']).lower()
     if not re.fullmatch(r'(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z]{2,63}',host) or len(host)>253:raise ValueError('Invalid DNS name')
     socket.getaddrinfo(host,443)
@@ -46,7 +46,7 @@ def network():
         with socket.socket() as sock:sock.bind(('',port))
     pathfile=C/'basepath'
     current=pathfile.read_text().strip() if pathfile.exists() else 'overal-bot'
-    path=ask('Base path (type random to generate)',current).strip('/')
+    path='random' if rotate else ask('Base path (type random to generate)',current).strip('/')
     if path=='random':
         import secrets
         path='x-'+secrets.token_hex(8)
@@ -56,13 +56,14 @@ def network():
     cert=ask('Fullchain PEM',old['cert'] if host==old['host'] else '/etc/letsencrypt/live/'+host+'/fullchain.pem')
     key=ask('Key PEM',old['key'] if host==old['host'] else '/etc/letsencrypt/live/'+host+'/privkey.pem')
     if not all(Path(x).is_absolute() for x in (cert,key)):raise ValueError('Use absolute paths')
-    if input('Apply and resync Telegram for '+base+'? [y/N] ').lower()!='y':return
+    if not rotate and input('Apply and resync Telegram for '+base+'? [y/N] ').lower()!='y':return
     spec=importlib.util.spec_from_file_location('tls',R/'tls.py')
     tls=importlib.util.module_from_spec(spec);spec.loader.exec_module(tls)
     lock=open('/run/smile-tls.lock','a');fcntl.flock(lock,fcntl.LOCK_EX)
     previous=tls.T.joinpath('active').resolve(strict=True)
-    folder=Path(tempfile.mkdtemp(dir=tls.T))
-    tls.validate(folder,host,Path(cert).read_bytes(),Path(key).read_bytes())
+    if not rotate:
+        folder=Path(tempfile.mkdtemp(dir=tls.T))
+        tls.validate(folder,host,Path(cert).read_bytes(),Path(key).read_bytes())
     config=C/'config.php'
     value,count=re.subn(r"('base_url'\s*=>\s*)'[^']+'",lambda m:m[1]+"'"+base+"'",config.read_text())
     if count!=1:raise ValueError('Unknown config format')
@@ -97,9 +98,10 @@ def network():
     try:
         for p,v in files.items():
             (public if p in (config,pathfile) else atomic)(p,v)
-        source.unlink(missing_ok=True)
-        manual.unlink(missing_ok=True)
-        tls.link(folder)
+        if not rotate:
+            source.unlink(missing_ok=True)
+            manual.unlink(missing_ok=True)
+            tls.link(folder)
         run('/usr/sbin/apache2','-f',C/'apache.conf','-t')
         run('systemctl','restart','smile-shop')
         run('curl','-q','--noproxy','*','-fsS','--retry','8','--retry-connrefused','--retry-delay','1','--max-time','10','--resolve',f'{host}:{port}:127.0.0.1','-o','/dev/null',base+'panel/login.php')
@@ -119,6 +121,9 @@ if __name__=='__main__':
     os.umask(0o077)
     os.environ.pop('OVERAL_CONFIG',None)
     lock=open('/run/smile-deploy.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    if sys.argv[1:]==['--random-path']:
+        network(True)
+        sys.exit(0)
     while True:
         print('\nSmileXray · Telegram\n1  Status and URLs\n2  Domain, port, path and TLS certificate\n3  Refresh webhook and Mini App menu\n4  Change shop login and password\n5  Required channel\n6  Restart shop\n0  Back')
         a=input('> ').strip()

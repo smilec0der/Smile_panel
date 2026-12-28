@@ -220,3 +220,13 @@ assert 'SmileXray' in run('curl','-fsS','https://shop.example.org:8443/shoptest/
 
 caption=run('php','-r',"""require 'settings/ov_delivery.php';function ov_mv($id,$v){return $v;}$botUrl='https://shop.example.org:8443/shoptest/t/1/';$url='https://example.org/sub/example';$GLOBALS['smile_names'][$url]='WireGuard';echo ov_config_caption('wg-c','Example',10,30,$url,'','sanaei','exampletoken');""")
 assert 'https://example.org/sub/example' in caption and 'subLink.php' not in caption and 'Smile Panel' not in caption
+
+db("UPDATE smile_sales SET url=CONCAT('https://shop.example.org:8443/overal-bot/mock/',sub_id)")
+run('python3','-I','/opt/smile-shop/manage.py','--random-path')
+base=Path('/etc/smile-shop/basepath').read_text().strip()
+assert base.startswith('x-') and len(base)==18
+origin='https://shop.example.org:8443/'
+assert 'password' in run('curl','-fsS',origin+base+'/panel/login.php')
+assert 'SmileXray' in run('curl','-fsS',origin+base+'/t/1/settings/miniapp.php')
+for prefix in ('s/','shoptest/t/1/s/'):
+    assert 'expire=3000' in run('curl','-ifsS',origin+prefix+token)
