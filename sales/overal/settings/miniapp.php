@@ -1009,13 +1009,13 @@ function ring(t,v,st){var c=2*Math.PI*50,c2=2*Math.PI*37;
   return '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="8"/><circle class="ar" cx="60" cy="60" r="50" fill="none" stroke="'+GR[st]+'" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+(c*t)+' '+c+'"/>'
   +'<circle cx="60" cy="60" r="37" fill="none" stroke="var(--line)" stroke-width="5"/><circle class="ar" cx="60" cy="60" r="37" fill="none" stroke="url(#gr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+(c2*v)+' '+c2+'"/></svg>';}
 function center(o,s){if(!o.expire)return '<b>∞</b><br><small>بدون محدودیت</small>';
-  if(o.left>0&&s.days<1)return '<b class="num">'+fa(Math.max(1,Math.floor(o.left/3600)))+'</b><br><small>ساعت مانده</small>';
+  if(o.left>0&&o.left<3600)return [fa(Math.ceil(o.left/60)),'دقیقه مانده'];if(o.left>0&&s.days<1)return '<b class="num">'+fa(Math.max(1,Math.ceil(o.left/3600)))+'</b><br><small>ساعت مانده</small>';
   return '<b class="num">'+fa(Math.max(0,s.days))+'</b><br><small>روز مانده</small>';}
 /* v75: semicircle gauge (days / volume), used by the service cards and the service page */
 function arc(f,st,cls){f=Math.max(0,Math.min(1,f));
   return '<svg class="arc '+(cls||'')+'" viewBox="0 0 120 68" aria-hidden="true"><path d="M10 62a50 50 0 0 1 100 0" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/>'
   +(f>.004?'<path class="ar" d="M10 62a50 50 0 0 1 100 0" fill="none" stroke="'+(GR[st]||'url(#gr)')+'" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="'+(f*100).toFixed(1)+' 101"/>':'')+'</svg>';}
-function gDays(o,s){if(!o.expire)return ['∞','بدون محدودیت زمان'];if(o.left>0&&s.days<1)return [fa(Math.max(1,Math.floor(o.left/3600))),'ساعت مانده'];return [fa(Math.max(0,s.days)),'روز مانده'];}
+function gDays(o,s){if(!o.expire)return ['∞','بدون محدودیت زمان'];if(o.left>0&&o.left<3600)return [fa(Math.ceil(o.left/60)),'دقیقه مانده'];if(o.left>0&&s.days<1)return [fa(Math.max(1,Math.ceil(o.left/3600))),'ساعت مانده'];return [fa(Math.max(0,s.days)),'روز مانده'];}
 function gVol(o,s){if(s.volLeft!=null)return [gb(s.volLeft),'گیگ مانده'];if(o.vol>0)return [gb(o.vol),'گیگ حجم'];return ['∞','حجم نامحدود'];}
 function fdate(ts){return new Date(ts*1000).toLocaleDateString('fa-IR',{day:'numeric',month:'long'});}
 function card(o){var s=svcState(o),gd=gDays(o,s),gv=gVol(o,s);
@@ -1098,15 +1098,15 @@ function svcView(id,qr){return function(){DT.id=id;var o=D.orders.filter(functio
    +'<div class="gg big">'+arc(s.vf,s.volLeft!=null&&s.vf<.1?'warn':'vol')+'<div class="gc"><b class="num">'+gv[0]+'</b><small>'+gv[1]+'</small></div></div></div>'
    +(o.vol>0&&o.used!=null?'<div class="ub"><span>مصرف شده <b class="num">'+gb(o.used)+'</b> از <b class="num">'+gb(o.vol)+'</b> گیگ</span><div class="meter"><i style="width:'+Math.min(100,Math.round(o.used/o.vol*100))+'%"></i></div></div>':'')+'</div>';
   var rows=[['وضعیت','<span class="pill '+s.st+'"><i></i>'+(o.test?'تست · ':'')+(o.grant?'فعال':STL[s.st])+'</span>'],['لوکیشن',esc(o.server||'—')],['پلن',esc(o.plan||'—')],
-    ['تاریخ خرید',o.date?new Date(o.date*1000).toLocaleDateString('fa-IR',{day:'numeric',month:'long',year:'numeric'}):'—'],
+    [o.grant?'تاریخ فعال‌سازی':'تاریخ خرید',o.date?new Date(o.date*1000).toLocaleDateString('fa-IR',{day:'numeric',month:'long',year:'numeric'}):'—'],
     ['تاریخ پایان',o.expire?new Date(o.expire*1000).toLocaleDateString('fa-IR',{day:'numeric',month:'long',year:'numeric'}):'بدون محدودیت'],
     ['حجم کل',o.vol>0?'<span class="num">'+gb(o.vol)+'</span> گیگ':'نامحدود']];
   if(o.links&&o.links.length)rows.push(['کانفیگ‌ها','<span class="num">'+fa(o.links.length)+'</span> کانفیگ']);
   h+='<div class="info glass">'+rows.map(function(r){return '<div class="ir"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('')+'</div>';
   h+='<div class="acts6">'
-   +'<button class="glass" data-renew="'+o.id+'"><span class="ico">'+IC('renew','♻️')+'</span>'+T('b_renew','تمدید')+'</button>'
+   +(o.grant?'':'<button class="glass" data-renew="'+o.id+'"><span class="ico">'+IC('renew','♻️')+'</span>'+T('b_renew','تمدید')+'</button>'
    +'<button class="glass" data-vol="'+o.id+'"><span class="ico">'+IC('volume','🔋')+'</span>'+T('b_vol','افزایش حجم')+'</button>'
-   +'<button class="glass" data-day="'+o.id+'"><span class="ico">'+IC('day','⏰')+'</span>'+T('b_day','افزایش زمان')+'</button>'
+   +'<button class="glass" data-day="'+o.id+'"><span class="ico">'+IC('day','⏰')+'</span>'+T('b_day','افزایش زمان')+'</button>')
     +(o.sub?'<button class="glass" data-copy="'+esc(o.sub)+'"><span class="ico">🔗</span>'+T('b_sub','کپی لینک ساب')+'</button>':'')
    +(o.qr?'<button class="glass" data-dt="con" data-jump><span class="ico">'+ic('qr',20)+'</span>'+T('b_qr','QR کد')+'</button>':'')
    +(o.happ?'<button class="glass" data-open="'+esc(o.happ)+'"><span class="ico">🍏</span>افزودن به Happ</button>':'')

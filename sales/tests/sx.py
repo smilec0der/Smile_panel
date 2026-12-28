@@ -68,6 +68,7 @@ os.chdir('/opt/smile-shop/www/overal-bot')
 run('php',testpath)
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('trials')['trialLinks'])==1
+assert any(o.get('grant') and o['on'] and o['sub'] and o['left']>0 for o in api('home')['orders'])
 token=db("SELECT sub_id FROM smile_sales WHERE ready=1 ORDER BY sub_id LIMIT 1")
 mock=Path('mock')
 mock.mkdir(mode=0o755)

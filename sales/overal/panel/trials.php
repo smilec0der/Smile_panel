@@ -82,7 +82,7 @@ $rules=array_filter($cfg['rules']??[],fn($r)=>isset($r['sid']));
 <main class="wrap">
 <?php if($p=$_SESSION['sxGift']??null): ?>
 <section class="card"><h3>تأیید هدیه برای <?= (int)qv("SELECT COUNT(*) FROM users WHERE userid>0 AND COALESCE(step,'')<>'banned'") ?> کاربر</h3>
-<p><?= h($p['rule']['title']) ?> · <?= h($p['rule']['gb']) ?> گیگ · <?= h($p['rule']['hours']) ?> ساعت</p><pre style="white-space:pre-wrap"><?= h($p['msg']) ?></pre>
+<p><?= h($p['rule']['title']) ?> · سرور <?= (int)$p['rule']['sid'] ?> · اینباند <?= h($p['rule']['ids']??$p['rule']['iid']) ?> · <?= h($p['rule']['gb']) ?> گیگ · <?= h($p['rule']['hours']) ?> ساعت</p><pre style="white-space:pre-wrap"><?= h($p['msg']) ?></pre>
 <p>برای هر نفر یک حساب جدا ساخته می‌شود و لینک شخصی به پیام اضافه می‌شود. قبل از تأیید ظرفیت سرور را بررسی کنید.</p>
 <form method="post"><?=csrf_field()?><input type="hidden" name="batch" value="<?=h($p['batch'])?>"><button class="btn primary" name="action" value="send">تأیید ساخت و ارسال برای همه</button><button class="btn" name="action" value="cancel">لغو</button></form></section>
 <?php endif ?>
@@ -91,7 +91,7 @@ $rules=array_filter($cfg['rules']??[],fn($r)=>isset($r['sid']));
 <p>هر تست تک‌کاربره و مستقل از پلن فروش است. برای افزودن، ردیف آخر را پر و ذخیره کنید. نوع پروتکل از روی اینباند تعیین می‌شود.</p>
 <?php if(!$rules&&!empty($cfg['rules'])): ?><p>تست‌های قبلی تا اولین ذخیره فعال هستند. ذخیره، فهرست قبلی را با ردیف‌های زیر جایگزین می‌کند.</p><?php endif ?></section>
 <?php foreach([...array_values($rules),[]] as $i=>$r): ?>
-<section class="card grid" data-test-plan><h3 class="full"><?= $r?h(SX_PROTOCOLS[$r['proto']][0]):'افزودن تست' ?></h3>
+<section class="card grid" data-test-plan><h3 class="full"><?= $r?h(implode(' + ',array_column(sxProtocols($r['type']),0))):'افزودن تست' ?></h3>
 <label>نام تست<input name="title[<?=$i?>]" value="<?=h($r['title']??'')?>"></label>
 <label>سرور<select data-server name="sid[<?=$i?>]"><option value="">انتخاب سرور</option><?php foreach($servers as $s): ?><option value="<?=$s['id']?>" <?= ($r['sid']??0)==$s['id']?'selected':'' ?>><?=h($s['title'])?></option><?php endforeach ?></select></label>
 <input type="hidden" data-inbound name="iid[<?=$i?>]" value="<?=h($r['ids']??$r['iid']??'')?>">
@@ -111,7 +111,7 @@ $rules=array_filter($cfg['rules']??[],fn($r)=>isset($r['sid']));
 <label>حجم مشترک به گیگ<input name="giftGb" type="number" min=".001" step=".001" value="1" required></label>
 <input type="hidden" data-inbound name="giftIds"><?php sxPicker() ?>
 <label data-vision hidden><input type="checkbox" name="giftVision"> VLESS Vision</label>
-<textarea name="msg" required maxlength="2500">{hours} ساعت اکانت تست {protocol} با حجم {gb} گیگ برای شما فعال شد.</textarea>
+<textarea class="full" rows="4" name="msg" required maxlength="2500">{hours} ساعت اکانت تست {protocol} با حجم {gb} گیگ برای شما فعال شد.</textarea>
 <button class="btn primary">پیش‌نمایش هدیه</button></form>
 <?php if(setting_get('sx_gifts_enabled','')||!empty($cfg['direct']))foreach(q('SELECT state,COUNT(*) n FROM sx_gifts GROUP BY state') as $x)echo '<p>'.h($x['state']).' · '.(int)$x['n'].'</p>'; ?></section>
 </main>

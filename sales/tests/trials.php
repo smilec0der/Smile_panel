@@ -44,3 +44,10 @@ ov_q("INSERT INTO sx_gifts(batch,uid,rule,message) VALUES ('test',11,?,'hello')"
 sxGiftBatch('mock');sxGiftBatch('mock');
 if($calls!==1||count($clients)!==3)exit(12);
 ov_q("DELETE FROM sx_gifts WHERE batch='test'");
+
+$backup=ov_json_setting('sx_trials');
+$r['ids']='1';
+$r['hours']=2;
+ov_setting_put('sx_trials',json_encode(['direct'=>true,'days'=>30,'limit'=>1,'rules'=>['new'=>$r]]));
+if(!sxClaim('12','new')||count($clients)!==4)exit(13);
+ov_setting_put('sx_trials',json_encode($backup));
