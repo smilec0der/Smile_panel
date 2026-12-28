@@ -238,10 +238,15 @@ if (isset($_GET['api'])) {
     }
 
     if ($act === 'pay') {
-        $p = ov_q("SELECT hash_id, price, type, state FROM pays WHERE user_id=? AND hash_id=?", 'ss', $uid, (string)($_POST['hash'] ?? ''));
+        $p = ov_q("SELECT id,hash_id, price, type, state FROM pays WHERE user_id=? AND BINARY hash_id=?", 'ss', $uid, (string)($_POST['hash'] ?? ''));
         if (!$p) $out(['error' => 'پرداخت پیدا نشد.'], 404);
         $last = ov_q("SELECT id FROM orders_list WHERE userid=? ORDER BY id DESC LIMIT 1", 's', $uid);
-        $out(['hash' => $p[0]['hash_id'], 'price' => (int)$p[0]['price'], 'type' => $p[0]['type'], 'state' => $p[0]['state'],
+        $delivery=null;
+        if($p[0]['type']==='BUY_SUB'&&$p[0]['state']==='approved'){
+            $o=ov_q("SELECT token,remark FROM orders_list WHERE userid=? AND transid=? AND status=1 LIMIT 1",'ss',$uid,'sxpay:'.$p[0]['id'])[0]??null;
+            if($o)$delivery=['remark'=>$o['remark'],'sub'=>smile_link_by_token($o['token']),'server'=>'SmileXray'];
+        }
+        $out(['delivery'=>$delivery,'hash' => $p[0]['hash_id'], 'price' => (int)$p[0]['price'], 'type' => $p[0]['type'], 'state' => $p[0]['state'],
               'paid' => in_array($p[0]['state'], ['paid', 'paid_with_wallet', 'approved'], true), 'lastOrder' => (int)($last[0]['id'] ?? 0),
               'wallet' => (int)(ov_q("SELECT wallet FROM users WHERE userid=?", 's', $uid)[0]['wallet'] ?? 0)]);
     }
@@ -1180,7 +1185,7 @@ function methodsOf(r){var m=[],disc=null;
   (r.messages||[]).forEach(function(msg){(msg.buttons||[]).forEach(function(b){
     if(b.cb&&/^haveDiscount/.test(b.cb)){disc=b.cb;return;}
     var t=b.t, e=(t.match(/^[^؀-ۿA-Za-z0-9]+/)||[''])[0].trim(), label=t.slice(e.length).trim()||t;
-    var kind=/^increaseWalletWithCartToCart/.test(b.cb||'')?'transfer':b.url?'url':/^freeTrial/.test(b.cb)?'free':/Wallet/.test(b.cb)&&!/Tron/.test(b.cb)?'wallet':'chat';
+    var kind=/^(?:increaseWallet|pay)WithCartToCart/.test(b.cb||'')?'transfer':b.url?'url':/^freeTrial/.test(b.cb)?'free':/Wallet/.test(b.cb)&&!/Tron/.test(b.cb)?'wallet':'chat';
     if(b.url&&/overal\.php|opay/.test(b.url))kind='card';
     var ik=kind==='wallet'?'pay_wallet':kind==='card'?'pay_card':kind==='url'?(/nowpay|plisio|bitpay|crypto/i.test(b.url)?'pay_crypto':'pay_online'):/Stars/i.test(b.cb||'')?'pay_stars':/Tron|Ton|WeSwap|Pm|crypto/i.test(b.cb||'')?'pay_crypto':'pay_card';
     label=label.replace(/\s*(مبلغ\s*)?([\d,٬]+\s*تومان|رایگان)\s*$/,'').replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});
@@ -1243,14 +1248,38 @@ function live(m,o){o=o||{};if(o.free)C=null;hap();var btn=$('[data-paynow]');if(
         else{if(btn)btn.classList.remove('busy');hap('error');toast(say[0]||'انجام نشد.');}});});
   }).catch(function(e){if(btn)btn.classList.remove('busy');fail(e);});}
 var transfer=null;
+function trackPurchase(hash){
+ let status='رسید شما برای مدیر ارسال شد. نتیجه به‌صورت خودکار اینجا نمایش داده می‌شود.',timer,busy=false;
+ const visible=()=>stack[stack.length-1]===view;
+ function view(){return '<div class="res"><div class="tick wait">'+ic('wal',38)+'</div><h2>پیگیری خرید سرویس</h2><p class="lead">'+esc(status)+'</p><bdi>'+esc(hash)+'</bdi></div><button class="main" id="checkReceipt">بررسی وضعیت</button><button class="b2" data-tab="svc">سرویس‌های من</button>'}
+ function render(){if(!visible())return;paint();$('#checkReceipt').onclick=check;}
+ async function check(){
+  if(!visible()||busy)return;
+  busy=true;clearTimeout(timer);
+  try{
+   const p=await api('pay',{hash});
+   if(!visible())return;
+   if(p.state==='declined'){stack.pop();show(result('bad','رسید تأیید نشد','برای پیگیری، کد '+hash+' را به پشتیبانی بدهید.',false));return}
+   if(p.delivery&&p.delivery.sub){
+    await load();if(!visible())return;
+    stack.pop();hap('success');confetti();show(result('ok','سرویس شما آماده است','لینک اشتراک را کپی کنید یا از بخش سرویس‌ها وارد شوید.',false,p.delivery));return;
+   }
+   status=p.paid?'پرداخت تأیید شد. در انتظار تحویل سرویس هستید. اگر تحویل طول کشید با پشتیبانی تماس بگیرید.':'رسید در انتظار بررسی مدیر است. نیازی به واریز مجدد نیست.';
+  }catch(e){status='وضعیت دریافت نشد. دوباره بررسی کنید و مبلغ را مجدد واریز نکنید.'}
+  finally{busy=false;if(visible()){render();timer=setTimeout(check,7000)}}
+ }
+ show(view);render();check();
+}
 function openTransfer(){
- const hash=C.pay.hash;
+ const invoice=C.pay,hash=invoice.hash;
+ if(!C.methods[C.sel].cb.endsWith(hash))return toast('فاکتور تغییر کرد. خرید را دوباره انتخاب کنید.');
  api('sxCard',{hash:hash}).then(function(data){
+  if(!C||C.pay!==invoice)return;
   transfer=Object.assign({hash:hash},data);
-  show(function(){return '<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h2>واریز کارت به کارت</h2></div>'+
+  show(function(){return '<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h2>واریز کارت به کارت</h2></div>'+(data.purchase?'<h3>'+esc(data.title)+'</h3>':'')+''+
   '<div class="wallet"><span class="wl"><img src="../assets/smile/smilexray.png"></span><div class="lbl">SmileXray</div><button dir="ltr" class="sxnum" data-copy="'+esc(data.num.replace(/\s|-/g,''))+'">'+esc(data.num)+' '+ic('copy',16)+'</button><div>'+esc(data.holder)+'</div></div>'+
   '<div class="rc"><div class="tot"><span>مبلغ واریز</span><b>'+money(data.amount)+' تومان</b></div><p>'+money(data.amount*10)+' ریال</p></div>'+
-  '<p class="lead">مبلغ را در موبایل‌بانک واریز کنید و تصویر رسید را بفرستید. پس از تأیید مدیر، کیف پول شارژ می‌شود.</p><input type="file" id="sxFile" accept="image/jpeg,image/png" class="in"><button class="main" data-receipt>ارسال رسید به مدیر</button>';});
+  '<p class="lead">مبلغ را در موبایل‌بانک واریز کنید و تصویر رسید را بفرستید. پس از تأیید مدیر، '+(data.purchase?'سرویس در همین صفحه و بخش سرویس‌ها نمایش داده می‌شود.':'کیف پول شارژ می‌شود.')+'</p><input type="file" id="sxFile" accept="image/jpeg,image/png" class="in"><button class="main" data-receipt>ارسال رسید به مدیر</button>';});
  }).catch(fail);
 }
 function payNow(){var m=C.methods[C.sel];if(!m)return;
@@ -1328,7 +1357,9 @@ function bind(){
     const file=$('#sxFile').files[0];
     if(!file||file.size>5000000)return toast('تصویر رسید تا ۵ مگابایت انتخاب کنید');
     if(el.disabled)return;el.disabled=true;
-    api('sxReceipt',{receipt:file,hash:transfer.hash,num:transfer.num}).then(function(){
+    const sent=transfer;
+    api('sxReceipt',{receipt:file,hash:sent.hash,num:sent.num,amount:sent.amount}).then(function(){
+      if(sent.purchase){hap('success');C=null;stack=[];trackPurchase(sent.hash);return;}
       hap('success');C=null;stack=[];show(result('wait','رسید ارسال شد','پس از تأیید مدیر، مبلغ به کیف پول اضافه می‌شود.',false));
       load().catch(fail);
     }).catch(function(e){el.disabled=false;fail(e)});

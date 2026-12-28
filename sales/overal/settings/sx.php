@@ -19,12 +19,20 @@ function sxCard($uid,$act,$out){
     global $from_id,$botToken,$admin,$connection;
     $from_id=$uid;
     $hash=(string)($_POST['hash']??'');
-    $p=ov_q("SELECT id,price FROM pays WHERE user_id=? AND hash_id=? AND type='INCREASE_WALLET' AND state='pending' AND request_date>=? LIMIT 1",'ssi',$uid,$hash,time()-86400)[0]??null;
+    $p=ov_q("SELECT id,price,type,plan_id,agent_count FROM pays WHERE user_id=? AND BINARY hash_id=? AND type IN ('INCREASE_WALLET','BUY_SUB') AND state='pending' AND request_date>=? LIMIT 1",'ssi',$uid,$hash,time()-86400)[0]??null;
     if(!$p||$p['price']<=0||!ov_card_ok())$out(['error'=>'فاکتور معتبر نیست یا پرداخت کارت به کارت غیرفعال است.'],400);
+    $buy=$p['type']==='BUY_SUB';
+    $title='';
+    if($buy){
+        $plan=ov_q("SELECT p.title,p.inbound_id,p.acount,s.ucount FROM server_plans p JOIN server_info s ON s.id=p.server_id WHERE p.id=? AND p.active=1 AND s.active=1 AND s.state=1",'i',$p['plan_id'])[0]??null;
+        if(!$plan||($plan['inbound_id']?$plan['acount']:$plan['ucount'])<max(1,(int)$p['agent_count']))$out(['error'=>'ظرفیت این سرویس در دسترس نیست. اگر واریز کرده‌اید با پشتیبانی تماس بگیرید.'],409);
+        $title=mb_substr($plan['title'],0,100);
+        if($act==='sxReceipt'&&(int)($_POST['amount']??0)!==(int)$p['price'])$out(['error'=>'مبلغ فاکتور تغییر کرده است.'],409);
+    }
     $keys=ov_json_setting('PAYMENT_KEYS');
     $num=trim($keys['bankAccount']??'');$holder=trim($keys['holderName']??'');
     if($num==='')$out(['error'=>'شماره کارت تنظیم نشده است.'],400);
-    if($act==='sxCard')$out(['num'=>$num,'holder'=>$holder,'amount'=>(int)$p['price']]);
+    if($act==='sxCard')$out(['purchase'=>$buy,'title'=>$title,'num'=>$num,'holder'=>$holder,'amount'=>(int)$p['price']]);
     if(($_POST['num']??'')!==$num)$out(['error'=>'شماره کارت تغییر کرده است. با پشتیبانی تماس بگیرید.'],409);
     $f=$_FILES['receipt']??[];
     $path=$f['tmp_name']??'';
@@ -33,14 +41,14 @@ function sxCard($uid,$act,$out){
         $out(['error'=>'عکس PNG یا JPG حداکثر ۵ مگابایت بفرستید.'],400);
     $connection->begin_transaction();
     try{
-        if(ov_q("UPDATE pays SET state='have_sent' WHERE id=? AND state='pending'",'i',$p['id'])!==1)throw new RuntimeException();
-        $cap="💳 شارژ کیف پول SmileXray\nشناسه کاربر $uid\nمبلغ ".number_format($p['price'])." تومان\nکارت $num\nفاکتور ".$p['id'];
-        $keyboard=['inline_keyboard'=>[[['text'=>'رد رسید','callback_data'=>'ovRej'.$hash],['text'=>'تأیید و شارژ','callback_data'=>'approvePayment'.$hash]]]];
+        if(ov_q("UPDATE pays SET state='have_sent' WHERE id=? AND state='pending' AND user_id=? AND price=? AND type=?",'isis',$p['id'],$uid,$p['price'],$p['type'])!==1)throw new RuntimeException();
+        $cap=($buy?"🛍 خرید سرویس SmileXray\nپلن $title":"💳 شارژ کیف پول SmileXray")."\nشناسه کاربر $uid\nمبلغ ".number_format($p['price'])." تومان\nکارت $num\nفاکتور ".$p['id'];
+        $keyboard=['inline_keyboard'=>[[['text'=>'رد رسید','callback_data'=>'ovRej'.$hash],['text'=>$buy?'تأیید و تحویل سرویس':'تأیید و شارژ','callback_data'=>($buy?'accept':'approvePayment').$hash]]]];
         $r=tg($botToken,'sendPhoto',['chat_id'=>$admin,'photo'=>new CURLFile($path,$im['mime'],'receipt.'.($im[2]===2?'jpg':'png')),'caption'=>$cap,'reply_markup'=>json_encode($keyboard)]);
         if(empty($r['result']['message_id']))throw new RuntimeException();
         if(ov_q("UPDATE pays SET message_id=?,chat_id=? WHERE id=?",'isi',$r['result']['message_id'],(string)$admin,$p['id'])!==1)throw new RuntimeException();
         $connection->commit();
-    }catch(Throwable $e){$connection->rollback();$out(['error'=>'رسید ارسال نشد یا قبلاً ارسال شده. وضعیت کیف پول را بررسی کنید.'],409);}
+    }catch(Throwable $e){$connection->rollback();$out(['error'=>'رسید ارسال نشد یا قبلاً ارسال شده. وضعیت فاکتور را بررسی کنید.'],409);}
     $out(['ok'=>true]);
 }
 function sxApprove($hash){

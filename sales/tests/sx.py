@@ -29,11 +29,11 @@ db("UPDATE setting SET value=JSON_SET(value,'$.bankAccount','1111222233334444') 
 for _ in range(2):print(run('python3','/tmp/sx.py'))
 assert 'manage.py' in Path('/usr/bin/vpn-ui').read_text()
 assert Path('/etc/smile-shop/channel').read_text()=='@SmileXray'
-def api(act,*fields):
+def api(act,*fields,invoice='receipt1'):
     p=dict(auth_date=str(int(time.time())),user='{"id":11}')
     key=hmac.digest(b'WebAppData',b'fake','sha256')
     p['hash']=hmac.new(key,'\n'.join(k+'='+v for k,v in p.items()).encode(),hashlib.sha256).hexdigest()
-    text=run('curl','-sS','https://shop.example.org:88/overal-bot/t/1/settings/miniapp.php?api=1','-F','a='+act,'-F','hash=receipt1','-F','initData='+urllib.parse.urlencode(p),*fields)
+    text=run('curl','-sS','https://shop.example.org:88/overal-bot/t/1/settings/miniapp.php?api=1','-F','a='+act,'-F','hash='+invoice,'-F','initData='+urllib.parse.urlencode(p),*fields)
     print(text[:250])
     return json.loads(text)
 db("SET sql_mode='';INSERT INTO server_info (id,title,ucount,active,state) VALUES(91,'IRAN',90,1,1);INSERT INTO server_categories(id,title,parent,active) VALUES(92,'WG',0,1);INSERT INTO server_plans(catid,server_id,title,protocol,days,volume,price,active,limitip,smile_protocols,smile_mini) VALUES(92,91,'test','wg-c',7,50,50000,1,2,'wg-c',1)")
@@ -73,6 +73,39 @@ token=db("SELECT sub_id FROM smile_sales WHERE ready=1 ORDER BY sub_id LIMIT 1")
 mock=Path('mock')
 mock.mkdir(mode=0o755)
 mock.chmod(0o755)
+(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^panel/smile/v1/manage/inbounds/(list|addClient)$ gateway.php [END]\n')
+(mock/'gateway.php').write_text('''<?php
+$path='/tmp/sx-clients.json';
+$all=is_file($path)?json_decode(file_get_contents($path),true):[];
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ $all[]=json_decode($_POST['settings'],true)['clients'][0];
+ file_put_contents($path,json_encode($all));
+}
+echo json_encode(['success'=>true,'obj'=>[['id'=>1,'enable'=>true,'protocol'=>'wg-c','settings'=>['clients'=>$all]]]]);
+''')
+for path in [mock/'.htaccess',mock/'gateway.php']:path.chmod(0o644)
+db("SET sql_mode='';INSERT INTO server_config (id,panel_url,username,password,type) VALUES(91,'https://shop.example.org:88/overal-bot/mock/','smile-token',REPEAT('b',64),'x-ui');INSERT INTO pays(hash_id,user_id,type,price,state,request_date,plan_id) SELECT 'service1',11,'BUY_SUB',50000,'pending',UNIX_TIMESTAMP(),id FROM server_plans WHERE server_id=91 LIMIT 1")
+card=api('sxCard',invoice='service1')
+assert card['purchase'] and card['amount']==50000
+def sendPurchase(amount):
+    return api('sxReceipt','-F','amount='+str(amount),'-F','num=1111222233334444','-F','receipt=@assets/smile/smilexray.png',invoice='service1')
+assert 'error' in sendPurchase(1)
+assert sendPurchase(50000)['ok']
+assert 'error' in sendPurchase(50000)
+assert api('pay',invoice='service1')['state']=='have_sent'
+def approve(i):
+    update={'update_id':i,'callback_query':{'id':str(i),'from':{'id':9,'first_name':'admin'},'data':'acceptservice1','message':{'chat':{'id':9,'type':'private'},'message_id':100,'reply_markup':{'inline_keyboard':[[{'text':'ok','callback_data':'acceptservice1'}]]}}}}
+    run('curl','-sS','https://shop.example.org:88/overal-bot/t/1/bot.php','-H','X-Telegram-Bot-Api-Secret-Token: mock','-H','Content-Type: application/json','-d',json.dumps(update))
+approve(654);approve(655)
+for _ in range(25):
+    if db("SELECT COUNT(*) FROM orders_list WHERE userid=11")=='1':break
+    time.sleep(.2)
+paid=api('pay',invoice='service1')
+assert paid['paid'] and paid['delivery'] and paid['delivery']['sub'].startswith('https://panel.example.org/sub/'),paid
+assert db("SELECT COUNT(*) FROM orders_list WHERE userid=11")=='1'
+assert db('SELECT wallet FROM users WHERE userid=11')=='0'
+db("DELETE FROM server_config WHERE id=91")
+
 (mock/token).write_text('mock-sub')
 (mock/token).chmod(0o644)
 db("UPDATE smile_sales SET url=CONCAT('https://shop.example.org:88/overal-bot/mock/',sub_id)")

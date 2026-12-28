@@ -4217,6 +4217,12 @@ if(preg_match('/accept(.*)/',$data, $match) and $text != $buttonValues['cancel']
     $payInfo = $stmt->get_result()->fetch_assoc();
     $stmt->close();
     
+    if(!$payInfo)exit;
+    if($payInfo['type']==='BUY_SUB'){
+        if(ov_q("UPDATE pays SET state='approved' WHERE id=? AND type='BUY_SUB' AND state='have_sent'",'i',$payInfo['id'])!==1){
+            alert('این رسید قبلاً بررسی شده یا آمادهٔ تأیید نیست.');exit;
+        }
+    }else{
     if($payInfo['state'] == "approved") exit();
 
     $stmt = $connection->prepare("UPDATE `pays` SET `state` = 'approved' WHERE `hash_id` = ?");
@@ -4224,6 +4230,8 @@ if(preg_match('/accept(.*)/',$data, $match) and $text != $buttonValues['cancel']
     $stmt->execute();
     $stmt->close();
 
+    }
+    $sxTransaction='sxpay:'.$payInfo['id'];
     $uid = $payInfo['user_id'];
     $fid = $payInfo['plan_id'];
     $acctxt = '';
@@ -4439,8 +4447,8 @@ if($botState['subLinkState'] == "on") $acc_text .= "
     
         	$stmt = $connection->prepare("INSERT INTO `orders_list` 
         	    (`userid`, `token`, `transid`, `fileid`, `server_id`, `inbound_id`, `remark`, `uuid`, `protocol`, `expire_date`, `link`, `amount`, `status`, `date`, `notif`, `rahgozar`, `agent_bought`)
-        	    VALUES (?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?,1, ?, 0, ?, ?);");
-            $stmt->bind_param("ssiiisssisiiii", $uid, $token, $fid, $server_id, $inbound_id, $remark, $uniqid, $protocol, $expire_date, $vray_link, $eachPrice, $date, $rahgozar, $agent_bought);
+        	    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,1, ?, 0, ?, ?);");
+            $stmt->bind_param("sssiiisssisiiii", $uid, $token, $sxTransaction, $fid, $server_id, $inbound_id, $remark, $uniqid, $protocol, $expire_date, $vray_link, $eachPrice, $date, $rahgozar, $agent_bought);
             $stmt->execute();
             $order = $stmt->get_result();
             $stmt->close();
