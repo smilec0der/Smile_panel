@@ -28,11 +28,6 @@ handle_post(function ($a) {
     if (isset($_POST['rewaredTime'])) $st['rewaredTime'] = (string)max(0, post_int('rewaredTime'));
     foreach (['exp_warnDays' => 30, 'exp_warnGB' => 50, 'exp_deleteDays' => 60] as $k => $max)
         if (isset($_POST[$k])) $st[$k] = (string)max(0, min($max, (float)en_num($_POST[$k])));
-    if (isset($_POST['tgProxy'])) {
-        $p = trim((string)$_POST['tgProxy']);
-        if ($p !== '' && !preg_match('~^(socks5h?|socks4|https?)://[^\s]+:\d+$~i', $p)) throw new RuntimeException('قالب پروکسی درست نیست. مثال: socks5://1.2.3.4:1080');
-        $st['tgProxy'] = $p;
-    }
     if (isset($_POST['starsRate'])) {
         $st['starsRate'] = (string)max(0, post_int('starsRate'));
         $st['starsState'] = !empty($_POST['starsState']) && (int)$st['starsRate'] > 0 ? 'on' : 'off';
@@ -99,8 +94,7 @@ page_head('تنظیمات ربات');
     <label>هشدار وقتی کمتر از چند گیگ مانده<input name="exp_warnGB" inputmode="decimal" dir="ltr" value="<?= h($st['exp_warnGB'] ?? 1) ?>"></label>
     <label>حذف سرویس تمام‌شده بعد از چند روز (۰ = هرگز)<input name="exp_deleteDays" inputmode="numeric" dir="ltr" value="<?= h($st['exp_deleteDays'] ?? 2) ?>"></label>
   </div>
-  <div class="card-h mt"><h2>🔌 پروکسی اتصال به تلگرام</h2><p class="muted small">فقط اگر سرور ربات به تلگرام دسترسی مستقیم ندارد. خالی = اتصال مستقیم. از داخل ربات (تنظیمات ← پروکسی) قبل از ذخیره تست هم می‌شود.</p></div>
-  <label>آدرس پروکسی<input name="tgProxy" dir="ltr" value="<?= h($st['tgProxy'] ?? '') ?>" placeholder="socks5://user:pass@1.2.3.4:1080"></label>
+  <a class="btn ghost" href="telegram.php">اتصال تلگرام و پروکسی</a>
 <?php endif; ?>
   <div class="btn-row mt"><button class="btn primary">ذخیره همه تنظیمات</button></div>
 </form>

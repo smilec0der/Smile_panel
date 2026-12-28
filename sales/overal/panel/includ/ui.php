@@ -36,7 +36,7 @@ function csrf_token() { if (empty($_SESSION['pcsrf'])) $_SESSION['pcsrf'] = bin2
 function csrf_field() { return '<input type="hidden" name="csrf" value="' . csrf_token() . '">'; }
 function csrf_check()
 {
-    if (!hash_equals($_SESSION['pcsrf'] ?? '', $_POST['csrf'] ?? '')) { http_response_code(400); exit('درخواست نامعتبر است. صفحه را دوباره باز کنید.'); }
+    if (empty($_SESSION['pcsrf']) || !is_string($_POST['csrf']??null) || !hash_equals($_SESSION['pcsrf'], $_POST['csrf'])) { http_response_code(400); exit('درخواست نامعتبر است. صفحه را دوباره باز کنید.'); }
 }
 function flash($type, $msg) { $_SESSION['pflash'][] = [$type, $msg]; }
 function back($q = '') { header('Location: ' . basename($_SERVER['SCRIPT_NAME']) . ($q !== '' ? '?' . $q : '')); exit; }

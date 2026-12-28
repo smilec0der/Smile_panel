@@ -66,6 +66,21 @@ db("INSERT INTO setting(type,value) VALUES ('sx_sub_host','shop')")
 hosted='https://shop.example.org:88/overal-bot/t/1/s/'
 assert api('catalog')['trialLinks'][0]['url'].startswith(hosted)
 assert run('curl','-fsS',hosted+token)=='mock-sub'
+(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^[a-f0-9]+(/configs/.+)?$ reply.php [END]\n')
+(mock/'reply.php').write_text('''<?php
+header('Subscription-Userinfo: upload=1; download=22; total=1000; expire=3000');
+if(isset($_GET['stats'])){echo '{"usedByte":23}';exit;}
+if(str_contains($_SERVER['REQUEST_URI'],'/configs/')){echo "config";exit;}
+if(str_contains($_SERVER['HTTP_ACCEPT'],'text/html')){echo '<a href="https://shop.example.org:88/overal-bot/mock/'''+token+'''/configs/wgc-1-0">test</a>';exit;}
+header('Content-Type: text/plain');
+echo "client";
+''')
+for path in [mock/'.htaccess',mock/'reply.php']:path.chmod(0o644)
+assert hosted+token+'/configs/' in run('curl','-fsS','-H','Accept: text/html',hosted+token)
+assert 'expire=3000' in run('curl','-ifsS',hosted+token)
+assert run('curl','-fsS',hosted+token+'/configs/wgc-1-0')=='config'
+assert json.loads(run('curl','-fsS',hosted+token+'?stats=1'))['usedByte']==23
+
 assert run('curl','-s','-o','/dev/null','-w','%{http_code}',hosted+'a'*32)=='404'
 run('python3','-I','/opt/smile-shop/tls.py')
 status=json.loads(Path('/etc/smile-shop/tls-status.json').read_text())
@@ -87,6 +102,14 @@ assert db("SELECT wallet FROM users WHERE userid=11")=='15000'
 
 subprocess.run(['php','/opt/smile-shop/manage.php','credentials'],input=b'["example","temporary-test-password"]',check=True)
 assert db('SELECT panel_user FROM smile4_master.tenants WHERE id=1')=='example'
+url='https://shop.example.org:88/overal-bot/panel/'
+jar='/tmp/sx.cookies'
+run('curl','-fsS','-c',jar,'-d','username=example&password=temporary-test-password',url+'login.php')
+for page in ('certificate','telegram','settings','subscription'):
+    html=run('curl','-fsS','-b',jar,url+page+'.php')
+    assert '<main class="wrap"' in html and 'name="csrf"' in html,page
+assert not Path('/tmp/hook-change').exists()
+
 subprocess.run(['python3','-I','/opt/smile-shop/manage.py'],input=b'2\n\n8443\nshoptest\n\n\ny\n0\n',check=True)
 assert json.loads(Path('/etc/smile-shop/shop.json').read_text())['port']==8443
 assert 'password' in run('curl','-fsS','https://shop.example.org:8443/shoptest/panel/login.php')

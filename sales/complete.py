@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse,base64,os,sys,runpy,tempfile,time,zlib,subprocess,fcntl
 from pathlib import Path
+PANEL_SOURCE=''
 SHOP_SOURCE=''
 PATCH_SOURCE=''
 MERGE_SOURCE=''
@@ -15,9 +16,7 @@ def panel(shop):
     lock=open('/run/smile-deploy.lock','a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     with tempfile.TemporaryDirectory() as work:
-        helper=Path(work)/'auto.py'
-        shop['fetch'](shop['AUTO'],shop['PIN'],helper)
-        lib=runpy.run_path(str(helper))
+        lib=unpack(PANEL_SOURCE)
         if os.path.lexists(root):
             unit,exe,db,_=lib['discover']()
             check(exe.parent==root,'Different panel found')
@@ -50,6 +49,7 @@ def panel(shop):
 def main():
     parser=argparse.ArgumentParser()
     group=parser.add_mutually_exclusive_group()
+    group.add_argument('--upgrade',action='store_true',help='Upgrade existing Smile panel and its installed shop')
     group.add_argument('--panel-only',action='store_true')
     group.add_argument('--shop-only',action='store_true',help='Update an existing isolated shop')
     group.add_argument('--import-xui',metavar='DB_OR_ZIP')
@@ -64,9 +64,18 @@ def main():
         selected={int(v) for v in args.ids.split(',')} if args.ids!=None else set()
         with open('/run/smile-deploy.lock','a') as lock,tempfile.TemporaryDirectory() as work:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            helper=Path(work)/'auto.py'
-            shop['fetch'](shop['AUTO'],shop['PIN'],helper)
-            return unpack(MERGE_SOURCE)['transfer'](runpy.run_path(str(helper)),args.import_xui,selected,args.apply)
+            return unpack(MERGE_SOURCE)['transfer'](unpack(PANEL_SOURCE),args.import_xui,selected,args.apply)
+    shop['discover_panel']=unpack(PANEL_SOURCE)['discover']
+    cli=Path('/usr/bin/smile-panel')
+    if not args.shop_only and os.path.lexists(cli):
+        check(not cli.is_symlink() and cli.is_file() and shop['safe'](cli) and b'VPNUI_BIN' in cli.read_bytes(),'Unexpected smile-panel command')
+    if args.upgrade:
+        with open('/run/smile-deploy.lock','a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            unpack(PANEL_SOURCE)['main']()
+        if (shop['ROOT']/'.activated').is_file():patch['upgrade']()
+        elif shop['ROOT'].exists():print('Unrecognized or unfinished shop preserved. Check its status.')
+        return
     if args.shop_only:
         return patch['upgrade']()
     if not args.panel_only and not sys.stdin.isatty():
@@ -88,7 +97,7 @@ def main():
             shop['main'](patch['upgrade'])
         patch['upgrade']()
         if fresh:
-            print('Before linking the shop, configure trusted TLS and the panel subscription URL. Use vpn-ui > 17 for TLS.')
+            print('Before linking the shop, configure trusted TLS and the panel subscription URL. Use smile-panel > 17 for TLS.')
 if __name__=='__main__':
     try:main()
     except Exception as e:sys.exit('Smile setup stopped: '+str(e))

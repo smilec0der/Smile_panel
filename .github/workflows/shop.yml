@@ -71,5 +71,43 @@ jobs:
       - run: |
           sudo systemctl is-active vpn-ui
           sudo python3 /tmp/Smile.py --panel-only | grep 'Existing panel preserved'
+          test -x /usr/bin/smile-panel
+          test "$(sudo /opt/vpn-ui/vpn-ui-amd64 -v)" = 2.4
+          printf '0\n' | sudo smile-panel | grep 'Smile Panel' >/dev/null
           sudo python3 sales/tests/merge.py
+          sudo systemctl stop vpn-ui
+
+  panel-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          umask 077
+          python3 - <<'PY'
+          import sys
+          sys.path.insert(0,'sales')
+          import standalone as s
+          s.fetch(s.BASE+s.ARCHIVE,s.SHA,s.Path('/tmp/store.tar.gz'))
+          s.fetch(s.AUTO,s.PIN,s.Path('/tmp/old.py'))
+          PY
+          python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py /tmp/Smile.py
+          sudo python3 - <<'PY' > /tmp/old-install.log
+          import runpy
+          m=runpy.run_path('/tmp/Smile.py')
+          panel=m['panel']
+          panel.__globals__['unpack']=lambda x:runpy.run_path('/tmp/old.py')
+          panel(m['unpack'](m['SHOP_SOURCE']))
+          PY
+          sudo python3 sales/tests/merge.py
+          sudo python3 /tmp/Smile.py --upgrade
+          test "$(sudo /opt/vpn-ui/vpn-ui-amd64 -v)" = 2.4
+          sudo systemctl is-active vpn-ui
+          sudo python3 - <<'PY'
+          import sqlite3
+          db=sqlite3.connect('file:/opt/vpn-ui/vpn-ui.db?mode=ro',uri=True)
+          assert db.execute("SELECT COUNT(*) FROM accounts WHERE email like 'demo%'").fetchone()[0]==4
+          PY
           sudo systemctl stop vpn-ui

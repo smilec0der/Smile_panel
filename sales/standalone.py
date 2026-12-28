@@ -164,8 +164,10 @@ def main(install_patch=None):
         check(shutil.disk_usage('/opt').free>2000000000,'Insufficient disk space')
         with tempfile.TemporaryDirectory() as work:
             auto=Path(work)/'panel.py'
-            fetch(AUTO,PIN,auto)
-            unit,exe,db,listeners=runpy.run_path(str(auto))['discover']()
+            if 'discover_panel' in globals():unit,exe,db,listeners=discover_panel()
+            else:
+                fetch(AUTO,PIN,auto)
+                unit,exe,db,listeners=runpy.run_path(str(auto))['discover']()
             print('Existing panel left running:',unit,flush=True)
             if not shutil.which('openssl'):
                 cmd('apt-get','update','-qq')

@@ -702,21 +702,21 @@ function ov_tools_handle()
     }
     /* ---- settings ---- */
     if ($data === 'ovtProxy') { [$t, $k] = ov_proxy_view(); ov_show($t, $k); exit; }
-    if ($data === 'ovtProxyDel') { setSettings('tgProxy', ''); $botState['tgProxy'] = ''; alert('حذف شد'); [$t, $k] = ov_proxy_view(); ov_show($t, $k); exit; }
-    if ($data === 'ovtProxySet') { setUser('ovtProxySet'); delMessage(); sendMessage("🔌 آدرس پروکسی را بفرستید:\n<code>socks5://user:pass@1.2.3.4:1080</code>\nیا\n<code>http://1.2.3.4:8080</code>", $cancelKey, 'HTML'); exit; }
-    if ($step === 'ovtProxySet' && !$cancel && isset($text)) {
-        $p = trim($text);
-        if (!preg_match('~^(socks5h?|socks4|https?)://[^\s]+:\d+$~i', $p)) { sendMessage('⚠️ قالب درست نیست. مثال: socks5://1.2.3.4:1080'); exit; }
-        global $botToken;
-        $ch = curl_init(OVERAL_TG . "/bot{$botToken}/getMe");
-        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_PROXY => $p]);
-        $ok = !empty(json_decode((string)curl_exec($ch))->ok);
-        $err = curl_error($ch); curl_close($ch);
-        if (!$ok) { sendMessage("❌ از این پروکسی به تلگرام وصل نشد" . ($err ? ":\n<code>" . htmlspecialchars($err) . "</code>" : '') . "\nپروکسی دیگری بفرستید یا لغو کنید.", null, 'HTML'); exit; }
-        setSettings('tgProxy', $p); $botState['tgProxy'] = $p;
-        setUser();
-        sendMessage('✅ پروکسی تست شد و ذخیره شد.', $removeKeyboard);
-        [$t, $k] = ov_proxy_view(); sendMessage($t, $k, 'HTML');
+    if ($data === 'ovtProxyDel' || $data === 'ovtProxySet' || ($step === 'ovtProxySet' && !$cancel && isset($text))) {
+        global $admin;
+        if((string)$from_id!==(string)$admin)exit;
+        if($data==='ovtProxySet'){
+            setUser('ovtProxySet');
+            sendMessage('آدرس پروکسی را با نوع و پورت وارد کنید. وب‌هوک تغییر نمی‌کند.', $cancelKey);
+            exit;
+        }
+        try{
+            $cfg=sxTransport();
+            $cfg['proxy']=$data==='ovtProxyDel'?'':sxParseProxy($text);
+            sxSetTransport($cfg,tenant_get(OVERAL_TENANT_ID));
+            setUser();
+            sendMessage('اتصال خروجی تلگرام ذخیره شد.', $removeKeyboard);
+        }catch(Throwable $e){sendMessage('اتصال تأیید نشد. تنظیمات قبلی حفظ شد.');}
         exit;
     }
     if ($data === 'ovtExpiry') { [$t, $k] = ov_expiry_view(); ov_show($t, $k); exit; }
