@@ -67,7 +67,18 @@ jobs:
         name: Build installer
       - run: |
           umask 077
-          sudo python3 /tmp/Smile.py --panel-only > /tmp/installation.log
+          sudo env GITHUB_ACTIONS=true bash sales/tests/coexist.sh start
+          python3 - <<'PY'
+          import sys,zipfile
+          sys.path.insert(0,'sales')
+          import standalone as s, auto24 as a
+          p=s.Path('/tmp/panel.zip')
+          s.fetch(f'https://github.com/{a.REPO}/releases/download/{a.RELEASE}/Smile_panel-linux-amd64.zip',a.ZIP_SHA,p)
+          with zipfile.ZipFile('/tmp/SmileOffline.pyz','w') as z:
+              z.write(p,'panel.zip')
+              z.writestr('__main__.py','raise SystemExit(99)')
+          PY
+          sudo env VPNUI_DB_FOLDER=/etc/x-ui python3 /tmp/Smile.py --panel-only --offline /tmp/SmileOffline.pyz > /tmp/installation.log
         name: Install fresh panel
       - run: |
           sudo systemctl is-active vpn-ui
@@ -76,6 +87,7 @@ jobs:
           test "$(sudo /opt/vpn-ui/vpn-ui-amd64 -v)" = 2.4
           printf '0\n' | sudo smile-panel | grep 'Smile Panel' >/dev/null
           sudo python3 sales/tests/merge.py
+          sudo env GITHUB_ACTIONS=true bash sales/tests/coexist.sh check
           sudo systemctl stop vpn-ui
 
   panel-upgrade:
@@ -95,6 +107,7 @@ jobs:
           s.fetch(s.AUTO,s.PIN,s.Path('/tmp/old.py'))
           PY
           python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py /tmp/Smile.py
+          sudo env GITHUB_ACTIONS=true bash sales/tests/coexist.sh start
           sudo python3 - <<'PY' > /tmp/old-install.log
           import runpy
           m=runpy.run_path('/tmp/Smile.py')
@@ -111,4 +124,5 @@ jobs:
           db=sqlite3.connect('file:/opt/vpn-ui/vpn-ui.db?mode=ro',uri=True)
           assert db.execute("SELECT COUNT(*) FROM accounts WHERE email like 'demo%'").fetchone()[0]==4
           PY
+          sudo env GITHUB_ACTIONS=true bash sales/tests/coexist.sh check
           sudo systemctl stop vpn-ui

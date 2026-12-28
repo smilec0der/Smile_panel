@@ -61,7 +61,7 @@ def discover():
                        for f in (proc/"fd").iterdir() if f.is_symlink()):
                 continue
             units = re.findall(r"/([A-Za-z0-9_][A-Za-z0-9_.@-]*\.service)(?:/|$)", (proc/"cgroup").read_text(), re.M)
-            if not units or prop(units[0],"MainPID") != proc.name:
+            if not units or units[0] not in ("vpn-ui.service","smile-panel.service") or prop(units[0],"MainPID") != proc.name:
                 continue
             found.append((units[0],proc))
         except (FileNotFoundError,PermissionError,ProcessLookupError):
@@ -69,8 +69,12 @@ def discover():
     require(len(found)==1, "Expected exactly one running systemd panel with vpn-ui.db open. Found "+str(len(found))+". No changes.")
     unit, proc = found[0]
     exe, db, ports = inspect_process(proc)
+    for protected in (Path('/etc/x-ui'), Path('/usr/local/x-ui')):
+        for p in (exe, db):
+            require(not p.is_relative_to(protected.resolve()),'Refusing x-ui path: '+str(p))
+    require(db.stat().st_nlink==1,'Shared database file detected')
     require(exe.is_file() and exe.stat().st_uid==0 and not exe.stat().st_mode & 0o022 and exe.stat().st_nlink==1, "Unsafe executable ownership or links")
-    require(exe.name in ("vpn-ui","vpn-ui-amd64","x-ui","Smile_panel","smile-panel","smile-panel-amd64"),"Unexpected executable name: "+exe.name)
+    require(exe.name in ("vpn-ui","vpn-ui-amd64","Smile_panel","smile-panel","smile-panel-amd64"),"Unexpected executable name: "+exe.name)
     require(db.is_file() and db.stat().st_size>0 and db.name=="vpn-ui.db", "Invalid database")
     require(prop(unit,"NeedDaemonReload")=="no", "Unit configuration has pending changes")
     require(output(exe,"-v").lstrip("v") in ("1.9.4","2.4"),"Expected Smile Panel 1.9.4 or 2.4")
@@ -97,12 +101,20 @@ def verify_memberships(before, live):
             query=f"SELECT {fields} FROM prior.{table} EXCEPT SELECT {fields} FROM main.{table} LIMIT 1"
             require(c.execute(query).fetchone() is None,"Existing records missing or changed: "+table)
 
-def download(tmp):
+def download(tmp, offline=None):
     url = f"https://github.com/{REPO}/releases/download/{RELEASE}/Smile_panel-linux-amd64.zip"
     archive = tmp/"panel.zip"
-    print("Downloading verified Linux build", RELEASE, flush=True)
-    subprocess.run(["curl","-q","-fSL","--progress-bar","--proto","=https","--proto-redir","=https",
-                    "--retry","3","--connect-timeout","30","--max-time","900","-o",archive,url],check=True)
+    if offline:
+        print("Checking local Smile Offline package",flush=True)
+        with zipfile.ZipFile(offline) as package:
+            info=package.getinfo('panel.zip')
+            require(0<info.file_size<=512*1024**2,'Invalid archive size')
+            with package.open(info) as src,archive.open('xb') as dst:
+                shutil.copyfileobj(src,dst)
+    else:
+        print("Downloading verified Linux build", RELEASE, flush=True)
+        subprocess.run(["curl","-q","-fSL","--progress-bar","--proto","=https","--proto-redir","=https",
+                        "--retry","3","--connect-timeout","30","--max-time","900","-o",archive,url],check=True)
     require(digest(archive)==ZIP_SHA,"Unexpected build digest")
     new = tmp/"vpn-ui-amd64"
     with zipfile.ZipFile(archive) as z:

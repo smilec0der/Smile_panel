@@ -10,7 +10,7 @@ def unpack(source):
     exec(compile(zlib.decompress(base64.b64decode(source)),'<Smile>','exec'),ns)
     return ns
 
-def panel(shop):
+def panel(shop,offline=None):
     check,cmd=shop['check'],shop['cmd']
     root=Path('/opt/vpn-ui')
     lock=open('/run/smile-deploy.lock','a')
@@ -22,12 +22,17 @@ def panel(shop):
             check(exe.parent==root,'Different panel found')
             print('Existing panel preserved:',unit,lib['snapshot'](db))
             return False
-        for path in ['/usr/bin/vpn-ui','/usr/local/bin/vpn-ui','/etc/vpn-ui','/etc/x-ui','/usr/local/x-ui','/etc/systemd/system/vpn-ui.service']:
+        for path in ['/usr/bin/vpn-ui','/usr/local/bin/vpn-ui','/etc/vpn-ui','/usr/local/bin/smile-panel','/etc/systemd/system/vpn-ui.service.d','/etc/systemd/system/vpn-ui.service']:
             check(not os.path.lexists(path),'Existing installation: '+path)
         units=subprocess.check_output(['systemctl','list-unit-files','--no-legend','--no-pager','--type=service'],text=True)
-        check(not {'vpn-ui.service','x-ui.service','smile-panel.service'}.intersection(units.split()),'Existing panel service found')
+        check(not {'vpn-ui.service','smile-panel.service'}.intersection(units.split()),'Existing panel service found')
+        state=subprocess.check_output(['systemctl','show','-p','LoadState','--value','vpn-ui.service'],text=True).strip()
+        check(state=='not-found','Existing vpn-ui service or alias found')
+        xui='x-ui.service' in units.split()
+        if xui or os.path.lexists('/etc/x-ui') or os.path.lexists('/usr/local/x-ui'):
+            print('Separate installation in /opt/vpn-ui. Leaving x-ui unchanged.',flush=True)
         with tempfile.TemporaryDirectory(dir='/opt') as stage:
-            exe=lib['download'](Path(stage))
+            exe=lib['download'](Path(stage),offline) if offline else lib['download'](Path(stage))
             root.mkdir(mode=0o700)
             exe=exe.rename(root/exe.name)
         os.umask(0o077)
@@ -39,7 +44,7 @@ def panel(shop):
         for i in range(40):
             try:
                 unit,actual,db,_=lib['discover']()
-                check(actual==exe,'Unexpected panel path')
+                check(unit=='vpn-ui.service' and actual==exe and db==root/'vpn-ui.db','Unexpected panel path')
                 print('Panel ready:',unit,lib['snapshot'](db))
                 return True
             except Exception:
@@ -56,7 +61,11 @@ def main():
     parser.add_argument('--ids',help='Comma separated source inbound IDs')
     parser.add_argument('--apply',action='store_true')
     parser.add_argument('--random-path',action='store_true',help='Rotate the existing shop path and sync Telegram')
+    parser.add_argument('--offline',type=Path,help='Read the panel archive from SmileOffline.pyz without running its installer')
     args=parser.parse_args()
+    if args.offline and not args.panel_only:parser.error('Use --panel-only with --offline')
+    for key in list(os.environ):
+        if key.startswith(('VPNUI_', 'XUI_', 'XRAY_')):os.environ.pop(key)
     if args.random_path and not (args.upgrade or args.shop_only):parser.error('Use --upgrade or --shop-only with --random-path')
     if not args.import_xui and (args.apply or args.ids is not None):parser.error('Use --import-xui')
     shop,patch=unpack(SHOP_SOURCE),unpack(PATCH_SOURCE)
@@ -94,9 +103,19 @@ def main():
         check(answer in ('','y','n','yes','no'),'Answer y or n')
         include=answer in ('y','yes')
     if not Path('/opt/vpn-ui').exists():
-        cmd('apt-get','update','-qq')
-        cmd('apt-get','install','-y','--no-install-recommends','curl','ca-certificates','openssl','iproute2','iptables','unzip','tar','cron',env={**os.environ,'DEBIAN_FRONTEND':'noninteractive','NEEDRESTART_MODE':'l'})
-    fresh=panel(shop)
+        import shutil
+        if args.offline:
+            check(args.offline.is_file(),'Offline package not found')
+            for name in ('systemctl','bash','openssl','ip','ss','iptables','tar'):
+                check(shutil.which(name),'Missing command: '+name)
+        else:
+            packages=['curl','ca-certificates','openssl','iproute2','iptables','unzip','tar','cron']
+            missing=[p for p in packages if subprocess.run(['dpkg-query','-W','-f=${db:Status-Status}',p],capture_output=True,text=True).stdout!='installed']
+            if missing:
+                print('Installing missing packages:',*missing,flush=True)
+                cmd('apt-get','-o','Acquire::Retries=1','-o','Acquire::http::Timeout=15','update')
+                cmd('apt-get','install','-y','--no-install-recommends',*missing,env={**os.environ,'DEBIAN_FRONTEND':'noninteractive','NEEDRESTART_MODE':'l'})
+    fresh=panel(shop,args.offline)
     if include:
         if not (shop['ROOT']/'.activated').exists():
             shop['main'](patch['upgrade'])
