@@ -135,6 +135,22 @@ assert old
 db("UPDATE setting SET value='{}' WHERE type='sx_trials'")
 transfer('sxImport','-F','settingsFile=@/tmp/settings.sxb','-F','confirm=1')
 assert old==db("SELECT value FROM setting WHERE type='sx_trials'")
+def migrate(action,*args):
+    run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','migrationKey=testing-portable-2026','-F','action='+action,*args,url+'backup.php')
+    res=run('curl','-fsS','-b',jar,url+'backup.php')
+    print([x[:250] for x in res.splitlines() if 'alert' in x or 'flash' in x or 'toast' in x][:5])
+db("UPDATE users SET wallet=245678 WHERE userid=11")
+migrate('sxStore','-o','/tmp/full.sxm')
+full=Path('/tmp/full.sxm').read_bytes()
+assert full.startswith(b'SXM1')
+Path('/tmp/broken.sxm').write_bytes(full[:-10])
+db("UPDATE users SET wallet=13 WHERE userid=11;UPDATE server_plans SET inbound_id=8 WHERE server_id=91")
+for name,expected in [('broken',13),('full',245678),('full',245678)]:
+    migrate('sxRestore','-F','migration=@/tmp/'+name+'.sxm','-F','replaceStore=1')
+    assert db("SELECT wallet FROM users WHERE userid=11")==str(expected),name
+assert db("SELECT inbound_id FROM server_plans WHERE server_id=91 LIMIT 1")=='1'
+assert db("SELECT state FROM pays WHERE hash_id='receipt1'")=='have_sent'
+assert db("SELECT value FROM setting WHERE type='sx_trials'")==old
 subprocess.run(['python3','-I','/opt/smile-shop/manage.py'],input=b'2\n\n8443\nshoptest\n\n\ny\n0\n',check=True)
 assert json.loads(Path('/etc/smile-shop/shop.json').read_text())['port']==8443
 assert 'password' in run('curl','-fsS','https://shop.example.org:8443/shoptest/panel/login.php')

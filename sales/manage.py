@@ -32,6 +32,7 @@ def channel():
         try:php('check',name)
         except subprocess.CalledProcessError:raise ValueError('Make this bot a channel administrator first.')
     public(C/'channel',name)
+    Path('/var/lib/smile-shop/restored-channel').unlink(missing_ok=True)
     print('Channel updated. Additional channel locks in the shop still apply.')
 def network():
     old=json.loads((C/'shop.json').read_text())

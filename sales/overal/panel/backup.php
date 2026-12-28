@@ -1,5 +1,5 @@
 <?php
-if (($_POST['action']??'')==='sxExport' || isset($_GET['download']) || isset($_GET['restore_status'])) $GLOBALS['OV_NO_TRANSLATE'] = true;
+if (in_array($_POST['action']??'',['sxExport','sxBefore','sxStore'],true) || isset($_GET['download']) || isset($_GET['restore_status'])) $GLOBALS['OV_NO_TRANSLATE'] = true;
 require __DIR__ . '/includ/ui.php';
 require_once __DIR__ . '/../core/backup.php';
 require_once __DIR__ . '/../core/restore_jobs.php';
@@ -30,6 +30,10 @@ if (isset($_GET['download'])) {
 }
 
 handle_post(function ($a) {
+    if(in_array($a,['sxStore','sxRestore','sxBefore'],true)){
+        require_once __DIR__.'/../core/portable.php';
+        sxMigrate($a);return;
+    }
     if(in_array($a,['sxExport','sxImport'],true)){
         if(panel_admin_uid())throw new RuntimeException('فقط مالک ربات');
         $pass=(string)($_POST['key']??'');
@@ -116,6 +120,18 @@ page_head('بکاپ');
 ?>
 <main class="wrap">
 <?php if(!panel_admin_uid()): ?>
+<section class="card"><h2>انتقال کامل ربات به سرور دیگر</h2>
+<p>فایل رمزدار SXM شامل تمام جداول ربات، مشتریان، کیف پول، تراکنش‌ها، سرورها، اتصال اینباندها، پلن‌ها، سفارش‌ها، تست‌ها، تنظیمات و رسانه‌هاست. این فایل حاوی اطلاعات محرمانه است.</p>
+<p>در مقصد همین نسخه و همان ربات را فعال کنید. در زمان انتقال فروش، پرداخت و پردازش پیام را متوقف کنید. پنل VPN و اینباندهای واقعی آن جداگانه منتقل می‌شوند. دامنه، گواهی، ورود مالک و وبهوک مقصد حفظ می‌شوند.</p>
+<form method="post" enctype="multipart/form-data"><?=csrf_field()?>
+<label>رمز فایل انتقال (حداقل ۱۲ نویسه)<input name="migrationKey" minlength="12" type="password" autocomplete="new-password" required></label>
+<button class="btn primary" name="action" value="sxStore">دانلود بک‌آپ کامل ربات</button>
+<?php if(is_file(tenant_data_dir(OVERAL_TENANT_ID).'/.previous.sxm')): ?>
+<button class="btn" name="action" value="sxBefore">دانلود نسخه قبل از آخرین انتقال</button><?php endif ?>
+<hr><label>انتخاب فایل .sxm (حداکثر <?=h($maxUp)?>)<input name="migration" type="file" accept=".sxm"></label>
+<label><input name="replaceStore" type="checkbox"> جایگزینی تمام داده‌های ربات مقصد را تأیید می‌کنم. موجودی‌ها جمع نمی‌شوند.</label>
+<button class="btn danger" name="action" value="sxRestore" onclick="return confirm('تمام اطلاعات ربات مقصد با این نسخه جایگزین شود؟')">بازیابی کامل ربات</button>
+</form></section>
 <section class="card"><h2>انتقال تنظیمات SmileXray</h2>
 <p>فقط تنظیمات جدول setting شامل اطلاعات حساس پرداخت و تنظیمات مینی‌اپ منتقل می‌شود. مشتریان، کیف پول، اتصال سرورها، فایل‌ها و صف هدایا تغییر نمی‌کنند. شناسه‌های سرور و اینباند در مقصد را بررسی کنید.</p>
 <form method="post" enctype="multipart/form-data"><?=csrf_field()?>

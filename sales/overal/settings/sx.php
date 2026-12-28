@@ -2,7 +2,8 @@
 function sxChannel($uid){
     global $botToken,$admin;
     if((string)$uid===(string)$admin)return '';
-    $path='/etc/smile-shop/channel';
+    $path=overal_conf('data_dir').'/restored-channel';
+    if(!is_file($path))$path='/etc/smile-shop/channel';
     $ch=is_file($path)?trim(file_get_contents($path)):'off';
     $channels=function_exists('ov_lock_channels')?ov_lock_channels():[];
     if($ch!=='off')array_unshift($channels,$ch);
