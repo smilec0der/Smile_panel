@@ -8,22 +8,33 @@
 
 ## نصب سریع روی سرور خالی یا کنار x-ui | Quick Install
 
-روی **Ubuntu 24.04 LTS با معماری amd64 و systemd** وارد SSH شوید. دستور زیر پیش‌نیازهای اولیه را نصب می‌کند، نصاب عمومی را از گیت‌هاب می‌گیرد و آن را اجرا می‌کند. توکن گیت‌هاب لازم نیست. سرور باید به مخازن اوبونتو و گیت‌هاب دسترسی داشته باشد.
+این دو روش برای **نصب تازه روی Ubuntu 24.04 LTS با معماری amd64 و systemd** هستند. با حساب `root` وارد SSH شوید و فقط یکی را اجرا کنید. اگر Smile نصب است، از راهنمای [آپدیت](#upgrade) استفاده کنید.
+
+### ۱. سرور خارجی با دسترسی آزاد به اینترنت
+
+این دستور پیش‌نیازهای اولیه را نصب می‌کند و نصاب و بستهٔ پنل را از گیت‌هاب می‌گیرد. سرور باید به مخازن اوبونتو و گیت‌هاب دسترسی داشته باشد.
 
 ~~~bash
-sudo apt-get update && sudo apt-get install -y curl ca-certificates python3 && curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-installer/Smile.py -o Smile.py && sudo python3 Smile.py
+sudo apt-get update && sudo apt-get install -y curl ca-certificates python3 && curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-installer/Smile.py -o /root/Smile.py && sudo python3 /root/Smile.py
 ~~~
 
-وقتی پرسش `Install or update Telegram sales bot and Mini App? [y/N]` ظاهر شد، یکی از این دو گزینه را انتخاب کنید.
+برای نصب ربات فروش و مینی‌اپ همراه پنل، به پرسش `Install or update Telegram sales bot and Mini App? [y/N]` پاسخ `y` بدهید. برای نصب فقط پنل و صفحهٔ اشتراک، `n` یا Enter را بزنید.
 
-| پاسخ | اجزای نصب‌شده |
-| --- | --- |
-| `y` | پنل، فروشگاه، ربات تلگرام، مینی‌اپ و وابستگی‌هایشان |
-| `n` یا Enter | فقط پنل و صفحهٔ اشتراک، مناسب سرور اصلی یا نود |
+### ۲. سرور ایران یا شبکه با دسترسی محدود
+
+ابتدا فایل **`SmileOffline.pyz` نسخهٔ ۲.۴ ساخت ۲** را در مسیر `/root/SmileOffline.pyz` آپلود کنید. دستور زیر فقط نصاب را از `raw.githubusercontent.com` می‌گیرد و بستهٔ پنل را از فایل محلی می‌خواند. نصاب صحت بسته را با SHA-256 بررسی می‌کند.
+
+~~~bash
+curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/ea3f93ae1d44c33390a0af2bb0057c4c89a07cc7/Smile.py -o /root/Smile.py && sudo python3 /root/Smile.py --panel-only --offline /root/SmileOffline.pyz
+~~~
+
+این روش فقط پنل را نصب می‌کند. ربات و مینی‌اپ نصب نمی‌شوند و `apt update` اجرا نمی‌شود. curl، گواهی‌های CA، Python 3.12، Bash، OpenSSL، iproute2، iptables و tar باید از قبل نصب باشند.
+
+اگر سرور به آدرس دانلود نصاب هم دسترسی ندارد، [همین نسخهٔ Smile.py](https://raw.githubusercontent.com/smilec0der/Smile_panel/ea3f93ae1d44c33390a0af2bb0057c4c89a07cc7/Smile.py) را روی کامپیوتر خود دانلود کنید و کنار فایل قبلی در `/root` بگذارید. سپس فقط `sudo python3 /root/Smile.py --panel-only --offline /root/SmileOffline.pyz` را اجرا کنید.
 
 ### نصب جداگانه کنار x-ui یا 3x-ui
 
-روی سرور دارای x-ui ابتدا از پنل قبلی پشتیبان بگیرید. لازم نیست x-ui را متوقف کنید یا پوشه‌اش را تغییر نام دهید. برای نصب فقط Smile با اینترنت، بعد از دریافت نصاب از `sudo python3 Smile.py --panel-only` استفاده کنید.
+روی سرور دارای x-ui ابتدا از پنل قبلی پشتیبان بگیرید. لازم نیست x-ui را متوقف کنید یا پوشه‌اش را تغییر نام دهید. برای نصب فقط Smile با اینترنت، بعد از دریافت نصاب از `sudo python3 /root/Smile.py --panel-only` استفاده کنید.
 
 | مورد | Smile Panel | x-ui استاندارد |
 | --- | --- | --- |
@@ -32,16 +43,6 @@ sudo apt-get update && sudo apt-get install -y curl ca-certificates python3 && c
 | دیتابیس | `/opt/vpn-ui/vpn-ui.db` | `/etc/x-ui/x-ui.db` |
 
 نصاب، دیتابیس x-ui را خودکار وارد نمی‌کند. برای انتقال انتخابی از بخش پشتیبان و انتقال استفاده کنید. هر دو پنل شبکهٔ سرور را به اشتراک می‌گذارند. برای ساب، اینباند و سرویس‌های داخلی پورت‌های آزاد انتخاب کنید و قبل از فعال کردن تنظیمات فایروال یا مسیریابی، اثرشان روی پنل دیگر را بررسی کنید.
-
-### نصب آفلاین با بستهٔ موجود
-
-اگر فایل `SmileOffline.pyz` نسخهٔ ۲.۴ ساخت ۲ را دارید، آن را همراه [نصاب جدید](https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-installer/Smile.py) داخل `/root` قرار دهید. با این دستور، نصاب جدید فقط آرشیو پنل را از فایل قبلی می‌خواند و صحت آن را با SHA-256 می‌سنجد.
-
-~~~bash
-sudo python3 -I /root/Smile.py --panel-only --offline /root/SmileOffline.pyz
-~~~
-
-این حالت برای نصب تازهٔ پنل بدون فروشگاه است و بسته‌های اوبونتو را دانلود نمی‌کند. Python 3.12، systemd، Bash، OpenSSL، iproute2، iptables و tar باید موجود باشند. برای ارتقای Smile نصب‌شده از بخش [آپدیت](#upgrade) استفاده کنید.
 
 **قبل از انتخاب فروشگاه** دامنه را به سرور متصل کنید. یکی از پورت‌های ۴۴۳، ۸۴۴۳ یا ۸۸ باید آزاد باشد. گواهی معتبر همان دامنه یا پورت ۸۰ برای صدور گواهی، شناسهٔ عددی مدیر و توکن BotFather را آماده کنید. برای نصب تازه از یک ربات جدید استفاده کنید. در انتقال، همان ربات قبلی را فعال کنید.
 
