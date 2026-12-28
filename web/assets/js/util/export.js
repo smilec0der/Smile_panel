@@ -35,7 +35,7 @@ const AccountExport = {
         // xray protocols produce a share link; VPN protocols return ''.
         let link = '';
         try {
-          const all = inbound.genAllLinks('', app.remarkModel || '-ieo', client);
+          const all = inbound.genAllLinks(dbInbound.protocol === Protocols.VLESS ? dbInbound.remark || '' : '', app.remarkModel || '-ieo', client);
           link = (all && all[0] && all[0].link) ? all[0].link : '';
         } catch (e) { link = ''; }
 
