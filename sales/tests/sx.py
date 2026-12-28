@@ -140,21 +140,28 @@ def migrate(action,*args):
     res=run('curl','-fsS','-b',jar,url+'backup.php')
     print([x[:250] for x in res.splitlines() if 'alert' in x or 'flash' in x or 'toast' in x][:5])
 db("UPDATE users SET wallet=245678 WHERE userid=11")
-assets=Path('/var/lib/smile-shop/t1/mini')
+assets=Path(run('php','-r',"require 'core/master.php';echo tenant_data_dir(1);"))/'mini'
+print('assets directory',assets)
 assets.mkdir(exist_ok=True)
+run('chown','smilebot:smilebot',str(assets))
 asset=assets/'test.png'
 asset.write_bytes(b'portable-image')
 asset.chmod(0o644)
 db("ALTER TABLE users AUTO_INCREMENT=85001") if db("SHOW COLUMNS FROM users LIKE 'id'") and 'auto_increment' in db("SHOW COLUMNS FROM users LIKE 'id'") else None
+db("SET sql_mode='';INSERT INTO server_config (id,panel_url,username,password) VALUES(91,'https://panel.example.org','sample','mock-portable-token');UPDATE server_plans SET smile_ids='1,4' WHERE server_id=91;ALTER TABLE server_plans AUTO_INCREMENT=85001")
 migrate('sxStore','-o','/tmp/full.sxm')
+print(run('runuser','-u','smilebot','--','php','-r',"require 'core/master.php';define('OVERAL_TENANT_ID',1);require 'core/portable.php';echo json_encode(sxPaths());"))
 asset.unlink()
 full=Path('/tmp/full.sxm').read_bytes()
-assert full.startswith(b'SXM1')
+assert full.startswith(b'SXM1') and b'mock-portable-token' not in full
 Path('/tmp/broken.sxm').write_bytes(full[:-10])
-db("UPDATE users SET wallet=13 WHERE userid=11;UPDATE server_plans SET inbound_id=8 WHERE server_id=91")
+db("DELETE FROM server_config WHERE id=91;UPDATE server_plans SET smile_ids='' WHERE server_id=91;ALTER TABLE server_plans AUTO_INCREMENT=20;UPDATE users SET wallet=13 WHERE userid=11;UPDATE server_plans SET inbound_id=8 WHERE server_id=91")
 for name,expected in [('broken',13),('full',245678),('full',245678)]:
     migrate('sxRestore','-F','migration=@/tmp/'+name+'.sxm','-F','replaceStore=1')
     assert db("SELECT wallet FROM users WHERE userid=11")==str(expected),name
+assert db("SELECT password FROM server_config WHERE id=91")=='mock-portable-token'
+assert db("SELECT smile_ids FROM server_plans WHERE server_id=91 LIMIT 1")=='1,4'
+assert db("SELECT AUTO_INCREMENT FROM information_schema.tables WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='server_plans'")=='85001'
 assert asset.read_bytes()==b'portable-image'
 assert db("SELECT inbound_id FROM server_plans WHERE server_id=91 LIMIT 1")=='1'
 assert db("SELECT state FROM pays WHERE hash_id='receipt1'")=='approved'

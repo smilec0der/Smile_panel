@@ -40,7 +40,9 @@ function sxPaths(){
     $paths=[];
     foreach(['app','mini','welcome','emoji'] as $folder){
         sxNeed(!is_link("$dir/$folder"));
-        foreach(glob("$dir/$folder/*")?:[] as $p)if(is_file($p))$paths[]=$folder.'/'.basename($p);
+        if(!is_dir("$dir/$folder"))continue;
+        $files=scandir("$dir/$folder");sxNeed($files!==false,'خطا در خواندن رسانه‌ها');
+        foreach($files as $item)if($item!=='.'&&$item!=='..'&&is_file("$dir/$folder/$item"))$paths[]=$folder.'/'.$item;
     }
     foreach(['logo.png','buttons-level.json','qr_bg.jpg','gateways.json','temp.txt'] as $n)if(is_file("$dir/$n"))$paths[]=$n;
     foreach(glob("$dir/texts-*.json")?:[] as $p)$paths[]=basename($p);
@@ -137,6 +139,7 @@ function sxReadStore($fp,$pass,$tables,$tenant){
                 $dest="$dir/$path";$parent=dirname($dest);
                 sxNeed(!is_link($parent)&&!is_link($dest)&&!isset($pending[$dest]));
                 if(!is_dir($parent))sxNeed(mkdir($parent,0750));
+                sxNeed(is_writable($parent),'دسترسی نوشتن در پوشه رسانه برقرار نیست.');
                 $pending[$dest]=tempnam($parent,'sx-');$out=fopen($pending[$dest],'wb');sxNeed($out);continue;
             }
             sxNeed($kind==='row'&&isset($tables[$packet[1]]));
@@ -206,6 +209,7 @@ function sxMigrate($action){
         if($action==='sxRestore'){
             $file=$_FILES['migration']??[];
             sxNeed(!empty($_POST['replaceStore'])&&isset($file['error'])&&!$file['error']&&is_uploaded_file($file['tmp_name']),'فایل انتقال و تأیید جایگزینی لازم است.');
+            sxNeed(!qv("SELECT COUNT(*) FROM sx_gifts WHERE state IN ('queued','issuing','sending')"),'ابتدا صف هدیه مقصد را تکمیل کنید.');
             $source=fopen($file['tmp_name'],'rb');
             sxNeed(fread($source,4)==='SXM1');
             $key=sxKey($pass,fread($source,16));
