@@ -120,7 +120,7 @@ func TestSidebarLogoSrcResolves(t *testing.T) {
 	// JS-escapes the dynamic base_path (/ -> \/); the browser un-escapes it at
 	// parse time. Normalise before matching.
 	out := strings.ReplaceAll(buf.String(), `\/`, "/")
-	if !strings.Contains(out, "/test/assets/img/smile.jpg") {
+	if !strings.Contains(out, "/test/assets/img/smile.png") {
 		t.Errorf("logo src not resolved with base_path (nil-data bug?); output:\n%s", out)
 	}
 	if strings.Contains(out, "<no value>") {

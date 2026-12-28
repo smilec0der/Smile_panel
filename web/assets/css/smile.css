@@ -19,7 +19,7 @@ body.dark,body.dark .bo-shell,body.dark #app.login-app{
 .bo-shell .ant-btn-primary{background:var(--accent-strong);border-color:var(--accent-strong);color:white}
 .bo-shell .ant-table-thead>tr>th{background:var(--surface-2)}
 #app.login-app .lgt-brand{display:flex;align-items:center;gap:10px;letter-spacing:0;font:700 20px system-ui}
-#app.login-app .lgt-brand:before{content:'';background:center/cover url(../img/smile.jpg);width:43px;height:43px;border-radius:13px}
+#app.login-app .lgt-brand:before{content:'';background:center/cover url(../img/smile.png);width:43px;height:43px;border-radius:13px}
 .sm-work{max-width:1480px;margin:auto;color:var(--text);display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .sm-head,.sm-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .sm-head{background:linear-gradient(115deg,#301653,#6623bd 70%,#c14b13);color:#fff3ed;border-radius:18px;padding:24px}
