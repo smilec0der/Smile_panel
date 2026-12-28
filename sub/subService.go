@@ -1494,6 +1494,9 @@ func cloneStringMap(source map[string]string) map[string]string {
 // by construction.
 func (s *SubService) genRemark(inbound *model.Inbound, email string, extra string) string {
 	separationChar := string(s.remarkModel[0])
+	if inbound.Protocol == model.VLESS && inbound.Remark != "" {
+		return s.scope.uniqueName(inbound.Remark, inbound, separationChar)
+	}
 	orderChars := s.remarkModel[1:]
 	orders := map[byte]string{
 		'i': "",
