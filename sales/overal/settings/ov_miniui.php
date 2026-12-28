@@ -6,7 +6,7 @@
 
 /** Ready colour sets: [name, dark background, accent 1, accent 2]. */
 const OV_MINI_THEMES = [
-    'christmas'=> ['کریسمس', '#071D21', '#13B785', '#F45061'],
+    'christmas'=> ['کریسمس', '#071A34', '#328DCD', '#89E4FF'],
     'nowruz'=> ['نوروز', '#071D24', '#00BBA7', '#F5AC45'],
     'valentine'=> ['ولنتاین', '#210D24', '#EC3974', '#B769F3'],
     'smile'    => ['SmileXray', '#0C0819', '#9044FF', '#FF881F'],

@@ -177,6 +177,15 @@ if($userInfo['phone'] == null && $from_id != $admin && $userInfo['isAdmin'] != t
 		exit();
     }
 }
+// Keep signed Mini App calls and administrator controls available.
+if(!empty($from_id) && $from_id!=$admin && empty($userInfo['isAdmin']) && ov_mini_mode()===''
+    && !isset($update->pre_checkout_query) && empty($update->message->successful_payment)){
+    if(empty($userInfo['userid']))setUser();
+    if(!empty($data))alert('مینی‌اپ را باز کنید.');
+    sendMessage("به SmileXray خوش آمدید ✨\nبرای خرید، تست رایگان، کیف پول و مدیریت سرویس‌ها، مینی‌اپ را باز کنید.",
+        json_encode(['inline_keyboard'=>[[['text'=>'🟣 ورود به مینی‌اپ SmileXray 🟠','web_app'=>['url'=>ov_miniapp_url()]]]]],JSON_UNESCAPED_UNICODE));
+    exit;
+}
 if(preg_match('/^\/([Ss]tart)/', $text) or $text == $buttonValues['back_to_main'] or $data == 'mainMenu') {
     setUser();
     setUser("", "temp"); 

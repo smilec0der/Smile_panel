@@ -3,7 +3,8 @@ from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
-        self.rfile.read(int(self.headers['content-length']))
+        body=self.rfile.read(int(self.headers['content-length']))
+        if 'sendmessage' in self.path.lower():Path('/tmp/reply').write_bytes(body)
         if self.path.startswith('http://') and 'getMe' in self.path:Path('/tmp/proxied').touch()
         if 'deleteWebhook' in self.path or 'setWebhook' in self.path:Path('/tmp/hook-change').touch()
         self.send_response(200);self.end_headers()
@@ -43,7 +44,18 @@ assert Path('/tmp/proxied').exists()
 assert not Path('/tmp/hook-change').exists()
 assert json.loads(Path('/var/lib/smile-shop/telegram-transport.json').read_text())['mode']=='webhook'
 run('runuser','-u','smilebot','--','php','/opt/smile-shop/poll.php')
+def start(marker):
+    reply=Path('/tmp/reply')
+    reply.unlink(missing_ok=True)
+    msg={'message_id':22,'date':int(time.time()),'chat':{'id':11,'type':'private'},'from':{'id':11,'first_name':'Test','username':'test'},'text':'/start'}
+    run('curl','-fsS','https://shop.example.org:88/overal-bot/t/1/bot.php','-H','X-Telegram-Bot-Api-Secret-Token: mock','-H','Content-Type: application/json','-d',json.dumps({'update_id':int(time.time()),'message':msg}))
+    for _ in range(25):
+        if reply.exists() and marker in reply.read_bytes():return
+        time.sleep(.1)
+    raise AssertionError(reply.read_bytes()[:800] if reply.exists() else 'no reply')
+start(b'miniapp.php')
 Path('/tmp/leave').touch()
+start(b'haveJoined')
 assert api('sxCard')['join']=='https://t.me/SmileXray'
 Path('/tmp/leave').unlink()
 assert api('sxCard')['amount']==15000

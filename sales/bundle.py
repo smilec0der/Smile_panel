@@ -3,17 +3,18 @@ import base64,zlib,hashlib,tarfile,json,sys
 from pathlib import Path
 src=Path(__file__).parent
 manifest={}
+shop27=json.loads((src/"shop27.json").read_text())
 shop25=json.loads((src/'shop25.json').read_text())
 base24=json.loads((src/'smile24-hashes.json').read_text())
 last=json.loads((src/'smile6-hashes.json').read_text())
 previous=json.loads((src/'smile5-hashes.json').read_text())
 prior=json.loads((src/'smile4-hashes.json').read_text())
 with tarfile.open(sys.argv[1]) as archive:
-    for p in [src/'gifts.php',src/'overal/assets/smile/v2mark.png',src/'tls.py',src/'overal/.htaccess',src/'poll.php',src/'manage.php',src/'manage.py',src/'activate.php',*(src/'overal').rglob('*.php')]:
+    for p in [src/'overal/assets/smile/smilexray.png',src/'gifts.php',src/'overal/assets/smile/v2mark.png',src/'tls.py',src/'overal/.htaccess',src/'poll.php',src/'manage.php',src/'manage.py',src/'activate.php',*(src/'overal').rglob('*.php')]:
         rel=p.relative_to(src).as_posix()
         try:old=archive.extractfile('sales/'+rel).read()
         except KeyError:
-            if rel not in ('gifts.php','overal/assets/smile/v2mark.png','manage.php','manage.py','overal/settings/sx.php','poll.php','overal/panel/telegram.php','overal/core/telegram.php','overal/settings/catalog.php','overal/settings/trials.php','overal/panel/trials.php','overal/panel/subscription.php','overal/settings/smileSub.php'):raise
+            if rel not in ('overal/assets/smile/smilexray.png','gifts.php','overal/assets/smile/v2mark.png','manage.php','manage.py','overal/settings/sx.php','poll.php','overal/panel/telegram.php','overal/core/telegram.php','overal/settings/catalog.php','overal/settings/trials.php','overal/panel/trials.php','overal/panel/subscription.php','overal/settings/smileSub.php'):raise
             old=None
         data=p.read_bytes() if p.suffix=='.png' else p.read_bytes().replace(b'\r\n',b'\n')
         if rel in ('overal/core/master.php','tls.py','overal/panel/certificate.php'):
@@ -22,7 +23,7 @@ with tarfile.open(sys.argv[1]) as archive:
             data,old=adjust(data),adjust(old)
         if old==data:continue
         if rel=='overal/core/cron.php':raise RuntimeError('Adapt standalone paths before packaging '+rel)
-        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',prior.get(rel,''),previous.get(rel,''),last.get(rel,''),base24.get(rel,''),shop25.get(rel,''),{'overal/panel/trials.php': '424d1ed3cc76ceae26f73f239028403cc6b6713223e3e98b6309d462b534e66f', 'overal/settings/miniapp.php': '51c8ce2b3fde99376da79d6bedbeb8e83bd09f2c953dbe014464cf994e63de06'}.get(rel,'')],base64.b64encode(data).decode()]
+        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',prior.get(rel,''),previous.get(rel,''),last.get(rel,''),base24.get(rel,''),shop25.get(rel,''),shop27.get(rel,''),{'overal/panel/trials.php': '424d1ed3cc76ceae26f73f239028403cc6b6713223e3e98b6309d462b534e66f', 'overal/settings/miniapp.php': '51c8ce2b3fde99376da79d6bedbeb8e83bd09f2c953dbe014464cf994e63de06'}.get(rel,'')],base64.b64encode(data).decode()]
 payload=base64.b64encode(zlib.compress(json.dumps(manifest,sort_keys=True).encode(),9)).decode()
 Path(sys.argv[2]).write_text((src/'refresh.py').read_text().replace("PAYLOAD=''","PAYLOAD='"+payload+"'"),newline='\n')
 print('Packaged',len(manifest),'changes')

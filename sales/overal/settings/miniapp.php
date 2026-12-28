@@ -862,6 +862,15 @@ body .num,body .sxnum,body .wallet .row2,body .gc b,body .sx-price b,body .d,bod
 body .num{unicode-bidi:isolate}
 .sm-trial{display:flex;align-items:center;text-align:start;gap:12px;width:100%;margin:12px 0;padding:16px;border:1px solid color-mix(in srgb,var(--c1) 54%,transparent);background:linear-gradient(115deg,color-mix(in srgb,var(--c1) 21%,transparent),color-mix(in srgb,var(--c2) 12%,transparent));border-radius:20px}
 .sm-trial small{display:block;line-height:1.9;margin-top:3px}.sm-trial img{width:36px;height:36px;object-fit:contain}
+.haft{display:block;width:min(78%,285px);margin:-4px auto 4px;filter:drop-shadow(0 3px 8px #2eca9366)}
+body[data-holiday=christmas] .sm-brand{margin-top:19px;background:linear-gradient(140deg,#194e83,#12304c);color:white;box-shadow:inset 0 3px 0 #dafaff,0 0 18px #98dcff44}
+body[data-holiday] .sm-brand img{border-radius:50%;animation:none}
+body[data-holiday=christmas] .sm-brand:after{content:"";position:absolute;left:4px;top:-20px;width:55px;height:39px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 43'%3E%3Cpath fill='%23ec2746' d='M9 34Q14 -13 45 9L55 24 40 17 48 32Z'/%3E%3Cpath fill='%23b70f33' d='M42 13L36 27 48 31Z'/%3E%3Cpath stroke='white' stroke-width='11' stroke-linecap='round' d='M8 36Q29 27 47 33'/%3E%3Ccircle cx='53' cy='24' r='7' fill='white'/%3E%3C/svg%3E");transform:rotate(-12deg);pointer-events:none}
+@media(max-width:370px){body[data-holiday=christmas] .sm-brand:after{width:44px;top:-16px}}
+.snowfield{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.snowfield i{position:absolute;top:-24px;color:#effaff;text-shadow:0 0 6px #9dd9ff;opacity:.68;font-style:normal;animation:sxSnow linear infinite}
+@keyframes sxSnow{0%{transform:translate(-12px,0)}50%{transform:translate(15px,53vh)}100%{transform:translate(-8px,calc(100vh + 40px))}}
+@media(prefers-reduced-motion:reduce){.snowfield{display:none}}
 .sm-season{position:relative;display:flex;justify-content:center;align-items:center;gap:9px;padding:7px 0 11px;font-size:13px;font-weight:700;overflow:hidden}
 .sm-season i{font-style:normal;color:var(--c2);filter:drop-shadow(0 1px 5px var(--c1))}
 .sm-season:before,.sm-season:after{content:'';width:22%;height:1px;background:linear-gradient(90deg,transparent,var(--c2))}
@@ -897,9 +906,26 @@ body .gg .gc,body .gg.big .gc{margin-top:-11px;gap:0}
 body .tabs button{min-width:0;font-size:clamp(9px,2.7vw,12px);padding-inline:1px}
 </style></head>
 <?php $season=['christmas'=>['❄','کریسمس مبارک','🎄'],'nowruz'=>['🌷','نوروزتان پیروز','🌱'],'valentine'=>['♥','ولنتاین مبارک','💌']][$MINI_UI['theme']]??null; ?>
-<body class="<?= $season?'season':'' ?>">
+<body data-holiday="<?= htmlspecialchars($MINI_UI['theme']) ?>" class="<?= $season?'season':'' ?>">
 <?php if($season): ?><div class="sm-season"><i><?= $season[0] ?></i><?= $season[1] ?><i><?= $season[2] ?></i></div><?php endif ?>
-<div class="sm-brand"><img width="44" height="44" src="<?= $MINI_UI['logo']?'miniapp.php?img='.rawurlencode($MINI_UI['logo']):'../assets/smile/smile.jpg' ?>" alt=""><span><?= htmlspecialchars($UIname ?: 'SmileXray') ?></span>
+<?php if($MINI_UI['theme']==='christmas'): ?>
+<div class="snowfield" aria-hidden="true"><?php for($n=0;$n<40;$n++): ?><i style="left:<?=($n*37)%101?>%;animation-duration:<?=7+$n%11?>s;animation-delay:-<?=($n*7)%19?>s;font-size:<?=8+$n%9?>px"><?= $n%5?'•':'❄' ?></i><?php endfor ?></div>
+<?php elseif($MINI_UI['theme']==='nowruz'): ?>
+<svg class="haft" role="img" aria-label="هفت سین نوروز، سیب، سنجد، سیر، سبزه، سرکه، سمنو و سماق" viewBox="0 0 300 78">
+<defs><linearGradient id="tray"><stop stop-color="#118985"/><stop offset=".5" stop-color="#5aedd0"/><stop offset="1" stop-color="#12818a"/></linearGradient>
+<g id="bowl"><path d="M-17 0Q-15 17 0 16T17 0Z" fill="url(#tray)" stroke="#ffd895"/><path d="M-11 6Q0 15 11 6" fill="none" stroke="#fff9cd" stroke-dasharray="2 2" stroke-width="2"/></g></defs>
+<ellipse cx="150" cy="68" rx="146" ry="8" fill="#08897c" stroke="#ffc370"/>
+<ellipse cx="150" cy="28" rx="24" ry="26" fill="#a3e6ee" stroke="#f9cb75" stroke-width="4"/><path d="M135 27l16-18m-15 29 23-26" stroke="#fff9" stroke-width="4"/>
+<?php foreach([105,195] as $x): ?><g transform="translate(<?=$x?> 24)"><rect width="8" height="28" x="-4" fill="#fff3cd"/><path d="M0 -16Q-11 0 0 0Q9 0 0 -16" fill="#ffb641"/></g><?php endforeach ?>
+<g transform="translate(27 50)"><path d="M0 0C-22 0-17-25-1-19C17-26 20 0 0 0" fill="#ff405a"/><path d="M0-19q-13-1-10-10Q1-29 0-19" fill="#91eb70"/><use href="#bowl"/></g>
+<g transform="translate(68 51)" fill="#b54826"><circle cy="-12" r="7"/><circle cx="-8" cy="-5" r="7"/><circle cx="7" cy="-5" r="7"/><use href="#bowl"/></g>
+<g transform="translate(109 53)"><path d="M0-25C-1-12-19-13-10 0H10C18-14 3-10 0-25" fill="#fff4dd"/><use href="#bowl"/></g>
+<g transform="translate(150 56)"><path d="M-15 0l-7-28 11 10-3-17 11 16 3-21 6 22 9-16-2 18 10-11-8 27" fill="#68d744"/><path d="M-17-7h34" stroke="#ff4f63" stroke-width="5"/><use href="#bowl"/></g>
+<g transform="translate(191 54)"><path d="M-6-29H6V-18Q19-12 11 0H-11Q-19-12-6-18Z" fill="#cb7236" stroke="#ffefc2" stroke-width="2"/><use href="#bowl"/></g>
+<g transform="translate(232 51)"><ellipse cy="-2" rx="16" ry="5" fill="#934420"/><use href="#bowl"/></g>
+<g transform="translate(273 50)"><path d="M-16 0Q0-25 16 0" fill="#df3857"/><use href="#bowl"/></g></svg>
+<?php endif ?>
+<div class="sm-brand"><img width="44" height="44" src="<?= $MINI_UI['logo']?'miniapp.php?img='.rawurlencode($MINI_UI['logo']):'../assets/smile/smilexray.png' ?>" alt=""><span><?= htmlspecialchars($UIname ?: 'SmileXray') ?></span>
 <button class="trial-entry" data-tab="trial" dir="rtl"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h24v6H4zM6 19v9h20v-9M16 13v15M16 13C3 13 6 1 12 7zM16 13c13 0 10-12 4-6z"/><path fill="#ffe27a" stroke="none" d="M27 1l1.5 4L32 6.5 28.5 8 27 12l-1.5-4L22 6.5 25.5 5z"/><path d="M10 21q6 6 12 0" stroke-linecap="round"/></svg>تست رایگان</button></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient>
 <linearGradient id="gOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3BE38A"/><stop offset="1" stop-color="#2FE0D0"/></linearGradient>
@@ -994,7 +1020,7 @@ function qrBox(src){return '<div class="qrb" id="qrb"><img class="q" alt="QR" sr
 var V={},BI=0,BT=null;
 function stopBanner(){clearInterval(BT);BT=null;}
 V.home=function(){var d=D,n=(d.name||'').trim(),act=d.orders.filter(function(o){return svcState(o).st!=='dead';});
-  var h='<div class="stag"><div class="hdr"><div class="logo">'+'<img src="../assets/smile/smile.jpg" alt="SmileXray">'+'</div><div class="t"><b>'+esc(brand())+'</b><small>'+esc(U.tagline||'')+'</small></div>'
+  var h='<div class="stag"><div class="hdr"><div class="logo">'+'<img src="../assets/smile/smilexray.png" alt="SmileXray">'+'</div><div class="t"><b>'+esc(brand())+'</b><small>'+esc(U.tagline||'')+'</small></div>'
    +'<button class="ib glass" data-refresh aria-label="به‌روزرسانی">'+ic('ref',20)+'</button></div>';
   if(U.notice&&S('notice'))h+='<div class="notice">'+ic('bolt',18)+'<div class="mq'+(U.notice.length<38?' fit':'')+'"><span>'+esc(U.notice)+'</span></div></div>';
   var hr=new Date().getHours(),greet=hr<5?'شب بخیر':hr<12?'صبح بخیر':hr<17?'روز بخیر':hr<20?'عصر بخیر':'شب بخیر';
@@ -1209,7 +1235,7 @@ function openTransfer(){
  api('sxCard',{hash:hash}).then(function(data){
   transfer=Object.assign({hash:hash},data);
   show(function(){return '<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h2>واریز کارت به کارت</h2></div>'+
-  '<div class="wallet"><span class="wl"><img src="../assets/smile/smile.jpg"></span><div class="lbl">SmileXray</div><button dir="ltr" class="sxnum" data-copy="'+esc(data.num.replace(/\s|-/g,''))+'">'+esc(data.num)+' '+ic('copy',16)+'</button><div>'+esc(data.holder)+'</div></div>'+
+  '<div class="wallet"><span class="wl"><img src="../assets/smile/smilexray.png"></span><div class="lbl">SmileXray</div><button dir="ltr" class="sxnum" data-copy="'+esc(data.num.replace(/\s|-/g,''))+'">'+esc(data.num)+' '+ic('copy',16)+'</button><div>'+esc(data.holder)+'</div></div>'+
   '<div class="rc"><div class="tot"><span>مبلغ واریز</span><b>'+money(data.amount)+' تومان</b></div><p>'+money(data.amount*10)+' ریال</p></div>'+
   '<p class="lead">مبلغ را در موبایل‌بانک واریز کنید و تصویر رسید را بفرستید. پس از تأیید مدیر، کیف پول شارژ می‌شود.</p><input type="file" id="sxFile" accept="image/jpeg,image/png" class="in"><button class="main" data-receipt>ارسال رسید به مدیر</button>';});
  }).catch(fail);
@@ -1245,7 +1271,7 @@ function dayLabel(ts){var d=new Date(ts*1000),n=new Date(),y=new Date(Date.now()
 V.wal=function(){var d=D,mn=d.minCharge||0,mx=d.maxCharge||0;
   var pre=[50000,100000,200000,500000].filter(function(a){return a>=mn&&(!mx||a<=mx);});
   var h='<div class="h1">کیف پول</div><p class="lead">با موجودی کیف پول، خرید و تمدید فوری و بدون معطلی انجام می‌شه.</p>'
-   +'<div class="wallet"><span class="wl">'+'<img src="../assets/smile/smile.jpg" alt="SmileXray">'+'</span><div class="lbl">'+ic('wal',15)+'موجودی فعلی</div><div class="amt num">'+money(d.wallet)+'<small>تومان</small></div>'+(d.pending>0?'<span class="pend">⏳ در انتظار تأیید: '+money(d.pending)+'</span>':'')
+   +'<div class="wallet"><span class="wl">'+'<img src="../assets/smile/smilexray.png" alt="SmileXray">'+'</span><div class="lbl">'+ic('wal',15)+'موجودی فعلی</div><div class="amt num">'+money(d.wallet)+'<small>تومان</small></div>'+(d.pending>0?'<span class="pend">⏳ در انتظار تأیید: '+money(d.pending)+'</span>':'')
    +'<div class="row2"><span class="chipc"></span><span>'+esc(brand())+'</span></div></div>';
   if(d.walletOn){h+='<h2>افزایش موجودی</h2><div class="chips">'+pre.map(function(a){return '<button class="glass num'+(W.amt==a?' on':'')+'" data-amt="'+a+'">'+money(a)+' <small>تومان</small></button>';}).join('')+'</div>'
    +'<input class="in num" id="amt" inputmode="numeric" placeholder="مبلغ دلخواه به تومان'+(mn?' (حداقل '+money(mn)+')':'')+'" value="'+(W.amt&&pre.indexOf(W.amt)<0?W.amt:'')+'">'

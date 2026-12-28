@@ -75,7 +75,7 @@ $info = $msgs[$_GET['e'] ?? ''] ?? '';
 <main class="login">
   <form method="post" class="card login-card" autocomplete="on">
     <div class="login-tools"><?= ov_theme_picker_html('login') ?><?= ov_lang_switch_html() ?></div>
-    <img class="login-logo" src="../assets/smile/smile.jpg" alt="SmileXray">
+    <img class="login-logo" src="../assets/smile/smilexray.png" alt="SmileXray">
     <h1>پنل مدیریت ربات</h1>
     <?php if ($error): ?><div class="flash error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
     <?php if ($info): ?><div class="flash <?= ($_GET['e'] ?? '') === 'out' ? 'ok' : 'warn' ?>"><?= htmlspecialchars($info) ?></div><?php endif; ?>
