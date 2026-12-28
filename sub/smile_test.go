@@ -20,7 +20,7 @@ func TestSmileProtocolVisibility(t *testing.T) {
   })
   if err != nil {t.Fatal(err)}
   html:=buf.String()
-  if strings.Contains(html,"OpenVPN Connect")!=tc.ov || strings.Contains(html,"download.wireguard.com")!=tc.wg || !strings.Contains(html,"60 B") {
+  if strings.Contains(html,"v2-mark") || strings.Contains(html,"OpenVPN Connect")!=tc.ov || strings.Contains(html,"download.wireguard.com")!=tc.wg || !strings.Contains(html,"60 B") {
    t.Fatalf("unexpected page for %+v",tc)
   }
  }
@@ -37,7 +37,7 @@ func TestSmileMixedSubscription(t *testing.T) {
  })
  if err!=nil {t.Fatal(err)}
  html:=buf.String()
- for _,want:=range []string{"V2Box","Streisand","NPV Tunnel","vless://","sample-psk","AmneziaWG","SmileXray","SmileC0der"} {
+ for _,want:=range []string{`class="v2-panel"`,`class="v2-mark"`,"کپی کانفیگ","V2Box","Streisand","NPV Tunnel","vless://","sample-psk","AmneziaWG","SmileXray","SmileC0der"} {
   if !strings.Contains(html,want){t.Errorf("missing %s",want)}
  }
  if strings.Contains(html,"<sample>") || strings.Contains(html,"Cisco AnyConnect") {t.Fatal("unescaped or unrelated credential")}
