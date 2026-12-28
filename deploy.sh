@@ -16,7 +16,7 @@ UNIT_FALLBACK="vpn-ui"
 # The management menu (`vpn-ui`). Installed from INSIDE the binary we just placed
 # ($DEST install-menu), never curled from the repo's default branch: that would pin
 # a menu from a different release than the binary it drives.
-MENU="/usr/bin/vpn-ui"
+MENU="/usr/bin/smile-panel"
 DL_URL="https://github.com/$REPO/releases/latest/download/$ASSET"
 # The panel keeps its SQLite DB next to the binary (exe dir). Backups go beside it.
 DB="$DEST_DIR/vpn-ui.db"

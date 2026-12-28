@@ -340,7 +340,7 @@ body { background:var(--bg); }
               <div class="lgt-control" :class="{ 'is-invalid': loginError }">
                 <svg class="lgt-icon" aria-hidden="true"><use href="#lgt-i-lock"></use></svg>
                 <input id="lgt-pass" name="password" :type="passwordVisible ? 'text' : 'password'"
-                  autocomplete="current-password" v-model.trim="user.password"
+                  autocomplete="current-password" v-model="user.password"
                   :aria-invalid="loginError ? 'true' : 'false'" required>
                 <button type="button" class="lgt-reveal" @click="passwordVisible = !passwordVisible"
                   :aria-pressed="passwordVisible ? 'true' : 'false'"

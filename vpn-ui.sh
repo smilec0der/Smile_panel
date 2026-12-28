@@ -745,9 +745,11 @@ item_username() {
 }
 
 item_password() {
-    local v; printf '  %snew password%s: ' "$BLUE" "$R"; read -rs v || return 0; printf '\n'
+    local v; printf '  %snew password%s: ' "$BLUE" "$R"; IFS= read -rs v || return 0; printf '\n'
     [[ -n "$v" ]] || { warn "no password entered, nothing changed."; return 0; }
-    "$BIN" --pass "$v" || warn "changing the password failed."
+    local repeat; printf '  repeat password: '; IFS= read -rs repeat || return 0; printf '\n'
+    [[ "$v" == "$repeat" ]] || { warn "passwords differ"; return 0; }
+    printf '%s\n' "$v" | "$BIN" --pass-stdin || warn "changing the password failed."
 }
 
 item_port() {
@@ -890,7 +892,7 @@ show_menu() {
 
     printf '\n'
     hr
-    printf '%s[%sVPN-UI%s]%s management   %sv%s%s\n' \
+    printf '%s[%sSmile Panel%s]%s management   %sv%s%s\n' \
         "$B$TEAL" "$GREEN" "$TEAL" "$R" "$D" "$(info_get version)" "$R"
     printf '  %spanel%s %s   %sunit%s %s (%s)\n' "$D" "$R" "$panel" "$D" "$R" "$unit" "$state"
     hr
@@ -938,7 +940,7 @@ menu_loop() {
             15) item_xray_logs ;;
             16) item_cores_restart ;;
             17) item_ssl ;;
-            18) python3 -I /opt/smile-shop/manage.py || true ;;
+            18) if [[ -f /opt/smile-shop/manage.py ]]; then python3 -I /opt/smile-shop/manage.py || true; else warn "Shop not installed."; fi ;;
             0)  return 0 ;;
             "") continue ;;
             *)  warn "invalid choice: '${choice}'" ;;

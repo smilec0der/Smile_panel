@@ -1514,7 +1514,7 @@ func installMenuScript(args []string) {
 		fmt.Fprintln(os.Stderr, "Failed to install the management menu:", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Installed the vpn-ui management menu -> %s (run: %s)\n", dest, filepath.Base(dest))
+	fmt.Printf("Installed the Smile Panel management menu -> %s (run: %s)\n", dest, filepath.Base(dest))
 }
 
 // ensureMenuInstalled writes the `vpn-ui` management menu to MenuScriptPath on panel
@@ -2905,6 +2905,13 @@ func main() {
 				}
 			case "user":
 				setUser, hasExplicit = takeVal(), true
+			case "pass-stdin":
+				line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+				if err != nil || len(line) < 2 {
+					fmt.Fprintln(os.Stderr, "missing password")
+					os.Exit(1)
+				}
+				setPass, hasExplicit = strings.TrimSuffix(line, "\n"), true
 			case "pass":
 				setPass, hasExplicit = takeVal(), true
 			case "path":
@@ -2932,7 +2939,9 @@ func main() {
 			// value wins over the random one) and before --systemd (so the unit boots
 			// with the new settings).
 			if hasExplicit {
-				applyExplicitSetting(setUser, setPass, setPort, setPath)
+				if err := applyExplicitSetting(setUser, setPass, setPort, setPath); err != nil {
+					os.Exit(1)
+				}
 			}
 			if doSystemd {
 				installSystemd()

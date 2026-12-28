@@ -19,7 +19,7 @@ import (
 // `vpn-ui-amd64 install-menu` (which deploy.sh runs on every install and update).
 // Declared here, in the package that must REMOVE it, so the installer in main.go
 // and this teardown can never drift apart on the path.
-const MenuScriptPath = "/usr/bin/vpn-ui"
+const MenuScriptPath = "/usr/bin/smile-panel"
 
 // UninstallOptions configures a host teardown.
 type UninstallOptions struct {
