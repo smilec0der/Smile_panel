@@ -80,6 +80,17 @@ token=db("SELECT sub_id FROM smile_sales WHERE ready=1 ORDER BY sub_id LIMIT 1")
 mock=Path('mock')
 mock.mkdir(mode=0o755)
 mock.chmod(0o755)
+# Serve actual HTML from the tested binary over the fixture HTTPS origin.
+render=Path('/tmp/rendered.html')
+if render.exists():
+    (mock/token).write_bytes(render.read_bytes())
+    (mock/'.htaccess').write_text('ForceType text/html'+chr(10))
+    (mock/'.htaccess').chmod(0o644)
+    for prefix in (hosted,'https://shop.example.org:88/overal-bot/t/1/s/'):
+        body=run('curl','-fsS','-H','Accept: text/html',prefix+token)
+        assert body.count('class="v2-mark"')==2 and 'class="v2-panel"' in body and 'vless://' in body
+        assert body==render.read_text().strip()
+    print('Bot short and legacy URLs preserved the complete glass card and both marks')
 (mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^panel/smile/v1/manage/inbounds/(list|addClient)$ gateway.php [END]\n')
 (mock/'gateway.php').write_text('''<?php
 $path='/tmp/sx-clients.json';
@@ -127,6 +138,17 @@ hosted='https://shop.example.org:88/s/'
 assert run('curl','-fsS','https://shop.example.org:88/overal-bot/t/1/s/'+token)=='mock-sub'
 assert api('trials')['trialLinks'][0]['url'].startswith(hosted)
 assert run('curl','-fsS',hosted+token)=='mock-sub'
+# Serve actual HTML from the tested binary over the fixture HTTPS origin.
+render=Path('/tmp/rendered.html')
+if render.exists():
+    (mock/token).write_bytes(render.read_bytes())
+    (mock/'.htaccess').write_text('ForceType text/html'+chr(10))
+    (mock/'.htaccess').chmod(0o644)
+    for prefix in (hosted,'https://shop.example.org:88/overal-bot/t/1/s/'):
+        body=run('curl','-fsS','-H','Accept: text/html',prefix+token)
+        assert body.count('class="v2-mark"')==2 and 'class="v2-panel"' in body and 'vless://' in body
+        assert body==render.read_text().strip()
+    print('Bot short and legacy URLs preserved the complete glass card and both marks')
 (mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^[a-f0-9]+(/configs/.+)?$ reply.php [END]\n')
 (mock/'reply.php').write_text('''<?php
 header('Subscription-Userinfo: upload=1; download=22; total=1000; expire=3000');
