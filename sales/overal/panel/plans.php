@@ -4,13 +4,14 @@ require __DIR__ . '/includ/ui.php';
 
 
 
-const TABS = ['single' => 'پلن اختصاصی', 'shared' => 'پلن اشتراکی', 'rahgozar' => 'پلن رهگذر'];
-$tab = array_key_exists($_GET['tab'] ?? '', TABS) ? $_GET['tab'] : 'single';
+require_once __DIR__.'/../settings/catalog.php';
+const TABS = ['shared' => 'پلن اشتراکی', 'rahgozar' => 'پلن رهگذر'];
+$tab = array_key_exists($_GET['tab'] ?? '', TABS) ? $_GET['tab'] : 'shared';
 
 handle_post(function ($a) use ($tab) {
     $id = post_int('id');
     if ($a === 'save') {
-        $kind = array_key_exists($_POST['kind'] ?? '', TABS) ? $_POST['kind'] : 'single';
+        $kind = array_key_exists($_POST['kind'] ?? '', TABS) ? $_POST['kind'] : 'shared';
         $f = [
             'title' => post_str('title', 150), 'catid' => post_int('catid'), 'server_id' => post_int('server_id'),
             'protocol' => in_array($_POST['protocol'] ?? '', ['vless', 'vmess', 'trojan', 'wireguard'], true) ? $_POST['protocol'] : 'vless',
@@ -109,7 +110,11 @@ handle_post(function ($a) use ($tab) {
 }, 'tab=' . $tab . (in_array($_GET['st'] ?? '', ['on', 'off'], true) ? '&st=' . $_GET['st'] : ''));
 
 q("DELETE FROM server_plans WHERE active=0 AND step < 10 AND title='' AND date < ?", 's', (string)(time() - 3600));   // abandoned bot-wizard rows
-$cats = []; foreach (q("SELECT id, title FROM server_categories WHERE parent=0 AND title<>'' ORDER BY id") as $c) $cats[$c['id']] = $c['title'];
+$cats = []; foreach (q("SELECT id, title FROM server_categories WHERE parent=0 AND title<>'' ORDER BY id") as $c) {
+    $meta=json_decode(setting_get('sxcat_'.$c['id'],'{}'),true);
+    $names=sxNames($meta['proto']??'');
+    $cats[$c['id']]=$c['title'].($names?' - '.$names:'');
+}
 $srvs = []; foreach (q("SELECT id, title, flag FROM server_info ORDER BY id") as $s) $srvs[$s['id']] = trim($s['flag'] . ' ' . $s['title']);
 $srvReality = []; foreach (q("SELECT id, reality FROM server_config") as $s) $srvReality[(int)$s['id']] = $s['reality'] === 'true';
 

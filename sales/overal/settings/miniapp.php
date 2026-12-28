@@ -123,14 +123,14 @@ if (isset($_GET['api'])) {
         catch(Throwable $e){$out(['error'=>'خطای ثبت تست، دوباره تلاش کنید.'],503);}
     }
     if ($act === 'home') {
-        $rows = ov_q("SELECT o.*, p.days pdays, p.volume pvol, p.title ptitle, s.title stitle, s.flag sflag FROM orders_list o LEFT JOIN server_plans p ON p.id=o.fileid LEFT JOIN server_info s ON s.id=o.server_id WHERE o.userid=? AND o.status=1 ORDER BY o.id DESC LIMIT 50", 's', $uid);
+        $rows = ov_q("SELECT o.*, p.days pdays, p.volume pvol, p.title ptitle,p.smile_protocols ptypes,p.protocol pproto, s.title stitle, s.flag sflag FROM orders_list o LEFT JOIN server_plans p ON p.id=o.fileid LEFT JOIN server_info s ON s.id=o.server_id WHERE o.userid=? AND o.status=1 ORDER BY o.id DESC LIMIT 50", 's', $uid);
         $use = ov_mini_usage($rows);
         $orders = [];
         foreach ($rows as $o) {
             $exp = (int)$o['expire_date'];
             $us = $use[(string)$o['id']] ?? null;
             $sub = $o['token'] ? (smile_link_by_token($o['token'])?:'') : '';
-            $orders[] = ['id' => (int)$o['id'], 'remark' => $o['remark'], 'plan' => (string)($o['ptitle'] ?? ''), 'server' => trim(($o['sflag'] ?? '') . ' ' . ($o['stitle'] ?? '')),
+            $orders[] = ['id' => (int)$o['id'], 'remark' => $o['remark'], 'plan' => (string)($o['ptitle'] ?? ''), 'server' => (string)($o['stitle']??''),'icons'=>array_values(sxProtocols($o['ptypes']?:($o['pproto']??''))),
                 'expire' => $exp, 'left' => max(0, $exp - $now), 'total' => max(1, (int)($o['pdays'] ?? 30)) * 86400,
                 'used' => $us ? $us['used'] : null, 'vol' => $us ? $us['total'] : ((float)($o['pvol'] ?? 0) * 1073741824),
                 'on' => $us ? $us['on'] : ($exp === 0 || $exp > $now),
@@ -833,6 +833,13 @@ body .h1{overflow-wrap:anywhere;line-height:1.6}
 @media(max-width:390px){.sx-group{grid-template-columns:52px minmax(0,1fr);padding:14px;gap:10px}.sx-price{grid-column:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap}}
 </style>
 <script>
+function sxIcons(items){
+ const list=items&&items.length?items:[['VPN','']];
+ return '<span class="sx-stack" dir="ltr" data-count="'+Math.min(list.length,3)+'">'+list.map(([name,file])=>{
+   const tag=name==='V2Ray'?'V2':name.slice(0,2).toUpperCase();
+   return file&&file!=='v2.png'?'<img alt="'+name+'" src="../assets/smile/'+file+'">':'<strong aria-label="'+name+'">'+tag+'</strong>';
+ }).join('')+'</span>';
+}
 function smileBadges(p){
  const icons={'wg-c':['WireGuard','wg.png'],awg:['Amnezia','awg.png'],openvpn:['OpenVPN','ov.ico'],openconnect:['Cisco','cisco.svg'],l2tp:['L2TP','l2tp.svg']};
  const title=document.createElement('b');title.textContent=[p.title,p.location].filter(Boolean).join(' · ');
@@ -841,7 +848,7 @@ function smileBadges(p){
  icons.v2ray=['V2Ray','v2.png'];
  return '<div class="sm-icons">'+title.outerHTML+labels.map(k=>{
  const badge=document.createElement('span');badge.textContent=k.toUpperCase();
- if(Object.hasOwn(icons,k)){const [name,file]=icons[k];badge.textContent=name;const img=new Image(20,20);img.src='../assets/smile/'+file;img.alt='';badge.prepend(img)}
+ if(k==='v2ray'){badge.innerHTML=sxIcons([icons.v2ray])+'V2Ray'}else if(Object.hasOwn(icons,k)){const [name,file]=icons[k];badge.textContent=name;const img=new Image(20,20);img.src='../assets/smile/'+file;img.alt='';badge.prepend(img)}
  return badge.outerHTML}).join('')+'</div>';
 }
 </script>
@@ -860,6 +867,22 @@ body .num{unicode-bidi:isolate}
 @media(prefers-reduced-motion:no-preference){.sm-season i{animation:bloom 3s ease-in-out infinite alternate}.sm-season i:last-child{animation-delay:-2s}@keyframes bloom{to{transform:translateY(3px) rotate(16deg) scale(1.17)}}}
 body.season .wallet{background:radial-gradient(ellipse at 2% 110%,var(--c2),transparent 55%),repeating-radial-gradient(circle at 110% -10%,transparent 0 10px,#ffffff14 11px 12px),linear-gradient(130deg,var(--bgd),color-mix(in srgb,var(--c1) 60%,var(--bgd)),var(--bgd))}
 body.season .sm-brand{background:linear-gradient(125deg,color-mix(in srgb,var(--c1) 32%,transparent),color-mix(in srgb,var(--c2) 18%,transparent));animation:none;box-shadow:inset 0 1px 0 #ffffff21}
+</style>
+<style>
+body .sx-mark,body .sv-av{background:none;box-shadow:none;width:48px;height:auto;min-height:44px}
+body .sx-stack{display:flex;justify-content:center;align-items:center;gap:3px;flex-wrap:wrap;width:48px;flex:none}
+body .sx-stack>*{display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;object-fit:contain;background:white;padding:3px;border-radius:12px;box-shadow:0 2px 6px #0d041d45}
+body .sx-stack strong{font:900 23px/1 Arial,sans-serif;letter-spacing:-1.6px;color:white;background:linear-gradient(145deg,#359fff,#3534db);padding:0 1px 0 0}
+body .sx-stack:not([data-count="1"])>*{width:22px;height:22px;padding:1px;border-radius:7px;font-size:13px;letter-spacing:-.7px}
+body .sm-icons .sx-stack{padding:0;width:21px;background:none}
+body .sm-icons .sx-stack>*{width:20px;height:20px;border-radius:6px;font-size:12px;letter-spacing:-.5px}
+body .sv-h{gap:9px;align-items:center;flex-wrap:wrap}
+body .sv-t{flex:1 1 112px;min-width:0}
+body .sv-t b,body .sv-t small{white-space:normal;overflow-wrap:anywhere;line-height:1.55;text-align:right}
+body .sv-t b{font:700 14px/1.5 Orbit,VazSmile,sans-serif;unicode-bidi:isolate}
+body .sv-t small{font-size:12px;margin-top:3px}
+body .gg .gc,body .gg.big .gc{margin-top:-6px;gap:2px}
+body .gg .gc b,body .gg.big .gc b{font-weight:750;color:var(--ink);text-shadow:0 1px 2px #19092640;letter-spacing:-.035em!important}
 </style>
 </head>
 <?php $season=['christmas'=>['❄','کریسمس مبارک','🎄'],'nowruz'=>['🌷','نوروزتان پیروز','🌱'],'valentine'=>['♥','ولنتاین مبارک','💌']][$MINI_UI['theme']]??null; ?>
@@ -946,7 +969,7 @@ function gVol(o,s){if(s.volLeft!=null)return [gb(s.volLeft),'گیگ مانده']
 function fdate(ts){return new Date(ts*1000).toLocaleDateString('fa-IR',{day:'numeric',month:'long'});}
 function card(o){var s=svcState(o),gd=gDays(o,s),gv=gVol(o,s);
   return '<div class="sv glass '+s.st+'" data-svc="'+o.id+'" role="button">'
-  +'<div class="sv-h"><span class="sv-av">'+esc((o.server||'').split(' ')[0]||'🌐')+'</span><div class="sv-t"><b class="ltr">'+esc(o.remark)+'</b><small>'+esc([o.server.replace(/^\S+\s/,''),o.plan].filter(Boolean).join(' · '))+'</small></div>'
+  +'<div class="sv-h"><span class="sv-av">'+sxIcons(o.icons)+'</span><div class="sv-t"><b class="ltr">'+esc(o.remark)+'</b><small>'+esc([o.server,o.plan].filter(Boolean).join(' · '))+'</small></div>'
   +'<span class="pill '+s.st+'"><i></i>'+(o.test&&s.st!=='dead'?'تست':STL[s.st])+'</span></div>'
   +'<div class="sv-g"><div class="gg">'+arc(s.tf,s.st)+'<div class="gc"><b class="num">'+gd[0]+'</b><small>'+gd[1]+'</small></div></div>'
   +'<div class="gg">'+arc(s.vf,s.volLeft!=null&&s.vf<.1?'warn':'vol')+'<div class="gc"><b class="num">'+gv[0]+'</b><small>'+gv[1]+'</small></div></div></div>'
@@ -1074,18 +1097,18 @@ V.buy=function(){if(!CAT)return '<div class="sk" style="height:46px;margin-botto
   CAT.groups=Array.from(groups.values());
   return '<div class="steps"><div class="on">دسته‌بندی</div><div>پلن</div><div>پرداخت</div></div><h1 class="h1">انتخاب سرویس</h1><p class="lead">پروتکل و مدت اشتراک را انتخاب کنید.</p>'+trials+'<div class="sx-list">'+CAT.groups.map((g,i)=>{
     const avail=g.plans.filter(p=>!p.full);
-    return '<button class="sx-group glass" data-group="'+i+'" '+(avail.length?'':'disabled')+'><span class="sx-mark">'+(g.icon?'<img alt="" src="../assets/smile/'+esc(g.icon)+'">':ic('lock',24))+'</span><span class="sx-info"><b dir="auto">'+esc(g.title)+'</b><small><bdi>'+esc(g.name)+'</bdi> · '+fa(esc(g.period))+'</small><small>'+fa(g.plans.length)+' پلن</small></span><span class="sx-price">'+(avail.length?'از <b>'+money(Math.min(...avail.map(p=>p.price)))+'</b> تومان':'تکمیل ظرفیت')+'</span></button>';
+    return '<button class="sx-group glass" data-group="'+i+'" '+(avail.length?'':'disabled')+'><span class="sx-mark">'+sxIcons(g.icons||[[g.name,g.icon]])+'</span><span class="sx-info"><b dir="auto">'+esc(g.title)+'</b><small><bdi>'+esc(g.name)+'</bdi> · '+fa(esc(g.period))+'</small><small>'+fa(g.plans.length)+' پلن</small></span><span class="sx-price">'+(avail.length?'از <b>'+money(Math.min(...avail.map(p=>p.price)))+'</b> تومان':'تکمیل ظرفیت')+'</span></button>';
   }).join('')+'</div>';};
 function trialView(){
  let h='<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h1 class="h1">تست رایگان</h1></div>';
  if(CAT.trialCap&&CAT.trialCap.limit)h+='<p class="lead">سقف مشترک همه پروتکل‌ها · '+fa(CAT.trialCap.limit)+' بار در '+fa(CAT.trialCap.days)+' روز گذشته</p>';
  (CAT.trialLinks||[]).forEach(l=>{h+='<button class="sm-trial" data-copy="'+esc(l.url)+'">کپی لینک تست '+esc((CAT.trials[l.proto]||{}).name||l.proto)+'</button>'});
- return h+Object.entries(CAT.trials||{}).map(([k,r])=>'<button class="sm-trial" data-claim="'+esc(k)+'">'+(r.icon?'<img alt="" src="../assets/smile/'+esc(r.icon)+'">':'🎁')+'<span><b>'+esc(r.name)+'</b><small><bdi class="num">'+fa(r.gb)+'</bdi> گیگ · '+fa(r.hours)+' ساعت · تک‌کاربره</small><small>'+fa(r.limit)+' بار در '+fa(r.days)+' روز</small></span></button>').join('');
+ return h+Object.entries(CAT.trials||{}).map(([k,r])=>'<button class="sm-trial" data-claim="'+esc(k)+'">'+sxIcons([[r.name,r.icon]])+'<span><b>'+esc(r.name)+'</b><small><bdi class="num">'+fa(r.gb)+'</bdi> گیگ · '+fa(r.hours)+' ساعت · تک‌کاربره</small><small>'+fa(r.limit)+' بار در '+fa(r.days)+' روز</small></span></button>').join('');
 }
 function planView(){
   const s=CAT.servers.find(x=>x.id===B.srv),c=B.group!=null?CAT.groups[B.group]:s&&s.cats.find(x=>x.id===B.cat)||s&&s.cats[0];
   if(!c)return V.buy();B.cat=c.id;
-  var h='<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><div class="steps"><div class="ok">دسته‌بندی</div><div class="on">پلن</div><div>پرداخت</div></div></div><h1 class="h1">'+esc(c.title)+'</h1><p class="lead">حجم و تعداد کاربر را انتخاب کنید.</p>';
+  var h='<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><div class="steps"><div class="ok">دسته‌بندی</div><div class="on">پلن</div><div>پرداخت</div></div></div><h1 class="h1">'+esc(c.title)+(c.name?' - <bdi>'+esc(c.name)+'</bdi>':'')+'</h1><p class="lead">حجم و تعداد کاربر را انتخاب کنید.</p>';
   if(c.plans.length>1)h+='<div class="vt"><button class="'+(PV2==='card'?'on':'')+'" data-pv="card">کارتی</button><button class="'+(PV2==='tab'?'on':'')+'" data-pv="tab">مقایسه</button></div>';
   var best=0,bv=1e18;if(c.plans.length>2)c.plans.forEach(function(p){if(p.vol>0&&p.price/p.vol<bv){bv=p.price/p.vol;best=p.id;}});
   if(PV2==='tab'&&c.plans.length>1)h+='<div class="glass" style="padding:0;overflow:hidden"><table class="ctab"><tr><th>حجم</th><th>زمان</th><th>کاربر</th><th>قیمت</th><th>هر گیگ</th></tr>'+c.plans.map(function(p){return '<tr class="'+(p.id==B.plan?'on':'')+'" data-plan="'+p.id+'"'+(p.full?' style="opacity:.4"':'')+'><td class="num">'+smileBadges(p)+(p.vol>0?fa(p.vol):'∞')+'</td><td class="num">'+(p.days>0?fa(p.days):'∞')+'</td><td class="num">'+(p.ip>0?fa(p.ip):'∞')+'</td><td class="num">'+money(p.price)+'</td><td class="num">'+(p.vol>0?money(p.price/p.vol):'—')+'</td></tr>';}).join('')+'</table></div>';

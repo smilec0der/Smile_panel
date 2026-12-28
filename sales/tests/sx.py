@@ -105,7 +105,7 @@ assert db('SELECT panel_user FROM smile4_master.tenants WHERE id=1')=='example'
 url='https://shop.example.org:88/overal-bot/panel/'
 jar='/tmp/sx.cookies'
 run('curl','-fsS','-c',jar,'-d','username=example&password=temporary-test-password',url+'login.php')
-for page in ('certificate','telegram','settings','subscription'):
+for page in ('certificate','telegram','settings','subscription','category','plans'):
     html=run('curl','-fsS','-b',jar,url+page+'.php')
     assert '<main class="wrap"' in html and 'name="csrf"' in html,page
 assert not Path('/tmp/hook-change').exists()

@@ -4,6 +4,10 @@ require 'settings/ov_tools.php';
 require 'settings/trials.php';
 require 'settings/smile.php';
 require 'settings/ov_miniui.php';
+$meta=['proto'=>'v2ray,wg-c','days'=>30,'exact'=>true];
+if(!sxValidPlan($meta,'wg-c,vless',30)||sxValidPlan($meta,'wg-c',30))exit(9);
+$mix=sxGroup(['id'=>3],$meta,['days'=>30,'smile_protocols'=>'vless,wg-c']);
+if(count($mix['icons'])!==2||$mix['name']!=='V2Ray + WireGuard')exit(10);
 $connection=new mysqli('localhost','root','','smile4_t_1');
 function xui_safe_email($s,$key){return $s;}
 function xui_call($sid,$verb,$path,$data=null){

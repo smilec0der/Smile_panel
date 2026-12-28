@@ -3,6 +3,7 @@ import base64,zlib,hashlib,tarfile,json,sys
 from pathlib import Path
 src=Path(__file__).parent
 manifest={}
+base24=json.loads((src/'smile24-hashes.json').read_text())
 last=json.loads((src/'smile6-hashes.json').read_text())
 previous=json.loads((src/'smile5-hashes.json').read_text())
 prior=json.loads((src/'smile4-hashes.json').read_text())
@@ -20,7 +21,7 @@ with tarfile.open(sys.argv[1]) as archive:
             data,old=adjust(data),adjust(old)
         if old==data:continue
         if rel=='overal/core/cron.php':raise RuntimeError('Adapt standalone paths before packaging '+rel)
-        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',prior.get(rel,''),previous.get(rel,''),last.get(rel,'')],base64.b64encode(data).decode()]
+        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',prior.get(rel,''),previous.get(rel,''),last.get(rel,''),base24.get(rel,'')],base64.b64encode(data).decode()]
 payload=base64.b64encode(zlib.compress(json.dumps(manifest,sort_keys=True).encode(),9)).decode()
 Path(sys.argv[2]).write_text((src/'refresh.py').read_text().replace("PAYLOAD=''","PAYLOAD='"+payload+"'"),newline='\n')
 print('Packaged',len(manifest),'changes')
