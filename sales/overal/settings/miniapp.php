@@ -340,7 +340,7 @@ if(preg_match('/^(smile\s?vpn|overal{1,2})$/i',trim($MINI_UI['name'])))$MINI_UI[
 <html lang="fa" dir="rtl" data-mode="<?= htmlspecialchars($MINI_UI['mode']) ?>" data-bgfx="<?= htmlspecialchars($MINI_UI['bgfx']) ?>" data-cards="<?= htmlspecialchars($MINI_UI['cards']) ?>" data-radius="<?= htmlspecialchars($MINI_UI['radius']) ?>" data-fx="<?= htmlspecialchars(implode(' ', array_keys(array_filter($MINI_UI['fx'])))) ?>">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title><?= htmlspecialchars($UIname ?: 'پنل من') ?></title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>:root{--bgd:<?= $UIbg ?>;--c1:<?= $UIc1 ?>;--c2:<?= $UIc2 ?>}
@@ -890,6 +890,24 @@ body[data-holiday=christmas] .sm-brand:after{content:"";position:absolute;left:4
 .snowfield i{position:absolute;top:-24px;color:#effaff;text-shadow:0 0 6px #9dd9ff;opacity:.68;font-style:normal;animation:sxSnow linear infinite}
 @keyframes sxSnow{0%{transform:translate(-12px,0)}50%{transform:translate(15px,53vh)}100%{transform:translate(-8px,calc(100vh + 40px))}}
 @media(prefers-reduced-motion:reduce){.snowfield{display:none}}
+:root{
+ --sx-top:calc(max(env(safe-area-inset-top,0px),var(--sx-system-top,0px)) + var(--sx-content-top,0px));
+ --sx-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--sx-system-bottom,0px)) + var(--sx-content-bottom,0px));
+ --sx-left:calc(max(env(safe-area-inset-left,0px),var(--sx-system-left,0px)) + var(--sx-content-left,0px));
+ --sx-right:calc(max(env(safe-area-inset-right,0px),var(--sx-system-right,0px)) + var(--sx-content-right,0px));
+ scroll-padding-top:calc(12px + var(--sx-top));scroll-padding-bottom:calc(110px + var(--sx-bottom))
+}
+body{min-height:100vh;min-height:100dvh;min-height:var(--sx-height,100dvh);
+ padding:calc(12px + var(--sx-top)) calc(16px + var(--sx-right)) calc(124px + var(--sx-bottom)) calc(16px + var(--sx-left))}
+body .tabs,body .main{left:calc(14px + var(--sx-left));right:calc(14px + var(--sx-right));bottom:calc(14px + var(--sx-bottom))}
+body .toast{bottom:calc(120px + var(--sx-bottom))}
+body .pvbar{top:var(--sx-top)}
+#sx-top-shade{position:fixed;inset:0 0 auto;height:var(--sx-top);background:var(--bg);z-index:21;pointer-events:none}
+@media(max-height:460px) and (orientation:landscape){
+ body .tabs{padding:2px 6px}body .tabs button{flex-direction:row;justify-content:center;gap:6px}
+ body .tabs .buy .dot{width:32px;height:32px;margin:0;border-radius:11px;border-width:2px}
+ body .main{padding:10px 16px}
+}
 .sm-season{position:relative;display:flex;justify-content:center;align-items:center;gap:9px;padding:7px 0 11px;font-size:13px;font-weight:700;overflow:hidden}
 .sm-season i{font-style:normal;color:var(--c2);filter:drop-shadow(0 1px 5px var(--c1))}
 .sm-season:before,.sm-season:after{content:'';width:22%;height:1px;background:linear-gradient(90deg,transparent,var(--c2))}
@@ -926,6 +944,7 @@ body .tabs button{min-width:0;font-size:clamp(9px,2.7vw,12px);padding-inline:1px
 </style></head>
 <?php $season=['christmas'=>['❄','کریسمس مبارک','🎄'],'nowruz'=>['🌷','نوروزتان پیروز','🌱'],'valentine'=>['♥','ولنتاین مبارک','💌']][$MINI_UI['theme']]??null; ?>
 <body data-holiday="<?= htmlspecialchars($MINI_UI['theme']) ?>" class="<?= $season?'season':'' ?>">
+<div id="sx-top-shade" aria-hidden="true"></div>
 <?php if($season): ?><div class="sm-season"><i><?= $season[0] ?></i><?= $season[1] ?><i><?= $season[2] ?></i></div><?php endif ?>
 <?php if($MINI_UI['theme']==='christmas'): ?>
 <div class="snowfield" aria-hidden="true"><?php for($n=0;$n<40;$n++): ?><i style="left:<?=($n*37)%101?>%;animation-duration:<?=7+$n%11?>s;animation-delay:-<?=($n*7)%19?>s;font-size:<?=8+$n%9?>px"><?= $n%5?'•':'❄' ?></i><?php endfor ?></div>
@@ -962,7 +981,35 @@ var tg=window.Telegram&&Telegram.WebApp, Q=new URLSearchParams(location.search),
 var MODE=document.documentElement.dataset.mode||'auto';
 function theme(){var light=MODE==='light'||(MODE==='auto'&&tg&&tg.colorScheme==='light');document.documentElement.classList.toggle('light',!!light);
   try{var c=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();if(/^#/.test(c)){tg.setHeaderColor&&tg.setHeaderColor(c);tg.setBackgroundColor&&tg.setBackgroundColor(c);tg.setBottomBarColor&&tg.setBottomBarColor(c);}}catch(e){}}
-if(tg){try{tg.ready();tg.expand();tg.disableVerticalSwipes&&tg.disableVerticalSwipes();tg.onEvent&&tg.onEvent('themeChanged',theme);}catch(e){}}
+function sxViewport(app){
+ const root=document.documentElement;
+ const invoke=(method,...args)=>{try{return app[method]?.(...args)}catch(e){return undefined}};
+ const supported=v=>!app.isVersionAtLeast||invoke('isVersionAtLeast',v);
+ function sync(){
+  const system=app.safeAreaInset||{},content=app.contentSafeAreaInset||{};
+  for(const side of ['top','bottom','left','right']){
+   const px=n=>Math.max(0,Number(n)||0)+'px';
+   root.style.setProperty('--sx-system-'+side,px(system[side]));
+   root.style.setProperty('--sx-content-'+side,px(content[side]??(side==='top'&&app.isFullscreen?48:0)));
+  }
+  if(app.viewportHeight>0)root.style.setProperty('--sx-height',app.viewportHeight+'px');
+  else root.style.removeProperty('--sx-height');
+ }
+ const fallback=()=>{invoke('expand');sync()};
+ for(const event of ['viewportChanged','safeAreaChanged','contentSafeAreaChanged','fullscreenChanged','activated'])invoke('onEvent',event,sync);
+ invoke('onEvent','fullscreenFailed',e=>{if(e?.error==='ALREADY_FULLSCREEN')sync();else fallback()});
+ invoke('onEvent','themeChanged',theme);
+ window.addEventListener('resize',sync);
+ window.addEventListener('orientationchange',sync);
+ invoke('ready');
+ if(supported('7.7'))invoke('disableVerticalSwipes');
+ if(!app.isFullscreen)invoke('expand');
+ if(!PV&&!app.isFullscreen&&supported('8.0')&&typeof app.requestFullscreen==='function'){
+  try{app.requestFullscreen()}catch(e){fallback()}
+ }
+ sync();
+}
+if(tg)sxViewport(tg);
 theme();
 var $=function(s){return document.querySelector(s);};
 var fa=function(n){return String(n).replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});};

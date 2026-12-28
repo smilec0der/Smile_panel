@@ -60,6 +60,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: node sales/tests/viewport.cjs
       - run: |
           python3 -c "import sys; sys.path.insert(0,'sales'); import standalone as s; s.fetch(s.BASE+s.ARCHIVE,s.SHA,s.Path('/tmp/store.tar.gz'))"
           python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py /tmp/Smile.py
