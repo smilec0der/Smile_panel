@@ -1,0 +1,27 @@
+name: Stage verified 2.4 Linux build
+on:
+  push:
+    branches: [smile-release-24]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'smilec0der/Smile_panel'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify tested archive and stage both assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          repo=smilec0der/Smile_panel
+          commit=200287ec5221bdc95b4d6a53e83a109e7745df04
+          test "$(gh api repos/$repo/actions/runs/52256835963 --jq .conclusion)" = success
+          gh api repos/$repo/actions/artifacts/18035340545/zip > Smile_panel-linux-amd64.zip
+          echo '176df5fd30fc11ba39f1aee9e0418455f91ab2d2adc97366949120ed9cf7ac71  Smile_panel-linux-amd64.zip' | sha256sum -c
+          unzip -q Smile_panel-linux-amd64.zip vpn-ui-amd64 SHA256SUMS
+          sha256sum -c SHA256SUMS
+          sha256sum Smile_panel-linux-amd64.zip >> SHA256SUMS
+          gh release create v2.4 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4" --notes "Ubuntu 24.04 amd64. New command: smile-panel. Includes the native updater executable and the verified installer archive. See README for the optional SmileXray store and upgrade procedure. Back up before upgrading." vpn-ui-amd64 Smile_panel-linux-amd64.zip SHA256SUMS
