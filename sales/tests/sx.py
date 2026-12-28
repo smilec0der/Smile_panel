@@ -137,6 +137,7 @@ if render.exists():
         body=run('curl','-fsS','-H','Accept: text/html',prefix+token)
         assert body.count('class="v2-mark"')==2 and 'class="v2-panel"' in body and 'vless://' in body
         assert body==render.read_text().strip()
+        assert '1.00GB' in body and 'id="expiry" data-exp="' in body
     print('Bot short and legacy URLs preserved the complete glass card and both marks')
 (mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^[a-f0-9]+(/configs/.+)?$ reply.php [END]\n')
 (mock/'reply.php').write_text('''<?php
