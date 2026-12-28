@@ -17,11 +17,11 @@ jobs:
         run: |
           set -eu
           repo=smilec0der/Smile_panel
-          commit=d54521452d6a39b5bcdf46a7bcc83129dcc434a5
-          test "$(gh api repos/$repo/actions/runs/52362963845 --jq .conclusion)" = success
-          gh api repos/$repo/actions/artifacts/18080175183/zip > Smile_panel-linux-amd64.zip
-          echo '921eb97d15150a7589cfb13d30d69fd8383f219cb74c18a1c1eeed4f97458023  Smile_panel-linux-amd64.zip' | sha256sum -c
+          commit=e0169d2984f3ef0370aa447272b128275c663987
+          test "$(gh api repos/$repo/actions/runs/52386904047 --jq .conclusion)" = success
+          gh api repos/$repo/actions/artifacts/18087129200/zip > Smile_panel-linux-amd64.zip
+          echo '5e38d38b8e3797c4fc5e67114049616f38830c53be6ae902ba9b36a5870345ed  Smile_panel-linux-amd64.zip' | sha256sum -c
           unzip -q Smile_panel-linux-amd64.zip vpn-ui-amd64 SHA256SUMS
           sha256sum -c SHA256SUMS
           sha256sum Smile_panel-linux-amd64.zip >> SHA256SUMS
-          gh release create v2.4-smilexray.2 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • SmileXray" --notes "Ubuntu 24.04 amd64. VLESS profiles use inbound names with Unicode flags across subscriptions, direct links and client exports. Includes the native updater executable and the verified installer archive. See README for the optional SmileXray store and upgrade procedure. Back up before upgrading." vpn-ui-amd64 Smile_panel-linux-amd64.zip SHA256SUMS
+          gh release create v2.4-smilexray.3 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • SmileXray" --notes "Ubuntu 24.04 amd64. New V2 mark and responsive glass subscription cards with separate copy controls for profiles and subscription URLs. Includes the native updater executable and the verified installer archive. See README for the optional SmileXray store and upgrade procedure. Back up before upgrading." vpn-ui-amd64 Smile_panel-linux-amd64.zip SHA256SUMS
