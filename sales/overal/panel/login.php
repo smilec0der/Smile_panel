@@ -57,7 +57,6 @@ if (!empty($_SESSION['ovt']) && defined('OVERAL_TENANT_ID')) { header('Location:
 $msgs = ['expired' => 'اشتراک ربات شما به پایان رسیده است. برای تمدید با پشتیبانی در ارتباط باشید.',
          'suspended' => 'ربات شما توسط مدیریت غیرفعال شده است.', 'out' => 'از پنل خارج شدید.', 'perm' => 'دسترسی پنل وب برای شما فعال نیست.'];
 $info = $msgs[$_GET['e'] ?? ''] ?? '';
-$support = '';
 ?>
 <!doctype html>
 <html lang="<?= ov_lang() ?>" dir="<?= ov_dir() ?>"<?= ov_theme_html_attrs() ?>>
@@ -84,7 +83,7 @@ $support = '';
     <label>رمز عبور<input name="password" type="password" required dir="ltr" autocomplete="current-password"></label>
     <button class="btn primary block" type="submit">ورود</button>
     <p class="muted small" style="line-height:2">یا داخل ربات خود دستور <b dir="ltr" style="color:var(--text)">/panel</b> را بفرستید تا لینک ورود مستقیم دریافت کنید.</p>
-    <?php if ($support) echo ov_support_button($support); ?>
+
   </form>
 </main>
 <!-- OP_BOT_UI_V38_START --><?php @include_once '/var/www/html/overal-bot/panel/_op_ui_pro_v38.php'; ?><!-- OP_BOT_UI_V38_END -->

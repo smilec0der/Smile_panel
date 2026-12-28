@@ -1,5 +1,5 @@
 """Selective, additive SQLite import. Never execute SQL from the uploaded file."""
-import json,sqlite3,os,tempfile,shutil,time,zipfile,secrets,uuid,re,hashlib,subprocess
+import json,sqlite3,os,tempfile,shutil,time,zipfile,secrets,uuid,re,subprocess
 from contextlib import closing
 from pathlib import Path
 
@@ -68,7 +68,7 @@ def merge(db,source,selected):
         cfg=json.loads(b['settings'])
         clients=cfg.get('clients')
         need(isinstance(clients,list) and clients,label+'expected settings.clients with clients')
-        data={k:b[k] for k in ('up','down','total','all_time','remark','expiry_time','traffic_reset','last_traffic_reset_time','listen','protocol','stream_settings','sniffing') if b.get(k)!=None}
+        data={k:b[k] for k in ('up','down','total','all_time','remark','expiry_time','traffic_reset','last_traffic_reset_time','listen','protocol','stream_settings','sniffing') if b.get(k) is not None}
         for field in ('stream_settings','sniffing'):
             data[field]=data.get(field) or '{}'
             need(isinstance(json.loads(data[field]),dict),label+'invalid '+field)
@@ -108,12 +108,14 @@ def transfer(lib,path,selected,apply):
     unit,exe,db,ports=lib['discover']()
     with tempfile.TemporaryDirectory(dir=db.parent) as tmp:
         work=Path(tmp)
+        need(not Path(path).samefile(db),'Please select a separate backup')
         source=read_source(path,work)
         for b in source[0]:print('ID',int(b['id']),str(b['protocol']).encode('unicode_escape').decode(),int(b['port']))
         def snapshot(target):
             with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as live,closing(sqlite3.connect(target)) as copy:
                 live.backup(copy)
         preview=work/'preview.db'
+        need(not any(int(b['port']) in ports for b in source[0] if not selected or b['id'] in selected),'Conflict with a live panel port')
         snapshot(preview)
         with closing(sqlite3.connect(preview)) as dest:
             result=merge(dest,source,selected)

@@ -178,7 +178,7 @@ if (isset($_GET['api'])) {
             if ($cats) $servers[] = ['id' => (int)$s['id'], 'title' => $s['title'], 'flag' => $s['flag'], 'full' => (int)$s['ucount'] <= 0,
                 'count' => array_sum(array_map(fn($c) => count($c['plans']), $cats)), 'cats' => $cats];
         }
-        $out(['trials'=>sxTrials($uid),'trialLinks'=>sxTrialLinks($uid),'servers' => $servers, 'sell' => ($botState['sellState'] ?? 'on') === 'on' || (int)$uid === (int)$admin, 'manualName' => ($botState['remark'] ?? '') === 'manual']);
+        $out(['trialCap'=>array_intersect_key(ov_json_setting('sx_trials'),['days'=>1,'limit'=>1]),'trials'=>sxTrials($uid),'trialLinks'=>sxTrialLinks($uid),'servers' => $servers, 'sell' => ($botState['sellState'] ?? 'on') === 'on' || (int)$uid === (int)$admin, 'manualName' => ($botState['remark'] ?? '') === 'manual']);
     }
 
     if ($act === 'bot') {
@@ -326,7 +326,7 @@ if(preg_match('/^(smile\s?vpn|overal{1,2})$/i',trim($MINI_UI['name'])))$MINI_UI[
 <style>:root{--bgd:<?= $UIbg ?>;--c1:<?= $UIc1 ?>;--c2:<?= $UIc2 ?>}
 </style>
 <style>
-@font-face{font-family:IRANSans;src:url(../assets/IRANSans.ttf) format("truetype");font-display:swap}
+@font-face{font-family:SmileDot;src:url(../assets/smile/space.ttf);unicode-range:U+002E;font-display:swap}
 /* v49: the owner picks the colours (web panel → ظاهر مینی‌اپ); everything else is derived from --bgd, --c1, --c2. */
 :root{
   --bg:var(--bgd);--bg2:color-mix(in srgb,var(--bgd) 82%,#fff 6%);--card:rgba(255,255,255,.055);--card2:rgba(255,255,255,.085);--solid:color-mix(in srgb,var(--bgd) 85%,#fff 9%);
@@ -340,7 +340,7 @@ if(preg_match('/^(smile\s?vpn|overal{1,2})$/i',trim($MINI_UI['name'])))$MINI_UI[
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
-body{font-family:IRANSans,Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;min-height:100vh;padding:12px 16px 124px;-webkit-tap-highlight-color:transparent;overflow-x:hidden;-webkit-user-select:none;user-select:none}
+body{font-family:VazSmile,Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;min-height:100vh;padding:12px 16px 124px;-webkit-tap-highlight-color:transparent;overflow-x:hidden;-webkit-user-select:none;user-select:none}
 body:before{content:"";position:fixed;inset:-35% -45% auto;height:75vh;background:radial-gradient(closest-side,color-mix(in srgb,var(--c1) 30%,transparent),transparent 70%),radial-gradient(closest-side at 80% 60%,color-mix(in srgb,var(--c2) 18%,transparent),transparent 70%);pointer-events:none;z-index:-1;filter:blur(10px)}
 :root.light body:before{opacity:.55}
 button,input,textarea{font:inherit;color:inherit}
@@ -846,8 +846,8 @@ function smileBadges(p){
 }
 </script>
 <style>
-body .num,body .wallet .row2,body .gc b,body .sx-price b,body .d,body .sm-trial b{
- font-family:IRANSans,VazSmile,sans-serif!important;font-variant-numeric:proportional-nums;
+body .num,body .sxnum,body .wallet .row2,body .gc b,body .sx-price b,body .d,body .sm-trial b{
+ font-family:SmileDot,VazSmile,sans-serif!important;font-variant-numeric:proportional-nums;
  font-feature-settings:"pnum" 1,"tnum" 0;letter-spacing:-.025em!important;word-spacing:normal;
  text-shadow:0 1px 1px #11092335,0 2px 6px #16082424}
 body .num{unicode-bidi:isolate}
@@ -858,6 +858,7 @@ body .num{unicode-bidi:isolate}
 .sm-season:before,.sm-season:after{content:'';width:22%;height:1px;background:linear-gradient(90deg,transparent,var(--c2))}
 .sm-season:after{transform:rotate(180deg)}
 @media(prefers-reduced-motion:no-preference){.sm-season i{animation:bloom 3s ease-in-out infinite alternate}.sm-season i:last-child{animation-delay:-2s}@keyframes bloom{to{transform:translateY(3px) rotate(16deg) scale(1.17)}}}
+body.season .wallet{background:radial-gradient(ellipse at 2% 110%,var(--c2),transparent 55%),repeating-radial-gradient(circle at 110% -10%,transparent 0 10px,#ffffff14 11px 12px),linear-gradient(130deg,var(--bgd),color-mix(in srgb,var(--c1) 60%,var(--bgd)),var(--bgd))}
 body.season .sm-brand{background:linear-gradient(125deg,color-mix(in srgb,var(--c1) 32%,transparent),color-mix(in srgb,var(--c2) 18%,transparent));animation:none;box-shadow:inset 0 1px 0 #ffffff21}
 </style>
 </head>
@@ -887,7 +888,7 @@ var $=function(s){return document.querySelector(s);};
 var fa=function(n){return String(n).replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});};
 var money=function(n){return fa(Math.round(Number(n)||0).toLocaleString('en-US')).replace(/,/g,'٬');};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
-var gb=function(b){var g=b/1073741824;return g>=100?fa(Math.round(g)):fa((Math.round(g*10)/10).toString());};
+var gb=function(b){var g=b/1073741824;return g>=100?fa(Math.round(g)):fa(String(Math.round(g*(g<1?1000:10))/(g<1?1000:10)));};
 var hap=function(k){try{if(!tg||!tg.HapticFeedback)return;if(k==='sel')tg.HapticFeedback.selectionChanged();else if(k)tg.HapticFeedback.notificationOccurred(k);else tg.HapticFeedback.impactOccurred('medium');}catch(e){}};
 function toast(t){var e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on');},2400);}
 var I={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',svc:'<path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6l-8-3z"/>',buy:'<path d="M12 5v14M5 12h14"/>',
@@ -1077,6 +1078,7 @@ V.buy=function(){if(!CAT)return '<div class="sk" style="height:46px;margin-botto
   }).join('')+'</div>';};
 function trialView(){
  let h='<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h1 class="h1">تست رایگان</h1></div>';
+ if(CAT.trialCap&&CAT.trialCap.limit)h+='<p class="lead">سقف مشترک همه پروتکل‌ها · '+fa(CAT.trialCap.limit)+' بار در '+fa(CAT.trialCap.days)+' روز گذشته</p>';
  (CAT.trialLinks||[]).forEach(l=>{h+='<button class="sm-trial" data-copy="'+esc(l.url)+'">کپی لینک تست '+esc((CAT.trials[l.proto]||{}).name||l.proto)+'</button>'});
  return h+Object.entries(CAT.trials||{}).map(([k,r])=>'<button class="sm-trial" data-claim="'+esc(k)+'">'+(r.icon?'<img alt="" src="../assets/smile/'+esc(r.icon)+'">':'🎁')+'<span><b>'+esc(r.name)+'</b><small><bdi class="num">'+fa(r.gb)+'</bdi> گیگ · '+fa(r.hours)+' ساعت · تک‌کاربره</small><small>'+fa(r.limit)+' بار در '+fa(r.days)+' روز</small></span></button>').join('');
 }

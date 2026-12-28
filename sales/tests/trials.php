@@ -28,3 +28,6 @@ try{sxClaim('11','wg-c');exit(3);}catch(DomainException $e){}
 if(count(sxTrialLinks(11))!==1)exit(4);
 ov_q('UPDATE sx_trials SET created=created-2678400,expires=expires-2678400');
 if(sxClaim('11','wg-c')===$url||count($clients)!==2)exit(5);
+ov_q("UPDATE setting SET value=JSON_SET(value,'$.limit',3) WHERE type='sx_trials'");
+try{sxClaim('11','wg-c');exit(6);}catch(DomainException $e){}
+ov_q("UPDATE setting SET value=JSON_SET(value,'$.limit',1) WHERE type='sx_trials'");

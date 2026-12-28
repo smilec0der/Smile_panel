@@ -50,7 +50,7 @@ assert db("SELECT state FROM pays WHERE hash_id='receipt1'")=='have_sent'
 testpath=str(Path(__file__).resolve().with_name('trials.php'))
 os.chdir('/opt/smile-shop/www/overal-bot')
 run('php',testpath)
-assert 'error' in api('trial','-F','proto=wg-c')
+assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('catalog')['trialLinks'])==1
 result=run('php','-r',"""require 'core/master.php';require 'settings/ov_tools.php';require 'settings/sx.php';$connection=new mysqli('localhost','root','','smile4_t_1');echo (int)sxApprove('receipt1'),(int)sxApprove('receipt1');""")
 assert result=='10',result

@@ -38,6 +38,8 @@ function sxClaim($uid,$k){
         $now=time();
         $row=ov_q('SELECT * FROM sx_trials WHERE uid=? AND proto=? AND url IS NULL AND expires>? ORDER BY created DESC LIMIT 1','ssi',$uid,$k,$now)[0]??null;
         if(!$row){
+            $available=sxTrialPlans(ov_q(SX_TRIAL_SQL))[$k][$rule['plan']]??null;
+            if(!$available || $available['acount']<=0)throw new DomainException('ظرفیت تست تکمیل است.');
             foreach([['',$cfg],[$k,$rule]] as [$proto,$r]){
                 $n=ov_q("SELECT COUNT(*) n FROM sx_trials WHERE uid=? AND (proto=? OR ?='') AND created>? AND (url IS NOT NULL OR expires>?)",'issii',$uid,$proto,$proto,$now-$r['days']*86400,$now)[0]['n']??PHP_INT_MAX;
                 if($n>=$r['limit'])throw new DomainException('سهمیه تست در این بازه تمام شده است.');
@@ -50,7 +52,7 @@ function sxClaim($uid,$k){
         $plan=sxTrialPlans(ov_q(SX_TRIAL_SQL))[$k][$row['plan']]??null;
         if(!$plan||$rule['plan']!=$row['plan'])throw new DomainException('پلن تست تغییر کرده است. با پشتیبانی تماس بگیرید.');
         $sid=$plan['server_id'];$key=$row['uuid'];
-        $res=smile_create($sid,$key,$plan['inbound_id'],$row['expires']*1000,'trial'.substr($key,0,8).$uid,$row['gb'],$plan['id'],$k);
+        $res=smile_create($sid,$key,$plan['inbound_id'],$row['expires']*1000,'trial'.substr(str_replace('-','',$key),0,20),$row['gb'],$plan['id'],$k);
         $url=$GLOBALS['smile_created'][$sid][$key]??'';
         if(empty($res->success)||!$url||ov_q('UPDATE sx_trials SET url=? WHERE uuid=? AND uid=?','sss',$url,$key,$uid)!==1)
             throw new DomainException('صدور تأیید نشد. برای پیگیری همین تست دوباره تلاش کنید.');
