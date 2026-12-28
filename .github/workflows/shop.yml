@@ -107,7 +107,6 @@ jobs:
           s.fetch(s.AUTO,s.PIN,s.Path('/tmp/old.py'))
           PY
           python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py /tmp/Smile.py
-          sudo env GITHUB_ACTIONS=true bash sales/tests/coexist.sh start
           sudo python3 - <<'PY' > /tmp/old-install.log
           import runpy
           m=runpy.run_path('/tmp/Smile.py')
@@ -115,6 +114,7 @@ jobs:
           panel.__globals__['unpack']=lambda x:runpy.run_path('/tmp/old.py')
           panel(m['unpack'](m['SHOP_SOURCE']))
           PY
+          sudo env GITHUB_ACTIONS=true bash sales/tests/coexist.sh start
           sudo python3 sales/tests/merge.py
           sudo python3 /tmp/Smile.py --upgrade
           test "$(sudo /opt/vpn-ui/vpn-ui-amd64 -v)" = 2.4
