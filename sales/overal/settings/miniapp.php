@@ -117,6 +117,11 @@ if (isset($_GET['api'])) {
     if(!$preview && in_array($act,['sxCard','sxReceipt'],true))sxCard($uid,$act,$out);
     $now = time();
 
+    if($act==='trial' && !$preview){
+        try{$out(['url'=>sxClaim($uid,(string)($_POST['proto']??''))]);}
+        catch(DomainException $e){$out(['error'=>$e->getMessage()],409);}
+        catch(Throwable $e){$out(['error'=>'خطای ثبت تست، دوباره تلاش کنید.'],503);}
+    }
     if ($act === 'home') {
         $rows = ov_q("SELECT o.*, p.days pdays, p.volume pvol, p.title ptitle, s.title stitle, s.flag sflag FROM orders_list o LEFT JOIN server_plans p ON p.id=o.fileid LEFT JOIN server_info s ON s.id=o.server_id WHERE o.userid=? AND o.status=1 ORDER BY o.id DESC LIMIT 50", 's', $uid);
         $use = ov_mini_usage($rows);
@@ -140,7 +145,7 @@ if (isset($_GET['api'])) {
         $out(['name' => $u['name'] ?: ($user['first_name'] ?? ''), 'wallet' => (int)$u['wallet'], 'pending' => ov_pending_wallet($uid),
               'orders' => $orders, 'bot' => ov_bot_username(), 'brand' => ov_bot_me()['title'], 'now' => $now, 'joined' => (int)($u['date'] ?? 0),
               'sell' => ($st['sellState'] ?? 'on') === 'on', 'walletOn' => ($st['walletState'] ?? 'on') === 'on',
-              'test' => (int)(ov_q("SELECT COUNT(*) c FROM server_plans WHERE price=0 AND active=1")[0]['c'] ?? 0) > 0 && !ov_test_denied(),
+              'test' => ov_json_setting('sx_trials') ? (bool)sxTrials($uid) : (int)(ov_q("SELECT COUNT(*) c FROM server_plans WHERE price=0 AND active=1")[0]['c'] ?? 0) > 0 && !ov_test_denied(),
               'minCharge' => (int)ov_flag_num('walletMin'), 'maxCharge' => (int)ov_flag_num('walletMax'),
               'ui' => ov_mini_ui_public($MINI_UI), 'featured' => ov_mini_featured($MINI_UI['featured']), 'guide' => ov_mini_guide(),
               'amazing' => ov_amazing_list(8), 'invite' => ov_mini_invite($uid), 'buys' => (int)(ov_q("SELECT COUNT(*) c FROM orders_list WHERE userid=? AND amount>0", 's', $uid)[0]['c'] ?? 0)]);   // v75
@@ -173,7 +178,7 @@ if (isset($_GET['api'])) {
             if ($cats) $servers[] = ['id' => (int)$s['id'], 'title' => $s['title'], 'flag' => $s['flag'], 'full' => (int)$s['ucount'] <= 0,
                 'count' => array_sum(array_map(fn($c) => count($c['plans']), $cats)), 'cats' => $cats];
         }
-        $out(['servers' => $servers, 'sell' => ($botState['sellState'] ?? 'on') === 'on' || (int)$uid === (int)$admin, 'manualName' => ($botState['remark'] ?? '') === 'manual']);
+        $out(['trials'=>sxTrials($uid),'trialLinks'=>sxTrialLinks($uid),'servers' => $servers, 'sell' => ($botState['sellState'] ?? 'on') === 'on' || (int)$uid === (int)$admin, 'manualName' => ($botState['remark'] ?? '') === 'manual']);
     }
 
     if ($act === 'bot') {
@@ -840,8 +845,25 @@ function smileBadges(p){
  return badge.outerHTML}).join('')+'</div>';
 }
 </script>
+<style>
+body .num,body .wallet .row2,body .gc b,body .sx-price b,body .d,body .sm-trial b{
+ font-family:IRANSans,VazSmile,sans-serif!important;font-variant-numeric:proportional-nums;
+ font-feature-settings:"pnum" 1,"tnum" 0;letter-spacing:-.025em!important;word-spacing:normal;
+ text-shadow:0 1px 1px #11092335,0 2px 6px #16082424}
+body .num{unicode-bidi:isolate}
+.sm-trial{display:flex;align-items:center;text-align:start;gap:12px;width:100%;margin:12px 0;padding:16px;border:1px solid color-mix(in srgb,var(--c1) 54%,transparent);background:linear-gradient(115deg,color-mix(in srgb,var(--c1) 21%,transparent),color-mix(in srgb,var(--c2) 12%,transparent));border-radius:20px}
+.sm-trial small{display:block;line-height:1.9;margin-top:3px}.sm-trial img{width:36px;height:36px;object-fit:contain}
+.sm-season{position:relative;display:flex;justify-content:center;align-items:center;gap:9px;padding:7px 0 11px;font-size:13px;font-weight:700;overflow:hidden}
+.sm-season i{font-style:normal;color:var(--c2);filter:drop-shadow(0 1px 5px var(--c1))}
+.sm-season:before,.sm-season:after{content:'';width:22%;height:1px;background:linear-gradient(90deg,transparent,var(--c2))}
+.sm-season:after{transform:rotate(180deg)}
+@media(prefers-reduced-motion:no-preference){.sm-season i{animation:bloom 3s ease-in-out infinite alternate}.sm-season i:last-child{animation-delay:-2s}@keyframes bloom{to{transform:translateY(3px) rotate(16deg) scale(1.17)}}}
+body.season .sm-brand{background:linear-gradient(125deg,color-mix(in srgb,var(--c1) 32%,transparent),color-mix(in srgb,var(--c2) 18%,transparent));animation:none;box-shadow:inset 0 1px 0 #ffffff21}
+</style>
 </head>
-<body>
+<?php $season=['christmas'=>['❄','کریسمس مبارک','🎄'],'nowruz'=>['🌷','نوروزتان پیروز','🌱'],'valentine'=>['♥','ولنتاین مبارک','💌']][$MINI_UI['theme']]??null; ?>
+<body class="<?= $season?'season':'' ?>">
+<?php if($season): ?><div class="sm-season"><i><?= $season[0] ?></i><?= $season[1] ?><i><?= $season[2] ?></i></div><?php endif ?>
 <div class="sm-brand"><img width="44" height="44" src="<?= $MINI_UI['logo']?'miniapp.php?img='.rawurlencode($MINI_UI['logo']):'../assets/smile/smile.jpg' ?>" alt=""><?= htmlspecialchars($UIname ?: 'SmileXray') ?></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient>
 <linearGradient id="gOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3BE38A"/><stop offset="1" stop-color="#2FE0D0"/></linearGradient>
@@ -865,7 +887,7 @@ var $=function(s){return document.querySelector(s);};
 var fa=function(n){return String(n).replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});};
 var money=function(n){return fa(Math.round(Number(n)||0).toLocaleString('en-US')).replace(/,/g,'٬');};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
-var gb=function(b){var g=b/1073741824;return g>=100?fa(Math.round(g)):fa((Math.round(g*10)/10).toString()).replace('.','٫');};
+var gb=function(b){var g=b/1073741824;return g>=100?fa(Math.round(g)):fa((Math.round(g*10)/10).toString());};
 var hap=function(k){try{if(!tg||!tg.HapticFeedback)return;if(k==='sel')tg.HapticFeedback.selectionChanged();else if(k)tg.HapticFeedback.notificationOccurred(k);else tg.HapticFeedback.impactOccurred('medium');}catch(e){}};
 function toast(t){var e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('on');},2400);}
 var I={home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',svc:'<path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6l-8-3z"/>',buy:'<path d="M12 5v14M5 12h14"/>',
@@ -1039,8 +1061,9 @@ function inviteView(){var iv=D.invite||{},share='https://t.me/share/url?url='+en
 var B={},PV2='card';
 function minPrice(s){var m=0;s.cats.forEach(function(c){c.plans.forEach(function(p){if(!m||p.price<m)m=p.price;});});return m;}
 V.buy=function(){if(!CAT)return '<div class="sk" style="height:46px;margin-bottom:16px"></div><div class="sk" style="height:80px;margin-bottom:10px"></div><div class="sk" style="height:80px;margin-bottom:10px"></div><div class="sk" style="height:80px"></div>';
-  if(!CAT.sell)return '<div class="empty glass" style="margin-top:40px"><span class="ico">⏸</span><p>فروش فعلاً متوقف است. کمی بعد دوباره سر بزن.</p></div>';
-  if(!CAT.servers.length)return '<div class="empty glass" style="margin-top:40px"><span class="ico">'+IC('empty','🛰')+'</span><p>فعلاً سروری برای فروش نیست.</p></div>';
+  const trials=Object.keys(CAT.trials||{}).length||(CAT.trialLinks||[]).length?'<button class="sm-trial" data-trials><span style="font-size:27px">🎁</span><span><b>تست رایگان</b><small>پروتکل را انتخاب کن یا لینک تستت را ببین</small></span></button>':'';
+  if(!CAT.sell)return trials+ '<div class="empty glass" style="margin-top:40px"><span class="ico">⏸</span><p>فروش فعلاً متوقف است. کمی بعد دوباره سر بزن.</p></div>';
+  if(!CAT.servers.length)return trials+'<div class="empty glass" style="margin-top:40px"><span class="ico">'+IC('empty','🛰')+'</span><p>فعلاً سروری برای فروش نیست.</p></div>';
   const groups=new Map();
   CAT.servers.forEach(s=>s.cats.forEach(c=>c.plans.forEach(p=>{
     const a=p.group||{key:c.id,name:'VPN',period:''};
@@ -1048,10 +1071,15 @@ V.buy=function(){if(!CAT)return '<div class="sk" style="height:46px;margin-botto
     groups.get(a.key).plans.push({...p,srv:s.id,location:s.title,full:s.full||p.full});
   })));
   CAT.groups=Array.from(groups.values());
-  return '<div class="steps"><div class="on">دسته‌بندی</div><div>پلن</div><div>پرداخت</div></div><h1 class="h1">انتخاب سرویس</h1><p class="lead">پروتکل و مدت اشتراک را انتخاب کنید.</p><div class="sx-list">'+CAT.groups.map((g,i)=>{
+  return '<div class="steps"><div class="on">دسته‌بندی</div><div>پلن</div><div>پرداخت</div></div><h1 class="h1">انتخاب سرویس</h1><p class="lead">پروتکل و مدت اشتراک را انتخاب کنید.</p>'+trials+'<div class="sx-list">'+CAT.groups.map((g,i)=>{
     const avail=g.plans.filter(p=>!p.full);
     return '<button class="sx-group glass" data-group="'+i+'" '+(avail.length?'':'disabled')+'><span class="sx-mark">'+(g.icon?'<img alt="" src="../assets/smile/'+esc(g.icon)+'">':ic('lock',24))+'</span><span class="sx-info"><b dir="auto">'+esc(g.title)+'</b><small><bdi>'+esc(g.name)+'</bdi> · '+fa(esc(g.period))+'</small><small>'+fa(g.plans.length)+' پلن</small></span><span class="sx-price">'+(avail.length?'از <b>'+money(Math.min(...avail.map(p=>p.price)))+'</b> تومان':'تکمیل ظرفیت')+'</span></button>';
   }).join('')+'</div>';};
+function trialView(){
+ let h='<div class="bar"><button class="back glass" data-back>'+ic('back')+'</button><h1 class="h1">تست رایگان</h1></div>';
+ (CAT.trialLinks||[]).forEach(l=>{h+='<button class="sm-trial" data-copy="'+esc(l.url)+'">کپی لینک تست '+esc((CAT.trials[l.proto]||{}).name||l.proto)+'</button>'});
+ return h+Object.entries(CAT.trials||{}).map(([k,r])=>'<button class="sm-trial" data-claim="'+esc(k)+'">'+(r.icon?'<img alt="" src="../assets/smile/'+esc(r.icon)+'">':'🎁')+'<span><b>'+esc(r.name)+'</b><small><bdi class="num">'+fa(r.gb)+'</bdi> گیگ · '+fa(r.hours)+' ساعت · تک‌کاربره</small><small>'+fa(r.limit)+' بار در '+fa(r.days)+' روز</small></span></button>').join('');
+}
 function planView(){
   const s=CAT.servers.find(x=>x.id===B.srv),c=B.group!=null?CAT.groups[B.group]:s&&s.cats.find(x=>x.id===B.cat)||s&&s.cats[0];
   if(!c)return V.buy();B.cat=c.id;
@@ -1243,7 +1271,19 @@ function bind(){
   on('[data-renew]',function(el){var o=D.orders.filter(function(x){return x.id==el.dataset.renew;})[0];el.classList.add('busy');startCheckout('renewAccount'+el.dataset.renew,{title:'تمدید سرویس',rows:[['سرویس',o?o.remark:''],['پلن',o?o.plan:'']]});});
   on('[data-vol]',function(el){el.classList.add('busy');startCheckout('increaseAVolume'+el.dataset.vol,{title:'افزایش حجم'});});
   on('[data-day]',function(el){el.classList.add('busy');startCheckout('increaseADay'+el.dataset.day,{title:'افزایش زمان'});});
-  on('[data-test]',function(el){el.classList.add('busy');startCheckout('getTestAccount',{title:'اکانت تست رایگان',list:true});});
+  on('[data-trials],[data-test]',function(el){cat().then(function(c){
+    if(Object.keys(c.trials||{}).length||(c.trialLinks||[]).length)show(trialView);
+    else startCheckout('getTestAccount',{title:'اکانت تست رایگان',list:true});
+  }).catch(fail);});
+  on('[data-claim]',function(el){
+    const proto=el.dataset.claim;
+    if(el.disabled||!confirm('تست '+CAT.trials[proto].name+' از سهمیه شما صادر شود؟'))return;
+    el.disabled=true;el.classList.add('busy');
+    api('trial',{proto}).then(function(r){
+        CAT.trialLinks.unshift({proto,url:r.url});hap('success');
+        show(()=>'<div class="bar"><button data-back class="back glass">'+ic('back')+'</button></div><h1 class="h1">تست شما آماده است</h1><button class="main" data-copy="'+esc(r.url)+'">کپی لینک سابسکریپشن</button><button class="link" data-copy="'+esc(r.url)+'">'+esc(r.url)+'</button>');
+    }).catch(fail).finally(()=>{el.disabled=false;el.classList.remove('busy')});
+  });
   on('[data-bn]',function(el){bannerGo(U.banners[+el.dataset.bn]);});
   on('[data-feat]',function(el){var f=D.featured;el.classList.add('busy');cat().then(function(){el.classList.remove('busy');tab='buy';stack=[V.buy];B={srv:f.srv,cat:f.cat,plan:f.id};show(planView);}).catch(fail);});
   on('[data-sf]',function(el){hap('sel');SF.f=el.dataset.sf;repaint();});

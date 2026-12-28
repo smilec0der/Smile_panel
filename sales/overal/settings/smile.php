@@ -51,7 +51,7 @@ function smile_client($types,$uuid,$email,$cap,$volume,$expiry,$sub,$flow) {
         'flow'=>$flow==='None'?'':$flow,'security'=>'auto','totalGB'=>(int)floor((float)$volume*1073741824),
         'expiryTime'=>(int)$expiry,'limitIp'=>0,'userLimitOverride'=>(int)$cap,'subId'=>$sub,'reset'=>0,'tgId'=>0];
 }
-function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId) {
+function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId,$trial=null) {
     $plan=ov_q('SELECT * FROM server_plans WHERE id=? AND server_id=?','ii',$planId,$sid)[0]??null;
     if(!$plan)return (object)['success'=>false,'msg'=>'پلن پیدا نشد.'];
     if(empty($plan['smile_base']))return null;
@@ -65,6 +65,10 @@ function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId) {
         $ids=smile_plan_ids($primary,$plan['smile_ids']);
         $rows=smile_panel_list($sid);
         $types=smile_validate($ids,$rows);
+        if($trial!==null){
+            if(array_keys(sxProtocols(implode(',',$types)))!==[$trial]||$volume<=0||$expiry<=time()*1000)throw new RuntimeException();
+            $plan['limitip']=1;
+        }
         if(implode(',',$types)!==$plan['smile_protocols'])throw new RuntimeException('پروتکل پلن تغییر کرده است.');
         if ($prior && ((int)$prior['plan_id']!==(int)$planId || $prior['remark']!==$remark)) throw new RuntimeException('شناسهٔ خرید تکراری است.');
         $sub=$prior['sub_id']??bin2hex(random_bytes(16));

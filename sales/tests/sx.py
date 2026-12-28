@@ -47,7 +47,11 @@ assert api('sxCard')['amount']==15000
 assert api('sxReceipt','-F','num=1111222233334444','-F','receipt=@sales/overal/assets/smile/smile.jpg')['ok']
 assert db("SELECT wallet FROM users WHERE userid=11")=='0'
 assert db("SELECT state FROM pays WHERE hash_id='receipt1'")=='have_sent'
+testpath=str(Path(__file__).resolve().with_name('trials.php'))
 os.chdir('/opt/smile-shop/www/overal-bot')
+run('php',testpath)
+assert 'error' in api('trial','-F','proto=wg-c')
+assert len(api('catalog')['trialLinks'])==1
 result=run('php','-r',"""require 'core/master.php';require 'settings/ov_tools.php';require 'settings/sx.php';$connection=new mysqli('localhost','root','','smile4_t_1');echo (int)sxApprove('receipt1'),(int)sxApprove('receipt1');""")
 assert result=='10',result
 assert db("SELECT wallet FROM users WHERE userid=11")=='15000'

@@ -1,0 +1,30 @@
+<?php
+define('OVERAL_TENANT_ID',1);
+require 'settings/ov_tools.php';
+require 'settings/trials.php';
+require 'settings/smile.php';
+require 'settings/ov_miniui.php';
+$connection=new mysqli('localhost','root','','smile4_t_1');
+function xui_safe_email($s,$key){return $s;}
+function xui_call($sid,$verb,$path,$data=null){
+    global $clients;
+    if($verb==='POST'){
+        parse_str($data,$p);
+        $c=json_decode($p['settings'],true)['clients'][0];
+        if($c['totalGB']!==536870912||$c['userLimitOverride']!==1||$c['expiryTime']<=time()*1000)throw new Exception('Quota mismatch');
+        $clients[]=$c;
+    }
+    return [200,json_encode(['success'=>true,'obj'=>[['id'=>1,'enable'=>true,'protocol'=>'wg-c','settings'=>['clients'=>$clients??[]]]]])];
+}
+foreach(['christmas','nowruz','valentine'] as $k)if(ov_mini_ui(['theme'=>$k])['theme']!==$k)exit(1);
+ov_q(SX_TRIAL_DDL);
+ov_q("UPDATE server_plans SET inbound_id=1,limitip=3,acount=10,smile_base='https://panel.example.org/sub' WHERE server_id=91");
+$id=ov_q('SELECT id FROM server_plans WHERE server_id=91')[0]['id'];
+$rule=['limit'=>1,'days'=>30,'gb'=>0.5,'hours'=>24,'plan'=>$id];
+ov_q("INSERT INTO setting(type,value) VALUES ('sx_trials',?)",'s',json_encode(['limit'=>1,'days'=>30,'rules'=>['wg-c'=>$rule]]));
+$url=sxClaim('11','wg-c');
+if(!str_starts_with($url,'https://panel.example.org/sub/'))exit(2);
+try{sxClaim('11','wg-c');exit(3);}catch(DomainException $e){}
+if(count(sxTrialLinks(11))!==1)exit(4);
+ov_q('UPDATE sx_trials SET created=created-2678400,expires=expires-2678400');
+if(sxClaim('11','wg-c')===$url||count($clients)!==2)exit(5);

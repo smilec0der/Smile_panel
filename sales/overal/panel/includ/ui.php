@@ -122,7 +122,7 @@ const PANEL_NAV = [
     ['', 'عمومی', ['index.php' => ['داشبورد', 'home'], 'users.php' => ['کاربران', 'users'], 'user.php' => ['جزئیات کاربر', 'search'], 'orders.php' => ['سفارش‌ها', 'orders'],
         'servers.php' => ['سرورها', 'server'], 'agents.php' => ['نمایندگی‌ها', 'shield'], 'invoices.php' => ['فاکتور همکاران', 'card'], 'tickets.php' => ['تیکت‌ها', 'ticket'], 'reports.php' => ['گزارش‌ها', 'chart'],
         'stats.php' => ['آمار حرفه‌ای', 'pie'], 'finance.php' => ['بخش مالی', 'wallet'], 'admins.php' => ['ادمین‌ها', 'crown']]],
-    ['shop', 'فروشگاه', ['category.php' => ['دسته‌بندی‌ها', 'cat'], 'plans.php' => ['پلن‌ها', 'plan'], 'rahgozar.php' => ['پلن رهگذر', 'route'],
+    ['shop', 'فروشگاه', ['category.php' => ['دسته‌بندی‌ها', 'cat'], 'trials.php'=>['تست رایگان','gift'], 'plans.php' => ['پلن‌ها', 'plan'], 'rahgozar.php' => ['پلن رهگذر', 'route'],
         'volume.php' => ['حجم و زمان اضافه', 'volume'], 'pays.php' => ['پرداخت‌ها', 'pay'], 'gateways.php' => ['درگاه‌های پرداخت', 'card'], 'aireceipt.php' => ['تأیید هوشمند رسید', 'shield'],
         'discount.php' => ['کد تخفیف', 'tag'], 'offers.php' => ['تخفیف ویژه و شگفت‌انگیز', 'bolt'], 'gift.php' => ['هدیه', 'gift'], 'ready.php' => ['کانفیگ آماده', 'box'], 'software.php' => ['نرم‌افزارها', 'app']]],
     ['bot', 'ربات', ['broadcast.php' => ['پیام همگانی', 'megaphone'], 'botsettings.php' => ['تنظیمات ربات', 'sliders'], 'flags.php' => ['وضعیت دکمه‌ها', 'sliders'],
@@ -232,7 +232,6 @@ function page_head($title)
       echo '<b class="nav-h">' . $gl . '</b>' . $links; ?>
   <?php endforeach; ?>
   </nav>
-  <?= ov_support_button(OV_SUPPORT_HANDLE, 'side') ?>
   <?= ov_theme_picker_html('side') ?>
   <?= ov_lang_switch_html() ?>
   <div class="side-user">
@@ -500,8 +499,6 @@ function sales_sum($from = 0, $to = null)
 }
 
 /* ---------- v21.2: sections that are switched on with project support ---------- */
-const OV_SUPPORT_HANDLE = '@OveralTeam';
-const OV_SUPPORT_URL = 'https://t.me/OveralTeam';
 const OV_LOCKED = [
     'buttons.php'   => ['ظاهر دکمه‌ها', '🔘'],
     'texts.php'     => ['متن‌های ربات', '✍️'],
@@ -520,11 +517,7 @@ function panel_lock_veil($title, $emoji)
 {
     return '<div class="lock-veil" role="status"><div class="lock-card">'
         . '<div class="lock-orbit"><span class="lock-emoji">' . $emoji . '</span><span class="lock-upd">🔄</span></div>'
-        . '<span class="lock-tag">🚀 به‌زودی · با حمایت شما</span>'
-        . '<h2>' . htmlspecialchars($title) . '</h2>'
-        . '<p class="lock-msg">✨ با <b>حمایت از پروژه</b> این قسمت فعال می‌شود و به‌صورت منظم به‌روزرسانی خواهد شد.</p>'
-        . '<p class="lock-sub">هر حمایت شما یعنی امکانات تازه‌تر و پنلی قدرتمندتر 💛</p>'
-        . '<div class="lock-actions"><a class="btn primary" href="' . OV_SUPPORT_URL . '" target="_blank" rel="noopener">💛 حمایت از پروژه</a>'
+        . '<h2>' . htmlspecialchars($title) . '</h2><p>این بخش فعلاً فعال نیست.</p><div class="lock-actions">'
         . '<a class="btn ghost" href="index.php">بازگشت به داشبورد</a></div>'
         . '</div></div>'
         . '<script>document.addEventListener("DOMContentLoaded",function(){var m=document.querySelector("main[data-lock]");if(!m)return;'

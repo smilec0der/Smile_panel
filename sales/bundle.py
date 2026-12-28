@@ -3,13 +3,14 @@ import base64,zlib,hashlib,tarfile,json,sys
 from pathlib import Path
 src=Path(__file__).parent
 manifest={}
+previous=json.loads((src/'smile5-hashes.json').read_text())
 prior=json.loads((src/'smile4-hashes.json').read_text())
 with tarfile.open(sys.argv[1]) as archive:
     for p in [src/'poll.php',src/'manage.php',src/'manage.py',src/'activate.php',*(src/'overal').rglob('*.php')]:
         rel=p.relative_to(src).as_posix()
         try:old=archive.extractfile('sales/'+rel).read()
         except KeyError:
-            if rel not in ('manage.php','manage.py','overal/settings/sx.php','poll.php','overal/panel/telegram.php','overal/core/telegram.php','overal/settings/catalog.php'):raise
+            if rel not in ('manage.php','manage.py','overal/settings/sx.php','poll.php','overal/panel/telegram.php','overal/core/telegram.php','overal/settings/catalog.php','overal/settings/trials.php','overal/panel/trials.php'):raise
             old=None
         data=p.read_bytes().replace(b'\r\n',b'\n')
         if rel=='overal/core/master.php':
@@ -18,7 +19,7 @@ with tarfile.open(sys.argv[1]) as archive:
             data,old=adjust(data),adjust(old)
         if old==data:continue
         if rel in ('overal/panel/certificate.php','overal/core/cron.php'):raise RuntimeError('Adapt standalone paths before packaging '+rel)
-        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',prior.get(rel,'')],base64.b64encode(data).decode()]
+        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',prior.get(rel,''),previous.get(rel,'')],base64.b64encode(data).decode()]
 payload=base64.b64encode(zlib.compress(json.dumps(manifest,sort_keys=True).encode(),9)).decode()
 Path(sys.argv[2]).write_text((src/'refresh.py').read_text().replace("PAYLOAD=''","PAYLOAD='"+payload+"'"),newline='\n')
 print('Packaged',len(manifest),'changes')

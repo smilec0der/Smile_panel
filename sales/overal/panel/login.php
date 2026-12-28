@@ -57,7 +57,7 @@ if (!empty($_SESSION['ovt']) && defined('OVERAL_TENANT_ID')) { header('Location:
 $msgs = ['expired' => 'اشتراک ربات شما به پایان رسیده است. برای تمدید با پشتیبانی در ارتباط باشید.',
          'suspended' => 'ربات شما توسط مدیریت غیرفعال شده است.', 'out' => 'از پنل خارج شدید.', 'perm' => 'دسترسی پنل وب برای شما فعال نیست.'];
 $info = $msgs[$_GET['e'] ?? ''] ?? '';
-$support = '@OveralTeam';
+$support = '';
 ?>
 <!doctype html>
 <html lang="<?= ov_lang() ?>" dir="<?= ov_dir() ?>"<?= ov_theme_html_attrs() ?>>

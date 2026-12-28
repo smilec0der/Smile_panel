@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/settings/smile.php';
+require_once __DIR__.'/settings/trials.php';
 include_once "settings/values.php";
 include_once __DIR__ . "/settings/overal_ui.php";
 include_once __DIR__ . "/settings/xui_compat.php";

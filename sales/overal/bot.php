@@ -2741,6 +2741,22 @@ if(preg_match('/^haveDiscount(.+?)_(.*)/',$data,$match)){
     elseif($match[1] == "SelectPlan") setUser('discountSelectPlan' . $match[2]);
     elseif($match[1] == "Renew") setUser('discountRenew' . $match[2]);
 }
+if(($data==='getTestAccount'||str_starts_with((string)$data,'sxtrial:')) && ov_json_setting('sx_trials')){
+    if(($userInfo['step']??'')==='banned')exit;
+    if($data==='getTestAccount'){
+        $buttons=[];
+        foreach(sxTrials($from_id) as $k=>$r)$buttons[]=[['text'=>$r['name'].' · '.$r['gb'].' گیگ · '.$r['hours'].' ساعت','callback_data'=>'sxtrial:'.$k]];
+        $links='';
+        foreach(sxTrialLinks($from_id) as $l)$links.="\n<code>".htmlspecialchars($l['url'])."</code>";
+        $buttons[]=[['text'=>'بازگشت','callback_data'=>'mainMenu']];
+        editText($message_id, (count($buttons)>1?'برای صدور تست رایگان پروتکل را انتخاب کنید.':'تست جدید فعال نیست.').$links,json_encode(['inline_keyboard'=>$buttons]),'HTML');
+    }else{
+        try{$url=sxClaim($from_id,substr($data,8));sendMessage("🖇 لینک سابسکریپشن\n<code>".htmlspecialchars($url)."</code>");}
+        catch(DomainException $e){alert($e->getMessage(),true);}
+        catch(Throwable $e){alert('صدور تست ممکن نشد.',true);}
+    }
+    exit;
+}
 if($data=="getTestAccount"){
     if($ovDeny = ov_test_denied()){
         alert($ovDeny, true);
@@ -5722,6 +5738,9 @@ if(preg_match('/freeTrial(\d+)_(?<buyType>\w+)/',$data,$match)) {
         $price -= floor($price * $discount / 100);
     }
     
+    if((int)$file_detail['price']===0 && ov_json_setting('sx_trials')){
+        alert('از بخش تست رایگان پروتکل را انتخاب کنید.',true);exit;
+    }
     // only free plans (or the owner) may take this path — the button is not shown otherwise
     $ovCheck = (!$agentBought && $price > 0) ? ov_auto_discount($price, $server_id, $id) : $price;
     if($ovCheck > 0 && $from_id != $admin){
