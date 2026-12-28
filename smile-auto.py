@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Upgrade a running Smile/vpn-ui 1.9.4 installation, without reinitializing its database."""
+"""Upgrade a running Smile/vpn-ui 1.9.4 or 2.4 installation, without reinitializing its database."""
 import hashlib, os, platform, re, shutil, signal, sqlite3, subprocess, sys, tempfile, time, zipfile
 from contextlib import closing
 from pathlib import Path
 
 REPO = "smilec0der/Smile_panel"
-RELEASE = "v1.9.4-smile.4"
-ZIP_SHA='ae4340648afad99d09c639bc8a883ded76431d630df3069722b306ceb7f19c80'
+RELEASE = "v2.4"
+ZIP_SHA='176df5fd30fc11ba39f1aee9e0418455f91ab2d2adc97366949120ed9cf7ac71'
 
 def require(ok, msg):
     if not ok:
@@ -73,7 +73,7 @@ def discover():
     require(exe.name in ("vpn-ui","vpn-ui-amd64","x-ui","Smile_panel","smile-panel","smile-panel-amd64"),"Unexpected executable name: "+exe.name)
     require(db.is_file() and db.stat().st_size>0 and db.name=="vpn-ui.db", "Invalid database")
     require(prop(unit,"NeedDaemonReload")=="no", "Unit configuration has pending changes")
-    require(output(exe,"-v").lstrip("v")=="1.9.4","Only version 1.9.4 is compatible")
+    require(output(exe,"-v").lstrip("v") in ("1.9.4","2.4"),"Expected Smile Panel 1.9.4 or 2.4")
     return unit,exe,db,ports
 
 def snapshot(db):
@@ -110,7 +110,7 @@ def download(tmp):
             shutil.copyfileobj(src,dst)
         require(digest(new)==z.read("SHA256SUMS").decode().split()[0],"Executable digest mismatch")
     new.chmod(0o700)
-    require(output(new,"-v").lstrip("v")=="1.9.4","Incompatible build")
+    require(output(new,"-v").lstrip("v")=="2.4","Incompatible build")
     return new
 
 def backup_copy(src,dest):
@@ -177,6 +177,9 @@ def upgrade(unit,exe,db,ports,new,backup):
     print("Smile Panel installed. Live database and client counts verified.")
 
 def main():
+    menu=Path('/usr/bin/smile-panel')
+    if os.path.lexists(menu):
+        require(menu.is_file() and not menu.is_symlink() and menu.stat().st_uid==0 and b'VPNUI_BIN' in menu.read_bytes(),'Unexpected smile-panel command')
     require(os.geteuid()==0 and platform.machine()=="x86_64","Requires root and Linux amd64")
     os.umask(0o077)
     import fcntl
@@ -192,12 +195,25 @@ def main():
     with tempfile.TemporaryDirectory(dir=exe.parent,prefix=".smile-stage-") as directory:
         new=download(Path(directory))
         if digest(new)==digest(exe):
+            subprocess.run([exe,"install-menu"],check=True)
             print("Already installed.")
             return
         backup=Path(tempfile.mkdtemp(dir=exe.parent,prefix=".smile-backup-"))
         print("Private backup:",backup,flush=True)
         signal.signal(signal.SIGTERM,lambda *_:sys.exit(1))
+        legacy=Path('/usr/bin/vpn-ui')
+        known=False
+        if legacy.is_file() and not legacy.is_symlink() and legacy.stat().st_uid==0 and legacy.stat().st_size<524288:
+            content=legacy.read_bytes()
+            known=all(k in content for k in (b'VPNUI_BIN',b'/opt/vpn-ui/vpn-ui-amd64',b'item_update()',b'item_password()'))
+            if known:backup_copy(legacy,backup/'legacy-menu')
         upgrade(unit,exe,db,ports,new,backup)
+        subprocess.run([exe,"install-menu"],check=True)
+        if known and not legacy.is_symlink() and legacy.read_bytes()==content:
+            with tempfile.TemporaryDirectory(dir=legacy.parent) as tmp:
+                alias=Path(tmp)/'vpn-ui'
+                alias.symlink_to(menu)
+                alias.replace(legacy)
 if __name__=="__main__":
     try:
         main()
