@@ -60,6 +60,9 @@ function sxWriteStore($fp,$pass,$tables,$tenant){
     $counts=[];
     sxNeed($conn->query('LOCK TABLES '.implode(',',array_map(fn($t)=>"`$t` READ",array_keys($tables)))),'قفل خواندن دیتابیس ممکن نشد.');
     try{
+        $counters=[];
+        foreach(q("SHOW TABLE STATUS") as $entry)if(isset($tables[$entry['Name']])&&$entry['Auto_increment']!==null)$counters[$entry['Name']]=(string)$entry['Auto_increment'];
+        sxPacket($fp,$state,['counters',$counters]);
         foreach($tables as $t=>$fields){
             $counts[$t]=0;
             $result=$conn->query("SELECT * FROM `$t`",MYSQLI_USE_RESULT);sxNeed($result);
@@ -109,6 +112,11 @@ function sxReadStore($fp,$pass,$tables,$tenant){
             $tmp[$shadow]=$old;
             $counts[$t]=0;
             $rename[]="`$t` TO `$old`, `$shadow` TO `$t`";
+        }
+        $sequence=sxReadPacket($fp,$state);sxNeed($sequence[0]==='counters');
+        foreach($sequence[1] as $t=>$next){
+            sxNeed(isset($tables[$t])&&ctype_digit($next));
+            q("ALTER TABLE `{$prefix}n$t` AUTO_INCREMENT=$next");
         }
         $last='';$remaining=0;
         while(true){
@@ -188,6 +196,10 @@ function sxMigrate($action){
     sxNeed(qv("SELECT GET_LOCK('sxGiftBatch',3)")==1,'عملیات دیگری در حال اجرا است.');
     try{
         require_once __DIR__.'/../settings/trials.php';
+        global $connection,$conn;
+        $connection=$conn;
+        foreach(['ov_tools','ov_features','ov_app','ov_aireceipt','ov_invoice'] as $module)require_once __DIR__."/../settings/$module.php";
+        ov_schema();app_schema();ov_air_schema();pp_schema();
         q(SX_TRIAL_DDL);q(SX_GIFT_DDL);
         $tables=sxCatalog();$tenant=tenant_get(OVERAL_TENANT_ID);
         $rollback=tenant_data_dir(OVERAL_TENANT_ID).'/.previous.sxm';
