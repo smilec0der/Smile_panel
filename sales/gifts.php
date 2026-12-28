@@ -10,4 +10,4 @@ $botToken=$t['bot_token'];$admin=$t['admin_id'];
 $connection=new mysqli(overal_conf('db_host'),overal_conf('db_user'),overal_conf('db_pass'),tenant_db_name(1));
 $connection->set_charset('utf8mb4');
 foreach(['ov_tools','xui_compat','smile','trials'] as $name)require_once "$root/settings/$name.php";
-if(!empty(ov_json_setting('sx_trials')['direct']))sxGiftBatch($botToken);
+if(ov_setting('sx_gifts_enabled','')||!empty(ov_json_setting('sx_trials')['direct']))sxGiftBatch($botToken);

@@ -72,7 +72,7 @@ function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId,$trial=
         $rows=smile_panel_list($sid);
         $types=smile_validate($ids,$rows);
         if($trial!==null){
-            if(array_keys(sxProtocols(implode(',',$types)))!==[$trial]||$volume<=0||$expiry<=time()*1000)throw new RuntimeException();
+            if(array_keys(sxProtocols(implode(',',$types)))!==(array)$trial||$volume<=0||$expiry<=time()*1000)throw new RuntimeException();
             $plan['limitip']=1;
         }
         if(implode(',',$types)!==$plan['smile_protocols'])throw new RuntimeException('پروتکل پلن تغییر کرده است.');

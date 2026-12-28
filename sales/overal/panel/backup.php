@@ -1,5 +1,5 @@
 <?php
-if (isset($_GET['download']) || isset($_GET['restore_status'])) $GLOBALS['OV_NO_TRANSLATE'] = true;
+if (($_POST['action']??'')==='sxExport' || isset($_GET['download']) || isset($_GET['restore_status'])) $GLOBALS['OV_NO_TRANSLATE'] = true;
 require __DIR__ . '/includ/ui.php';
 require_once __DIR__ . '/../core/backup.php';
 require_once __DIR__ . '/../core/restore_jobs.php';
@@ -30,6 +30,44 @@ if (isset($_GET['download'])) {
 }
 
 handle_post(function ($a) {
+    if(in_array($a,['sxExport','sxImport'],true)){
+        if(panel_admin_uid())throw new RuntimeException('فقط مالک ربات');
+        $pass=(string)($_POST['key']??'');
+        if(mb_strlen($pass)<10||!function_exists('sodium_crypto_secretbox'))throw new RuntimeException('رمز فایل باید حداقل ۱۰ نویسه باشد و Sodium فعال باشد.');
+        $export=$a==='sxExport';
+        if(!$export){
+            $file=$_FILES['settingsFile']??[];
+            if(empty($_POST['confirm'])||!is_uploaded_file($file['tmp_name']??'')||$file['error']||$file['size']>8388608)throw new RuntimeException('فایل یا تأیید نامعتبر است.');
+            $raw=file_get_contents($file['tmp_name']);
+            if(strlen($raw)<60||substr($raw,0,4)!=='SXB1')throw new RuntimeException('فرمت فایل نامعتبر است.');
+        }
+        $salt=$export?random_bytes(16):substr($raw,4,16);
+        $nonce=$export?random_bytes(24):substr($raw,20,24);
+        $key=sodium_crypto_pwhash(32,$pass,$salt,2,33554432,SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13);
+        if($export){
+            $rows=q("SELECT type,value FROM setting WHERE type NOT IN ('sx_gifts_enabled') AND value IS NOT NULL");
+            $blob='SXB1'.$salt.$nonce.sodium_crypto_secretbox(json_encode($rows,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$nonce,$key);
+            if(strlen($blob)>8388608)throw new RuntimeException('حجم بیش از ۸ مگابایت است.');
+            header('Content-Type: application/octet-stream');header('Cache-Control: no-store');
+            header('Content-Disposition: attachment; filename="SmileXray-settings.sxb"');
+            echo $blob;exit;
+        }
+        $plain=sodium_crypto_secretbox_open(substr($raw,44),$nonce,$key);
+        if($plain===false)throw new RuntimeException('رمز نادرست یا فایل آسیب‌دیده است.');
+        $rows=json_decode($plain,true,16,JSON_THROW_ON_ERROR);
+        require_once __DIR__.'/../settings/trials.php';
+        q(SX_TRIAL_DDL);q(SX_GIFT_DDL);
+        global $conn;
+        $conn->begin_transaction();
+        try{
+            foreach($rows as $row){
+                if(!is_string($row['type'])||!is_string($row['value'])||$row['type']==='sx_gifts_enabled')throw new RuntimeException('دادهٔ نامعتبر');
+                setting_set($row['type'],$row['value']);
+            }
+            $conn->commit();
+        }catch(Throwable $e){$conn->rollback();throw $e;}
+        flash('ok','تنظیمات بازیابی شد. اتصال سرورها و مشخصات پرداخت را بررسی کنید.');return;
+    }
     $id = post_int('id');
     if ($a === 'channel') {
         $ch = post_str('channel', 100);
@@ -77,6 +115,15 @@ $tk = csrf_token();
 page_head('بکاپ');
 ?>
 <main class="wrap">
+<?php if(!panel_admin_uid()): ?>
+<section class="card"><h2>انتقال تنظیمات SmileXray</h2>
+<p>فقط تنظیمات جدول setting شامل اطلاعات حساس پرداخت و تنظیمات مینی‌اپ منتقل می‌شود. مشتریان، کیف پول، اتصال سرورها، فایل‌ها و صف هدایا تغییر نمی‌کنند. شناسه‌های سرور و اینباند در مقصد را بررسی کنید.</p>
+<form method="post" enctype="multipart/form-data"><?=csrf_field()?>
+<label>رمز فایل<input type="password" minlength="10" name="key" autocomplete="new-password" required></label>
+<button class="btn" name="action" value="sxExport">دانلود تنظیمات رمزگذاری‌شده</button>
+<input type="file" name="settingsFile" accept=".sxb"><label><input type="checkbox" name="confirm"> جایگزینی تنظیمات هم‌نام را تأیید می‌کنم</label>
+<button class="btn" name="action" value="sxImport">بازیابی تنظیمات</button></form></section>
+<?php endif ?>
 <section class="card">
   <div class="section-head"><h2>دریافت بکاپ</h2></div>
   <p class="muted small" style="margin-bottom:12px">بکاپ دیتابیس ربات شامل همه کاربران، کیف پول‌ها، سفارش‌ها، پرداخت‌ها، سرورها و پلن‌هاست.</p>

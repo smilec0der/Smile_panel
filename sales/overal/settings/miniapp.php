@@ -142,6 +142,19 @@ if (isset($_GET['api'])) {
                 'links' => array_values(array_filter((array)(json_decode((string)$o['link'], true) ?: []), 'is_string')),
                 'test' => (int)$o['amount'] === 0, 'date' => (int)$o['date']];
         }
+        $trialCfg=ov_json_setting('sx_trials');
+        $giftOn=ov_setting('sx_gifts_enabled','')||!empty($trialCfg['direct']);
+        $extras=$trialCfg?ov_q('SELECT uuid,proto,gb,created,expires,url FROM sx_trials WHERE uid=? AND expires>? AND url IS NOT NULL','si',$uid,$now):[];
+        if($giftOn)$extras=array_merge($extras,ov_q('SELECT uuid,rule,expires,url FROM sx_gifts WHERE uid=? AND expires>? AND url IS NOT NULL','si',$uid,$now));
+        foreach($extras as $extra){
+            $gift=isset($extra['rule']);
+            $r=$gift?json_decode($extra['rule'],true):($trialCfg['rules'][$extra['proto']]??[]);
+            $end=(int)$extra['expires'];$start=(int)($extra['created']??($end-3600*$r['hours']));
+            $link=sxDisplaySub($extra['url']);
+            $orders[]=['id'=>'sx'.substr(hash('sha256',$extra['uuid']),0,16),'remark'=>$gift?'هدیه':'تست رایگان','plan'=>$r['title']??'تست','server'=>implode(' + ',array_column(sxProtocols($r['type']??$extra['proto']??''),0)),
+                'icons'=>array_values(sxProtocols($r['type']??$extra['proto']??'')),'expire'=>$end,'left'=>$end-$now,'total'=>max(1,$end-$start),'used'=>null,'vol'=>(float)($extra['gb']??$r['gb'])*1073741824,
+                'on'=>true,'sub'=>$link,'page'=>$link,'qr'=>'','happ'=>'','links'=>[],'test'=>true,'grant'=>true,'date'=>$start];
+        }
         $st = $botState;
         $out(['name' => $u['name'] ?: ($user['first_name'] ?? ''), 'wallet' => (int)$u['wallet'], 'pending' => ov_pending_wallet($uid),
               'orders' => $orders, 'bot' => ov_bot_username(), 'brand' => ov_bot_me()['title'], 'now' => $now, 'joined' => (int)($u['date'] ?? 0),
@@ -925,7 +938,7 @@ body .tabs button{min-width:0;font-size:clamp(9px,2.7vw,12px);padding-inline:1px
 <g transform="translate(232 51)"><ellipse cy="-2" rx="16" ry="5" fill="#934420"/><use href="#bowl"/></g>
 <g transform="translate(273 50)"><path d="M-16 0Q0-25 16 0" fill="#df3857"/><use href="#bowl"/></g></svg>
 <?php endif ?>
-<div class="sm-brand"><img width="44" height="44" src="<?= $MINI_UI['logo']?'miniapp.php?img='.rawurlencode($MINI_UI['logo']):'../assets/smile/smilexray.png' ?>" alt=""><span><?= htmlspecialchars($UIname ?: 'SmileXray') ?></span>
+<div class="sm-brand"><img width="44" height="44" src="<?= '../assets/smile/smilexray.png' ?>" alt=""><span><?= htmlspecialchars($UIname ?: 'SmileXray') ?></span>
 <button class="trial-entry" data-tab="trial" dir="rtl"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="white" stroke-width="1.8" stroke-linejoin="round"><path d="M4 13h24v6H4zM6 19v9h20v-9M16 13v15M16 13C3 13 6 1 12 7zM16 13c13 0 10-12 4-6z"/><path fill="#ffe27a" stroke="none" d="M27 1l1.5 4L32 6.5 28.5 8 27 12l-1.5-4L22 6.5 25.5 5z"/><path d="M10 21q6 6 12 0" stroke-linecap="round"/></svg>تست رایگان</button></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)" style="stop-color:var(--c1)"/><stop offset="1" style="stop-color:var(--c2)"/></linearGradient>
 <linearGradient id="gOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3BE38A"/><stop offset="1" stop-color="#2FE0D0"/></linearGradient>
@@ -989,7 +1002,7 @@ function tabs(){return '<nav class="tabs">'+[['home',T('tab_home','خانه')],[
 
 /* ---------- service helpers ---------- */
 function svcState(o){var days=Math.floor(o.left/86400), volLeft=o.vol>0&&o.used!=null?Math.max(0,o.vol-o.used):null;
-  var st=!o.on||(o.expire&&o.left<=0)?'dead':(days<3&&o.expire)||(volLeft!=null&&volLeft<o.vol*.1)?'warn':'live';
+  var st=!o.on||(o.expire&&o.left<=0)?'dead':o.grant?'live':(days<3&&o.expire)||(volLeft!=null&&volLeft<o.vol*.1)?'warn':'live';
   return {days:days,volLeft:volLeft,st:st,tf:o.expire?Math.max(0,Math.min(1,o.left/o.total)):1,vf:volLeft!=null?Math.max(0,Math.min(1,volLeft/o.vol)):1};}
 var GR={live:'url(#gOk)',warn:'url(#gWarn)',dead:'url(#gBad)'},STL={live:'فعال و متصل',warn:'رو به اتمام',dead:'تمام شده'};
 function ring(t,v,st){var c=2*Math.PI*50,c2=2*Math.PI*37;
@@ -1008,7 +1021,7 @@ function fdate(ts){return new Date(ts*1000).toLocaleDateString('fa-IR',{day:'num
 function card(o){var s=svcState(o),gd=gDays(o,s),gv=gVol(o,s);
   return '<div class="sv glass '+s.st+'" data-svc="'+o.id+'" role="button">'
   +'<div class="sv-h"><span class="sv-av">'+sxIcons(o.icons)+'</span><div class="sv-t"><b class="ltr">'+esc(o.remark)+'</b><small>'+esc([o.server,o.plan].filter(Boolean).join(' · '))+'</small></div>'
-  +'<span class="pill '+s.st+'"><i></i>'+(o.test&&s.st!=='dead'?'تست':STL[s.st])+'</span></div>'
+  +'<span class="pill '+s.st+'"><i></i>'+(o.test&&s.st!=='dead'?'تست':(o.grant?'فعال':STL[s.st]))+'</span></div>'
   +'<div class="sv-g"><div class="gg">'+arc(s.tf,s.st)+'<div class="gc"><b class="num">'+gd[0]+'</b><small>'+gd[1]+'</small></div></div>'
   +'<div class="gg">'+arc(s.vf,s.volLeft!=null&&s.vf<.1?'warn':'vol')+'<div class="gc"><b class="num">'+gv[0]+'</b><small>'+gv[1]+'</small></div></div></div>'
   +'<div class="sv-f"><span>'+(o.used!=null?'مصرف <b class="num">'+gb(o.used)+'</b>'+(o.vol>0?' از <b class="num">'+gb(o.vol)+'</b>':'')+' گیگ':'مصرف نامشخص')+'</span><span>'+(o.expire?(s.st==='dead'&&o.left<=0?'تمام شد ':'تا ')+fdate(o.expire):'همیشگی')+'</span></div>'
@@ -1027,7 +1040,7 @@ V.home=function(){var d=D,n=(d.name||'').trim(),act=d.orders.filter(function(o){
   h+='<div class="hi2"><span class="av">'+esc((n||'؟').charAt(0))+'</span><div><small>'+greet+' 👋</small><b>'+esc(n||'کاربر عزیز')+'</b></div>'
    +'<span class="hi-m">'+esc(U.welcome||(d.orders.length?fa(act.length)+' سرویس فعال':'به '+brand()+' خوش اومدی'))+'</span></div>';
   if(S('status')){var o=act.slice().sort(function(a,b){return (a.expire||9e12)-(b.expire||9e12);})[0];
-    if(o){var s=svcState(o),gd=gDays(o,s),gv=gVol(o,s);h+='<div class="status"><div class="top"><span class="lbl"><i></i>'+STL[s.st]+'</span><span class="nm">'+esc(o.remark)+'</span></div>'
+    if(o){var s=svcState(o),gd=gDays(o,s),gv=gVol(o,s);h+='<div class="status"><div class="top"><span class="lbl"><i></i>'+(o.grant?'فعال':STL[s.st])+'</span><span class="nm">'+esc(o.remark)+'</span></div>'
       +'<div class="big"><div><b class="num">'+gd[0]+'</b><small>'+gd[1]+'</small></div><span class="sep"></span><div><b class="num">'+gv[0]+'</b><small>'+gv[1]+'</small></div></div>'
       +'<div class="bar"><i style="width:'+Math.round((s.volLeft!=null?s.vf:s.tf)*100)+'%"></i></div>'
       +'<div class="acts"><button class="w" data-copy="'+esc(o.sub)+'">'+ic('copy',16)+T('b_copy','کپی لینک')+'</button><button data-svc="'+o.id+'">'+T('b_details','جزئیات')+'</button><button data-renew="'+o.id+'">'+T('b_renew','تمدید')+'</button></div></div>';}
@@ -1080,11 +1093,11 @@ V.svc=function(){var all=D.orders.map(function(o){return [o,svcState(o).st];}),c
 var DT={t:'con',dev:0};
 function svcView(id,qr){return function(){DT.id=id;var o=D.orders.filter(function(x){return x.id==id;})[0];if(!o)return '<p class="lead" style="text-align:center;padding:80px 0">این سرویس پیدا نشد.</p>';var s=svcState(o),gd=gDays(o,s),gv=gVol(o,s);
   if(qr)DT.t='con';
-  var h='<div class="bar"><button class="back glass" data-back aria-label="برگشت">'+ic('back')+'</button><div style="min-width:0;flex:1"><div class="nm ltr" style="margin:0">'+esc(o.remark)+'</div><div class="sb">'+esc(o.server)+'</div></div><span class="pill '+s.st+'"><i></i>'+STL[s.st]+'</span></div>';
+  var h='<div class="bar"><button class="back glass" data-back aria-label="برگشت">'+ic('back')+'</button><div style="min-width:0;flex:1"><div class="nm ltr" style="margin:0">'+esc(o.remark)+'</div><div class="sb">'+esc(o.server)+'</div></div><span class="pill '+s.st+'"><i></i>'+(o.grant?'فعال':STL[s.st])+'</span></div>';
   h+='<div class="hero2 glass"><span class="glowb"></span><div class="hg"><div class="gg big">'+arc(s.tf,s.st)+'<div class="gc"><b class="num">'+gd[0]+'</b><small>'+gd[1]+'</small></div></div>'
    +'<div class="gg big">'+arc(s.vf,s.volLeft!=null&&s.vf<.1?'warn':'vol')+'<div class="gc"><b class="num">'+gv[0]+'</b><small>'+gv[1]+'</small></div></div></div>'
    +(o.vol>0&&o.used!=null?'<div class="ub"><span>مصرف شده <b class="num">'+gb(o.used)+'</b> از <b class="num">'+gb(o.vol)+'</b> گیگ</span><div class="meter"><i style="width:'+Math.min(100,Math.round(o.used/o.vol*100))+'%"></i></div></div>':'')+'</div>';
-  var rows=[['وضعیت','<span class="pill '+s.st+'"><i></i>'+(o.test?'تست · ':'')+STL[s.st]+'</span>'],['لوکیشن',esc(o.server||'—')],['پلن',esc(o.plan||'—')],
+  var rows=[['وضعیت','<span class="pill '+s.st+'"><i></i>'+(o.test?'تست · ':'')+(o.grant?'فعال':STL[s.st])+'</span>'],['لوکیشن',esc(o.server||'—')],['پلن',esc(o.plan||'—')],
     ['تاریخ خرید',o.date?new Date(o.date*1000).toLocaleDateString('fa-IR',{day:'numeric',month:'long',year:'numeric'}):'—'],
     ['تاریخ پایان',o.expire?new Date(o.expire*1000).toLocaleDateString('fa-IR',{day:'numeric',month:'long',year:'numeric'}):'بدون محدودیت'],
     ['حجم کل',o.vol>0?'<span class="num">'+gb(o.vol)+'</span> گیگ':'نامحدود']];
@@ -1341,7 +1354,7 @@ function bind(){
     if(el.disabled||!confirm('تست '+TR.trials[proto].name+' از سهمیه شما صادر شود؟'))return;
     el.disabled=true;el.classList.add('busy');
     api('trial',{proto}).then(function(r){
-        TR.trialLinks.unshift({proto,url:r.url});hap('success');
+        TR.trialLinks.unshift({proto,url:r.url});load().catch(fail);hap('success');
         show(()=>'<div class="bar"><button data-back class="back glass">'+ic('back')+'</button></div><h1 class="h1">تست شما آماده است</h1><button class="main" data-copy="'+esc(r.url)+'">کپی لینک سابسکریپشن</button><button class="link" data-copy="'+esc(r.url)+'">'+esc(r.url)+'</button>');
     }).catch(fail).finally(()=>{el.disabled=false;el.classList.remove('busy')});
   });

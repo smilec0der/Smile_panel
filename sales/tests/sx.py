@@ -44,10 +44,10 @@ assert Path('/tmp/proxied').exists()
 assert not Path('/tmp/hook-change').exists()
 assert json.loads(Path('/var/lib/smile-shop/telegram-transport.json').read_text())['mode']=='webhook'
 run('runuser','-u','smilebot','--','php','/opt/smile-shop/poll.php')
-def start(marker):
+def start(marker,uid=12):
     reply=Path('/tmp/reply')
     reply.unlink(missing_ok=True)
-    msg={'message_id':22,'date':int(time.time()),'chat':{'id':11,'type':'private'},'from':{'id':11,'first_name':'Test','username':'test'},'text':'/start'}
+    msg={'message_id':22,'date':int(time.time()),'chat':{'id':uid,'type':'private'},'from':{'id':uid,'first_name':'Test','username':'test'},'text':'/start'}
     run('curl','-fsS','https://shop.example.org:88/overal-bot/t/1/bot.php','-H','X-Telegram-Bot-Api-Secret-Token: mock','-H','Content-Type: application/json','-d',json.dumps({'update_id':int(time.time()),'message':msg}))
     for _ in range(25):
         if reply.exists() and marker in reply.read_bytes():return
@@ -55,9 +55,10 @@ def start(marker):
     raise AssertionError(reply.read_bytes()[:800] if reply.exists() else 'no reply')
 start(b'miniapp.php')
 Path('/tmp/leave').touch()
-start(b'haveJoined')
+start(b'haveJoined',13)
 assert api('sxCard')['join']=='https://t.me/SmileXray'
 Path('/tmp/leave').unlink()
+start(b'miniapp.php',13)
 assert api('sxCard')['amount']==15000
 assert api('sxReceipt','-F','num=1111222233334444','-F','receipt=@sales/overal/assets/smile/smile.jpg')['ok']
 assert db("SELECT wallet FROM users WHERE userid=11")=='0'
@@ -117,11 +118,22 @@ assert db('SELECT panel_user FROM smile4_master.tenants WHERE id=1')=='example'
 url='https://shop.example.org:88/overal-bot/panel/'
 jar='/tmp/sx.cookies'
 run('curl','-fsS','-c',jar,'-d','username=example&password=temporary-test-password',url+'login.php')
-for page in ('certificate','telegram','settings','subscription','category','plans','trials'):
+for page in ('certificate','telegram','settings','subscription','category','plans','trials','backup'):
     html=run('curl','-fsS','-b',jar,url+page+'.php')
     assert '<main class="wrap"' in html and 'name="csrf"' in html,page
 assert not Path('/tmp/hook-change').exists()
 
+import re
+csrf=re.search('name="csrf" value="([^"]+)"',html)[1]
+def transfer(action,*args):
+    run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','key=local-test-1234','-F','action='+action,*args,url+'backup.php')
+transfer('sxExport','-o','/tmp/settings.sxb')
+assert Path('/tmp/settings.sxb').read_bytes().startswith(b'SXB1')
+old=db("SELECT value FROM setting WHERE type='sx_trials'")
+assert old
+db("UPDATE setting SET value='{}' WHERE type='sx_trials'")
+transfer('sxImport','-F','settingsFile=@/tmp/settings.sxb','-F','confirm=1')
+assert old==db("SELECT value FROM setting WHERE type='sx_trials'")
 subprocess.run(['python3','-I','/opt/smile-shop/manage.py'],input=b'2\n\n8443\nshoptest\n\n\ny\n0\n',check=True)
 assert json.loads(Path('/etc/smile-shop/shop.json').read_text())['port']==8443
 assert 'password' in run('curl','-fsS','https://shop.example.org:8443/shoptest/panel/login.php')
