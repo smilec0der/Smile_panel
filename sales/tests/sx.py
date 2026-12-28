@@ -44,21 +44,28 @@ assert Path('/tmp/proxied').exists()
 assert not Path('/tmp/hook-change').exists()
 assert json.loads(Path('/var/lib/smile-shop/telegram-transport.json').read_text())['mode']=='webhook'
 run('runuser','-u','smilebot','--','php','/opt/smile-shop/poll.php')
-def start(marker,uid=12):
+def start(marker,uid=12,cb=None,text='/start'):
     reply=Path('/tmp/reply')
     reply.unlink(missing_ok=True)
-    msg={'message_id':22,'date':int(time.time()),'chat':{'id':uid,'type':'private'},'from':{'id':uid,'first_name':'Test','username':'test'},'text':'/start'}
-    run('curl','-fsS','https://shop.example.org:88/overal-bot/t/1/bot.php','-H','X-Telegram-Bot-Api-Secret-Token: mock','-H','Content-Type: application/json','-d',json.dumps({'update_id':int(time.time()),'message':msg}))
+    msg={'message_id':22,'date':int(time.time()),'chat':{'id':uid,'type':'private'},'from':{'id':uid,'first_name':'Test','username':'test'},'text':text}
+    update={'message':msg} if cb is None else {'callback_query':{'id':str(time.time_ns()),'data':cb,'from':msg['from'],'message':dict(msg,reply_markup={'inline_keyboard':[]})}}
+    run('curl','-fsS','https://shop.example.org:88/overal-bot/t/1/bot.php','-H','X-Telegram-Bot-Api-Secret-Token: mock','-H','Content-Type: application/json','-d',json.dumps({'update_id':int(time.time()),**update}))
     for _ in range(25):
         if reply.exists() and marker in reply.read_bytes():return
         time.sleep(.1)
     raise AssertionError(reply.read_bytes()[:800] if reply.exists() else 'no reply')
 start(b'miniapp.php')
+reply=Path('/tmp/reply').read_bytes()
+assert reply.index(b'miniapp.php')<reply.index(b'sxClassic')
+start(b'mySubscriptions',12,'sxClassic')
+assert api('home')['invite']['reward']==10000
 Path('/tmp/leave').touch()
-start(b'haveJoined',13)
+start(b'haveJoined',13,text='/start 12')
 assert api('sxCard')['join']=='https://t.me/SmileXray'
 Path('/tmp/leave').unlink()
-start(b'miniapp.php',13)
+start(b'miniapp.php',13,'haveJoined/start 12')
+assert db("SELECT refered_by FROM users WHERE userid=13")=='12'
+db("UPDATE users SET refered_by=12 WHERE userid=11")
 assert api('sxCard')['amount']==15000
 assert api('sxReceipt','-F','num=1111222233334444','-F','receipt=@sales/overal/assets/smile/smile.jpg')['ok']
 assert db("SELECT wallet FROM users WHERE userid=11")=='0'
@@ -106,6 +113,7 @@ assert any(x.get('track')=='service1' and x['state']=='ok' for x in api('history
 assert paid['paid'] and paid['delivery'] and paid['delivery']['sub'].startswith('https://panel.example.org/sub/'),paid
 assert db("SELECT COUNT(*) FROM orders_list WHERE userid=11")=='1'
 assert db('SELECT wallet FROM users WHERE userid=11')=='0'
+assert db('SELECT wallet FROM users WHERE userid=12')=='10000'
 db("SET sql_mode='';INSERT INTO pays(hash_id,user_id,type,price,state,request_date,plan_id) SELECT 'service2',11,'BUY_SUB',50000,'declined',UNIX_TIMESTAMP(),id FROM server_plans WHERE server_id=91 LIMIT 1")
 declined=api('pay',invoice='service2')
 assert declined['state']=='declined' and not declined['delivery'] and not declined['paid']

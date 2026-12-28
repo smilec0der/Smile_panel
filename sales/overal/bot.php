@@ -3,10 +3,12 @@ include_once 'config.php';
 check();
 require_once __DIR__ . '/settings/ov_tools.php';
 if(!empty($from_id) && empty($update->message->successful_payment) && ($join=sxChannel($from_id))){
+    $joinStart='/start';
+    if(preg_match('~^(?:haveJoined)?/start ([1-9][0-9]{0,18})$~D',(string)($data?:$text),$ref))$joinStart.=' '.$ref[1];
     if(!empty($data))alert('ابتدا عضو کانال شوید.');
     sendMessage('برای استفاده از SmileXray ابتدا عضو کانال شوید، سپس عضویت را بررسی کنید.',json_encode(['inline_keyboard'=>[
         [['text'=>'🟣 عضویت در کانال','url'=>$join]],
-        [['text'=>'🟠 بررسی عضویت','callback_data'=>'haveJoined/start']]
+        [['text'=>'🟠 بررسی عضویت','callback_data'=>'haveJoined'.$joinStart]]
     ]]));
     exit;
 }
@@ -177,16 +179,23 @@ if($userInfo['phone'] == null && $from_id != $admin && $userInfo['isAdmin'] != t
 		exit();
     }
 }
-// Keep signed Mini App calls and administrator controls available.
+// Offer both interfaces at entry. Subsequent chat steps use the existing bot handlers.
 if(!empty($from_id) && $from_id!=$admin && empty($userInfo['isAdmin']) && ov_mini_mode()===''
     && !isset($update->pre_checkout_query) && empty($update->message->successful_payment)){
+    if(($data??'')==='sxClassic'){
+        setUser();setUser('', 'temp');
+        alert('');
+        ovSendStart();
+        exit;
+    }
     if(empty($userInfo['userid'])||preg_match('~^/start(?:@\w+)?(?:\s|$)~i',(string)$text)||str_starts_with((string)$data,'haveJoined')){
         setUser();setUser('', 'temp');
+        $rows=[];
+        if(ov_flag('miniAppState'))$rows[]=[['text'=>'🟣 ورود به مینی‌اپ SmileXray 🟠','web_app'=>['url'=>ov_miniapp_url()]]];
+        $rows[]=[['text'=>'💬 استفاده از ربات (حالت کلاسیک)','callback_data'=>'sxClassic']];
+        sendMessage("به SmileXray خوش آمدید ✨\nروش استفاده از سرویس‌ها را انتخاب کنید.",json_encode(['inline_keyboard'=>$rows],JSON_UNESCAPED_UNICODE));
+        exit;
     }
-    if(!empty($data))alert('مینی‌اپ را باز کنید.');
-    sendMessage("به SmileXray خوش آمدید ✨\nبرای خرید، تست رایگان، کیف پول و مدیریت سرویس‌ها، مینی‌اپ را باز کنید.",
-        json_encode(['inline_keyboard'=>[[['text'=>'🟣 ورود به مینی‌اپ SmileXray 🟠','web_app'=>['url'=>ov_miniapp_url()]]]]],JSON_UNESCAPED_UNICODE));
-    exit;
 }
 if(preg_match('/^\/([Ss]tart)/', $text) or $text == $buttonValues['back_to_main'] or $data == 'mainMenu') {
     setUser();

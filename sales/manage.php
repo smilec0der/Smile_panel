@@ -1,8 +1,15 @@
 <?php
 if(PHP_SAPI!=='cli')exit;
 require __DIR__.'/overal/core/master.php';
+function sxInviteUpgrade($db){
+    $flag="sx_invite_10000_v1";
+    if($db->query("SELECT 1 FROM setting WHERE type='$flag' LIMIT 1")->num_rows)return;
+    if(!$db->query("UPDATE setting SET value='10000' WHERE type='INVITE_BANNER_AMOUNT' AND value='3000'"))exit(3);
+    if(!$db->query("INSERT INTO setting(type,value) VALUES('$flag','1')"))exit(3);
+}
 if(($argv[1]??'')==='first'){
     $db=new mysqli(overal_conf('db_host'),overal_conf('db_user'),overal_conf('db_pass'),tenant_db_name(1));
+    sxInviteUpgrade($db);
     $db->query("UPDATE setting SET value=JSON_SET(value,'$.miniAppState','on') WHERE type='BOT_STATES'");
     exit;
 }
@@ -22,6 +29,7 @@ if($action==='credentials'){
     exit;
 }
 if($action==='brand'){
+    sxInviteUpgrade(new mysqli(overal_conf('db_host'),overal_conf('db_user'),overal_conf('db_pass'),tenant_db_name(1)));
     overal_q("UPDATE tenants SET title='SmileXray' WHERE id=1 AND LOWER(REPLACE(title,' ','')) IN ('smilevpn','overal','overall')");
     exit;
 }
