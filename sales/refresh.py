@@ -49,7 +49,7 @@ def upgrade(initial=False):
     schedule=b'* * * * * smilebot /usr/bin/php /opt/smile-shop/poll.php\n'
     if os.path.lexists(cron):check(secure(cron) and cron.read_bytes()==schedule,'Custom poll job found')
     else:changes[cron]=(schedule,0,0o644)
-    cli=Path(shutil.which('vpn-ui') or '/usr/bin/vpn-ui').resolve()
+    cli=Path(shutil.which('smile-panel') or shutil.which('vpn-ui') or '/usr/bin/smile-panel').resolve()
     check(cli.is_file() and secure(cli) and secure(cli.parent),'Unexpected vpn-ui command')
     code=menu(cli.read_text()).encode()
     if cli.read_bytes()!=code:changes[cli]=(code,0,0o755)
@@ -82,15 +82,14 @@ def upgrade(initial=False):
             else:p.unlink()
         if done:subprocess.run(['systemctl','reload','smile-shop'])
         raise
-    print('SmileXray installed. Run sudo vpn-ui > 18.')
+    print('SmileXray installed. Run sudo smile-panel > 18.')
     if initial:return
     if not (C/'channel').exists():
         if subprocess.run(['php',R/'manage.php','check','@SmileXray']).returncode==0:
             write(C/'channel',b'@SmileXray',group,0o640)
             print('Join required: @SmileXray')
-        else:print('Join not enabled. Add bot as channel admin, then vpn-ui > 18 > 5.')
-    if subprocess.run(['php',R/'manage.php','sync']).returncode:print('Verify webhook with vpn-ui > 18 > 3')
-    else:print('Telegram menu and message delivery synchronized.')
+        else:print('Join not enabled. Add bot as channel admin, then smile-panel > 18 > 5.')
+    print('Existing Telegram webhook and delivery mode preserved.')
 if __name__=='__main__':
     try:upgrade()
     except Exception as e:sys.exit('Shop update stopped: '+str(e))

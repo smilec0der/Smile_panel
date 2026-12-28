@@ -4,7 +4,8 @@ from pathlib import Path
 class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers['content-length']))
-        if self.path.startswith('http://') and 'deleteWebhook' in self.path:Path('/tmp/proxied').touch()
+        if self.path.startswith('http://') and 'getMe' in self.path:Path('/tmp/proxied').touch()
+        if 'deleteWebhook' in self.path or 'setWebhook' in self.path:Path('/tmp/hook-change').touch()
         self.send_response(200);self.end_headers()
         if 'getChatMember' in self.path and Path('/tmp/leave').exists():self.wfile.write(b'{"ok":true,"result":{"status":"left"}}');return
         self.wfile.write(b'{"ok":true,"result":{"id":7,"message_id":100,"status":"administrator"}}')
@@ -39,6 +40,8 @@ plan=api('catalog')['servers'][0]['cats'][0]['plans'][0]
 assert plan['ip']==2 and plan['group']['icon']=='wg.png' and plan['group']['key']=='92-wg-c-7'
 run('php','-r',"require '/opt/smile-shop/overal/core/master.php';sxSetTransport(['mode'=>'poll','proxy'=>'http://127.0.0.1:11346'],tenant_get(1));sxSetTransport(['mode'=>'webhook','proxy'=>''],tenant_get(1));")
 assert Path('/tmp/proxied').exists()
+assert not Path('/tmp/hook-change').exists()
+assert json.loads(Path('/var/lib/smile-shop/telegram-transport.json').read_text())['mode']=='webhook'
 run('runuser','-u','smilebot','--','php','/opt/smile-shop/poll.php')
 Path('/tmp/leave').touch()
 assert api('sxCard')['join']=='https://t.me/SmileXray'
@@ -52,6 +55,32 @@ os.chdir('/opt/smile-shop/www/overal-bot')
 run('php',testpath)
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('catalog')['trialLinks'])==1
+token=db("SELECT sub_id FROM smile_sales WHERE ready=1 ORDER BY sub_id LIMIT 1")
+mock=Path('mock')
+mock.mkdir(mode=0o755)
+mock.chmod(0o755)
+(mock/token).write_text('mock-sub')
+(mock/token).chmod(0o644)
+db("UPDATE smile_sales SET url=CONCAT('https://shop.example.org:88/overal-bot/mock/',sub_id)")
+db("INSERT INTO setting(type,value) VALUES ('sx_sub_host','shop')")
+hosted='https://shop.example.org:88/overal-bot/t/1/s/'
+assert api('catalog')['trialLinks'][0]['url'].startswith(hosted)
+assert run('curl','-fsS',hosted+token)=='mock-sub'
+assert run('curl','-s','-o','/dev/null','-w','%{http_code}',hosted+'a'*32)=='404'
+run('python3','-I','/opt/smile-shop/tls.py')
+status=json.loads(Path('/etc/smile-shop/tls-status.json').read_text())
+choice=next(iter(status['choices']))
+req=Path('/var/lib/smile-shop/t1/tls-request')
+req.parent.mkdir(exist_ok=True)
+req.write_text(json.dumps({'source':choice}))
+req.chmod(0o644)
+run('python3','-I','/opt/smile-shop/tls.py')
+assert json.loads(Path('/etc/smile-shop/tls-status.json').read_text())['source']==choice
+for passwd in ['1','  رمز ! + "  ','پ'*150]:
+    subprocess.run(['php','/opt/smile-shop/manage.php','credentials'],input=json.dumps(['User.Name',passwd]).encode(),check=True)
+    actual=run('php','-r',"require 'core/master.php';echo json_encode(tenant_panel_creds(1));")
+    assert json.loads(actual)==['user.name',passwd]
+
 result=run('php','-r',"""require 'core/master.php';require 'settings/ov_tools.php';require 'settings/sx.php';$connection=new mysqli('localhost','root','','smile4_t_1');echo (int)sxApprove('receipt1'),(int)sxApprove('receipt1');""")
 assert result=='10',result
 assert db("SELECT wallet FROM users WHERE userid=11")=='15000'

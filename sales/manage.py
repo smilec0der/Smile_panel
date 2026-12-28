@@ -19,8 +19,9 @@ def atomic(p,data,group=0,mode=0o600):
 def public(p,data):
     atomic(p,data,G,0o640)
 def credentials():
-    user=input('New login [letters, numbers, _]: ').strip()
-    password=getpass.getpass('New password (12 to 100 characters): ')
+    user=input('New login: ').strip()
+    password=getpass.getpass('New password: ')
+    if not password:raise ValueError('Enter a non-empty password')
     if password!=getpass.getpass('Repeat: '):raise ValueError('Passwords differ')
     php('credentials',data=json.dumps([user,password]).encode())
     print('Login updated. Sign in with the new password.')
@@ -70,7 +71,8 @@ def network():
     print('Private backup:',backup)
     manual=tls.T/'manual'
     saved={}
-    for p in [*files,manual]:
+    source=tls.T/'server-source'
+    for p in [*files,manual,source]:
         if p.is_symlink():raise ValueError('Unexpected symlink')
         if p.exists():
             dest=backup/str(p).lstrip('/')
@@ -82,6 +84,7 @@ def network():
     try:
         for p,v in files.items():
             (public if p in (config,pathfile) else atomic)(p,v)
+        source.unlink(missing_ok=True)
         manual.unlink(missing_ok=True)
         tls.link(folder)
         run('/usr/sbin/apache2','-f',C/'apache.conf','-t')
@@ -90,7 +93,7 @@ def network():
         sync=True
         php('sync')
     except BaseException:
-        for p in [*files,manual]:
+        for p in [*files,manual,source]:
             if p in saved:
                 dest,g,m=saved[p];atomic(p,dest.read_bytes(),g,m)
             else:p.unlink(missing_ok=True)

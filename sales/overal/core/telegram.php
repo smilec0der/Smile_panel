@@ -39,7 +39,7 @@ function sxSetTransport($cfg,$t){
     try{
         $me=tg($t['bot_token'],'getMe');
         if(empty($me['ok'])||($me['result']['id']??null)!=$t['bot_id'])throw new RuntimeException('تست ارتباط با تلگرام موفق نبود؛ تنظیمات قبلی حفظ شد.');
-        if(empty(tenant_set_webhook($t,false)['ok']))throw new RuntimeException('تغییر روش دریافت پیام انجام نشد.');
-        try{sxSaveTransport($cfg);}catch(Throwable $e){$GLOBALS['sx_candidate']=$old;tenant_set_webhook($t,false);throw $e;}
+        $cfg['mode']=$old['mode'];
+        sxSaveTransport($cfg);
     }finally{unset($GLOBALS['sx_candidate']);}
 }

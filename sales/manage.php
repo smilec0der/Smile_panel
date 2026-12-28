@@ -8,7 +8,7 @@ if(($argv[1]??'')==='first'){
 }
 if(($argv[1]??'')==='proxy'){
     $proxy=sxParseProxy(stream_get_contents(STDIN));
-    $mode=($argv[2]??'')==='poll'?'poll':'webhook';
+    $mode=sxTransport()['mode'];
     sxSaveTransport(compact('proxy','mode'));
     exit;
 }
@@ -18,8 +18,7 @@ $token=$t['bot_token'];
 $action=$argv[1]??'';
 if($action==='credentials'){
     [$name,$pass]=json_decode(stream_get_contents(STDIN),true);
-    if(!preg_match('/^[a-zA-Z0-9_]{3,48}$/D',$name)||strlen($pass)<12||strlen($pass)>100||$pass!==trim($pass))exit(2);
-    if(overal_q("UPDATE tenants SET panel_user=?,panel_pass_enc=? WHERE id=1",'ss',$name,overal_encrypt($pass))===false)exit(3);
+    try{sxUpdateLogin(1,$name,$pass);}catch(Throwable $e){fwrite(STDERR,$e->getMessage().PHP_EOL);exit(3);}
     exit;
 }
 if($action==='brand'){

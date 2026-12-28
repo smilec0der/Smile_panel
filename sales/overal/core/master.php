@@ -355,7 +355,7 @@ function overal_resolve_tenant()
             echo json_encode(['ok' => false, 'error' => 'expired', 'msg' => $msg], JSON_UNESCAPED_UNICODE);
             exit;
         }
-        if (in_array($script, ['subLink.php', 'miniapp.php', 'miniapp_auth.php', 'app_dl.php', 'app_reseller.php', 'import.php'], true)) {
+        if (in_array($script, ['subLink.php', 'smileSub.php', 'miniapp.php', 'miniapp_auth.php', 'app_dl.php', 'app_reseller.php', 'import.php'], true)) {
             http_response_code(403);
             header('Content-Type: text/plain; charset=utf-8');
             header('Cache-Control: no-store');
@@ -423,8 +423,17 @@ function tenant_panel_creds($id, $regenerate = false)
         for ($n = 2; overal_q("SELECT id FROM tenants WHERE panel_user=? AND id<>?", 'si', $user, $id); $n++) $user = $base . $n;
     }
     if ($pass === '' || $regenerate) $pass = overal_random_pass();
-    overal_q("UPDATE tenants SET panel_user=?, panel_pass_enc=? WHERE id=?", 'ssi', $user, overal_encrypt($pass), $id);
+    if($regenerate || empty($t['panel_user']) || empty($t['panel_pass_enc']))overal_q("UPDATE tenants SET panel_user=?, panel_pass_enc=? WHERE id=?", 'ssi', $user, overal_encrypt($pass), $id);
     return [$user, $pass];
+}
+function sxUpdateLogin($id,$name,$pass){
+    $name=strtolower(trim($name));
+    if($name===''||mb_strlen($name)>64||preg_match('/[[:cntrl:]]/u',$name))throw new RuntimeException('نام کاربری باید بین ۱ تا ۶۴ کاراکتر باشد.');
+    if($pass==='')throw new RuntimeException('رمز را وارد کنید.');
+    $encoded=overal_encrypt($pass);
+    if(strlen($encoded)>65535||!hash_equals($pass,overal_decrypt($encoded)))throw new RuntimeException('ذخیره رمز ممکن نیست.');
+    if(overal_q("SELECT id FROM tenants WHERE panel_user=? AND id<>?",'si',$name,$id))throw new RuntimeException('نام کاربری تکراری است.');
+    if(overal_q("UPDATE tenants SET panel_user=?,panel_pass_enc=? WHERE id=?",'ssi',$name,$encoded,$id)!==1)throw new RuntimeException('تغییر اطلاعات ورود انجام نشد.');
 }
 function overal_panel_url() { return overal_conf('base_url') . 'panel/'; }
 /** v50: the owner panel of a bot is on the server that runs the bot. */

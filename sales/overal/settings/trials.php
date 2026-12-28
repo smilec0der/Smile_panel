@@ -25,7 +25,9 @@ function sxTrials($uid){
 }
 function sxTrialLinks($uid){
     if(!ov_json_setting('sx_trials'))return [];
-    return ov_q('SELECT proto,url FROM sx_trials WHERE uid=? AND expires>? AND url IS NOT NULL ORDER BY created DESC','si',$uid,time());
+    $rows=ov_q('SELECT proto,url FROM sx_trials WHERE uid=? AND expires>? AND url IS NOT NULL ORDER BY created DESC','si',$uid,time());
+    foreach($rows as &$r)$r['url']=sxDisplaySub($r['url']);
+    return $rows;
 }
 function sxClaim($uid,$k){
     if(!ctype_digit((string)$uid)||$uid<1)throw new DomainException('کاربر نامعتبر است.');
@@ -56,6 +58,6 @@ function sxClaim($uid,$k){
         $url=$GLOBALS['smile_created'][$sid][$key]??'';
         if(empty($res->success)||!$url||ov_q('UPDATE sx_trials SET url=? WHERE uuid=? AND uid=?','sss',$url,$key,$uid)!==1)
             throw new DomainException('صدور تأیید نشد. برای پیگیری همین تست دوباره تلاش کنید.');
-        return $url;
+        return sxDisplaySub($url);
     }finally{ov_q('SELECT RELEASE_LOCK(?)','s',$lock);}
 }

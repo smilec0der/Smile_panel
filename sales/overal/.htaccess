@@ -1,5 +1,6 @@
 # Apache mode: /overal-bot/t/{id}/file.php -> /overal-bot/file.php?_t={id}
 RewriteEngine On
+RewriteRule ^t/([0-9]+)/s/[a-f0-9]{32}(/configs/[a-zA-Z0-9_-]+)?$ settings/smileSub.php?_t=$1 [QSA,END]
 RewriteRule ^t/([0-9]+)/(.*)$ $2?_t=$1 [QSA,L]
 RewriteRule ^(core|install|phpqrcode|panel/includ|panel/langs)(/|$) - [F,L]
 <FilesMatch "^(baseInfo\.php|.*\.sh|.*\.sql|\.git.*)$">

@@ -13,11 +13,11 @@ handle_post(function ($a) {
         [$user, $pass] = tenant_panel_creds(OVERAL_TENANT_ID);
         if (!hash_equals($pass, (string)($_POST['current'] ?? ''))) throw new RuntimeException('رمز فعلی اشتباه است.');
         $new = (string)($_POST['new'] ?? '');
-        if (strlen($new) < 8) throw new RuntimeException('رمز جدید باید حداقل ۸ کاراکتر باشد.');
+        if(panel_admin_uid())throw new RuntimeException('فقط مالک ربات مجاز است.');
         if ($new !== ($_POST['confirm'] ?? '')) throw new RuntimeException('تکرار رمز جدید یکسان نیست.');
-        overal_q("UPDATE tenants SET panel_pass_enc=? WHERE id=?", 'si', overal_encrypt($new), OVERAL_TENANT_ID);
+        sxUpdateLogin(OVERAL_TENANT_ID,(string)($_POST['username']??$user),$new===''?$pass:$new);
         tenant_log(OVERAL_TENANT_ID, 'panel_pass', 'changed by owner');
-        flash('ok', 'رمز عبور پنل تغییر کرد.');
+        flash('ok', 'اطلاعات ورود پنل ذخیره شد.');
     } elseif ($a === 'qrbg') {
         global $qrFile;
         $f = $_FILES['img'] ?? null;
@@ -56,14 +56,14 @@ page_head('تنظیمات پنل');
     </section>
 
   <section class="card">
-    <div class="section-head"><h2>تغییر رمز پنل</h2></div>
+    <div class="section-head"><h2>تغییر نام کاربری و رمز پنل</h2></div>
     <form method="post" class="grid">
       <?= csrf_field() ?><input type="hidden" name="action" value="password">
-      <label class="full">نام کاربری<input value="<?= h($user) ?>" disabled dir="ltr"></label>
+      <label class="full">نام کاربری<input name="username" required maxlength="64" value="<?= h($user) ?>" dir="ltr"></label>
       <label class="full">رمز فعلی<input name="current" type="password" required dir="ltr" autocomplete="current-password"></label>
-      <label>رمز جدید<input name="new" type="password" required minlength="8" dir="ltr" autocomplete="new-password"></label>
-      <label>تکرار رمز جدید<input name="confirm" type="password" required minlength="8" dir="ltr" autocomplete="new-password"></label>
-      <button class="btn primary full">تغییر رمز</button>
+      <label>رمز جدید (خالی یعنی حفظ رمز)<input name="new" type="password" dir="ltr" autocomplete="new-password"></label>
+      <label>تکرار رمز جدید (خالی یعنی حفظ رمز)<input name="confirm" type="password" dir="ltr" autocomplete="new-password"></label>
+      <button class="btn primary full">ذخیره اطلاعات ورود</button>
     </form>
   </section>
 

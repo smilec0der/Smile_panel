@@ -6355,7 +6355,7 @@ function getConnectionLink($server_id, $uniqid, $protocol, $remark, $port, $netT
     if(!$url && $uniqid && function_exists('ov_q')) {
         $url=ov_q('SELECT url FROM smile_sales WHERE sid=? AND order_key=? AND ready=1','is',$server_id,hash('sha256',$uniqid))[0]['url']??null;
     }
-    if($url) return [$url];
+    if($url) return [sxDisplaySub($url)];
     $orig = _ov_orig_getConnectionLink($server_id, $uniqid, $protocol, $remark, $port, $netType, $inbound_id, $rahgozar, $customPath, $customPort, $customSni);
     $valid = [];
     if (is_array($orig)) {

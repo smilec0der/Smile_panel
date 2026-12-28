@@ -187,11 +187,10 @@ def main(install_patch=None):
     if install_patch:
         install_patch(initial=True)
         cmd('php',ROOT/'manage.php','first')
-        if input('Configure Telegram proxy / polling now? [y/N] ').strip().lower()=='y':
+        if input('Configure outbound Telegram proxy now? [y/N] ').strip().lower()=='y':
             import getpass
             proxy=getpass.getpass('Proxy URL e.g. socks5h://host:port (empty for direct): ')
-            mode='poll' if input('Receive via polling instead of webhook? [y/N] ').strip().lower()=='y' else 'webhook'
-            cmd('php',ROOT/'manage.php','proxy',mode,input=proxy.encode())
+            cmd('php',ROOT/'manage.php','proxy',input=proxy.encode())
     print('Use a NEW Telegram bot. Keep its credentials private.',flush=True)
     cmd('php','activate.php')
     (ROOT/'.activated').touch()

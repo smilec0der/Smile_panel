@@ -36,10 +36,16 @@ function smile_post_body($ids,$client) {
     foreach($ids as $id) $body.='&inboundIds='.(int)$id;
     return $body;
 }
+function sxDisplaySub($url){
+    if(!$url || !preg_match('~/([a-f0-9]{32})$~D',$url,$match) || !function_exists('ov_setting') || !defined('OVERAL_TENANT_ID'))return $url;
+    static $shop=null;
+    $shop??=ov_setting('sx_sub_host','panel')==='shop';
+    return $shop?tenant_bot_url(OVERAL_TENANT_ID).'s/'.$match[1]:$url;
+}
 function smile_link_by_token($token) {
     if (!is_string($token) || $token==='') return null;
     $row=ov_q('SELECT s.url FROM orders_list o JOIN smile_sales s ON s.sid=o.server_id AND s.order_key=SHA2(o.uuid,256) AND s.ready=1 WHERE BINARY o.token=? LIMIT 1','s',$token);
-    return $row[0]['url']??null;
+    return sxDisplaySub($row[0]['url']??null);
 }
 function smile_client($types,$uuid,$email,$cap,$volume,$expiry,$sub,$flow) {
     $pw=bin2hex(random_bytes(14));
@@ -87,6 +93,7 @@ function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId,$trial=
         }
         if(empty($prior['ready']) && ov_q('UPDATE smile_sales SET ready=1 WHERE sid=? AND order_key=?','is',$sid,$hash)!==1)throw new RuntimeException('ثبت تحویل ناموفق بود.');
         $GLOBALS['smile_created'][$sid][$key]=$url;
+        $url=sxDisplaySub($url);
         $GLOBALS['smile_names'][$url]=implode(' + ',array_unique(array_map(fn($p)=>['wg-c'=>'WireGuard','openconnect'=>'Cisco','awg'=>'Amnezia','openvpn'=>'OpenVPN'][$p]??strtoupper($p),$types)));
 
         return (object)['success'=>true,'msg'=>'','obj'=>null];

@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $user = strtolower(trim($_POST['username'] ?? ''));
         $t = $user !== '' ? (overal_q("SELECT * FROM tenants WHERE panel_user=? AND `status`<>'deleted'", 's', $user)[0] ?? null) : null;
-        if ($t && hash_equals(overal_decrypt($t['panel_pass_enc']), (string)($_POST['password'] ?? ''))) {
+        if ($t && (string)($_POST['password']??'')!=='' && hash_equals(overal_decrypt($t['panel_pass_enc']), (string)($_POST['password'] ?? ''))) {
             if (!tenant_is_active($t)) {
                 $error = $t['status'] === 'suspended' ? 'ربات شما توسط مدیریت غیرفعال شده است.' : 'اشتراک ربات شما به پایان رسیده است.';
             } else {
