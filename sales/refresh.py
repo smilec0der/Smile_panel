@@ -45,6 +45,12 @@ def upgrade(initial=False):
                 check(digest(p.read_bytes()) in old,'Modified file preserved: '+str(p))
             else:check(not old[0],'Missing original: '+str(p))
             changes[p]=(data,group if 'www' in p.parts else 0,0o640 if 'www' in p.parts else 0o644)
+    # Serve only subscription IDs and their downloads at the site root.
+    route='\n# Smile public subscriptions\nRewriteEngine On\nRewriteRule ^/s/[a-f0-9]{32}(/configs/[A-Za-z0-9_-]{1,128})?$ /overal-bot/settings/smileSub.php [END]\n'
+    for p in (C/'apache.conf',R/'apache.template'):
+        check(secure(p),'Unexpected Apache configuration')
+        if route not in p.read_text():
+            changes[p]=(p.read_bytes()+route.encode(),p.stat().st_gid,stat.S_IMODE(p.stat().st_mode))
     gift=Path('/etc/cron.d/smilexray-gifts')
     job=b'* * * * * smilebot /usr/bin/php /opt/smile-shop/gifts.php\n'
     if os.path.lexists(gift):check(secure(gift) and gift.read_bytes()==job,'Custom gift job found')
@@ -73,6 +79,7 @@ def upgrade(initial=False):
         for p,(data,g,m) in changes.items():
             write(p,data,g,m);done.append(p)
         if changes:
+            cmd('/usr/sbin/apache2','-f',C/'apache.conf','-t')
             cmd('systemctl','reload','smile-shop')
         cfg=json.loads((C/'shop.json').read_text())
         host,port=cfg['host'],cfg['port']

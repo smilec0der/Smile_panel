@@ -1002,9 +1002,10 @@ function sxViewport(app){
  window.addEventListener('resize',sync);
  window.addEventListener('orientationchange',sync);
  invoke('ready');
- if(supported('7.7'))invoke('disableVerticalSwipes');
+ const mobile=/^(android|android_x|ios)$/.test(app.platform);
+ if(mobile&&supported('7.7'))invoke('disableVerticalSwipes');
  if(!app.isFullscreen)invoke('expand');
- if(!PV&&!app.isFullscreen&&supported('8.0')&&typeof app.requestFullscreen==='function'){
+ if(mobile&&!PV&&!app.isFullscreen&&supported('8.0')&&typeof app.requestFullscreen==='function'){
   try{app.requestFullscreen()}catch(e){fallback()}
  }
  sync();

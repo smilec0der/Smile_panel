@@ -1,11 +1,16 @@
 <?php
+$requested=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
+if(str_starts_with($requested,'/s/')){
+    $_GET['_t']='1';
+    $requested='/t/1'.$requested;
+}
 require __DIR__.'/../baseInfo.php';
 header('Cache-Control: private, no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
 header('Vary: Accept, User-Agent');
 function sxStop($code){http_response_code($code);exit;}
-$path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);
+$path=$requested;
 if(!in_array($_SERVER['REQUEST_METHOD'],['GET','HEAD'],true)||
    !preg_match('~/t/([0-9]+)/s/([0-9a-f]{32})(/configs/[A-Za-z0-9_-]{1,128})?$~D',$path,$m)||
    (int)$m[1]!==OVERAL_TENANT_ID)sxStop(404);
@@ -14,7 +19,7 @@ $stmt=$db->prepare('SELECT url FROM smile_sales WHERE ready=1 AND sub_id=?');
 $stmt->bind_param('s',$m[2]);
 $stmt->execute();
 $dest=$stmt->get_result()->fetch_assoc()['url']??'';
-$public=tenant_bot_url(OVERAL_TENANT_ID).'s/'.$m[2];
+$public=sx_public_sub_base(OVERAL_TENANT_ID).$m[2];
 if(!$dest||!str_starts_with($dest,'https://')||!str_ends_with($dest,'/'.$m[2])||$dest===$public||
     !filter_var($dest,FILTER_VALIDATE_URL)||preg_match('/[@?#\s]/',$dest))sxStop(404);
 $config=$m[3]??'';

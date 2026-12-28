@@ -2,9 +2,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const src=fs.readFileSync(__dirname+'/../overal/settings/miniapp.php','utf8');
 const code=src.slice(src.indexOf('function sxViewport('),src.indexOf('if(tg)sxViewport(tg)'));
-function fixture(version,preview='',fail=false){
+function fixture(version,preview='',fail=false,platform='android'){
  const handlers={},styles={},calls=[];
- const app={
+ const app={platform,
   isVersionAtLeast:v=>version>=Number(v),viewportHeight:844,
   onEvent:(k,f)=>handlers[k]=f,
   ready:()=>calls.push('ready'),expand:()=>calls.push('expand'),
@@ -30,4 +30,8 @@ assert.equal(calls.at(-1),'expand');
 assert.deepEqual(fixture(7.5).calls,['ready','expand']);
 assert.deepEqual(fixture(8,'preview').calls,['ready','expand']);
 assert.equal(fixture(8,'',true).calls.at(-1),'expand');
+for(const platform of ['tdesktop','macos','weba','webk','unigram','unknown','']){
+ assert.deepEqual(fixture(9,'',false,platform).calls,['ready','expand']);
+}
+for(const platform of ['android_x','ios'])assert.equal(fixture(9,'',false,platform).calls.at(-1),'fullscreen');
 console.log('Viewport tests passed');

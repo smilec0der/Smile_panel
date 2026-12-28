@@ -40,7 +40,7 @@ function sxDisplaySub($url){
     if(!$url || !preg_match('~/([a-f0-9]{32})$~D',$url,$match) || !function_exists('ov_setting') || !defined('OVERAL_TENANT_ID'))return $url;
     static $shop=null;
     $shop??=ov_setting('sx_sub_host','panel')==='shop';
-    return $shop?tenant_bot_url(OVERAL_TENANT_ID).'s/'.$match[1]:$url;
+    return $shop?sx_public_sub_base(OVERAL_TENANT_ID).$match[1]:$url;
 }
 function smile_link_by_token($token) {
     if (!is_string($token) || $token==='') return null;

@@ -95,6 +95,12 @@ function tenant_data_dir($id)
     return $dir;
 }
 
+function sx_public_sub_base($id)
+{
+    $base = tenant_bot_url($id);
+    return (int)$id === 1 ? preg_replace('~^(https://[^/]+)/.*$~D', '$1/s/', $base) : $base.'s/';
+}
+
 function tenant_bot_url($id)
 {
     // v50: a bot placed on another server lives at that server's address

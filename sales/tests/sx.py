@@ -123,7 +123,8 @@ db("DELETE FROM server_config WHERE id=91")
 (mock/token).chmod(0o644)
 db("UPDATE smile_sales SET url=CONCAT('https://shop.example.org:88/overal-bot/mock/',sub_id)")
 db("INSERT INTO setting(type,value) VALUES ('sx_sub_host','shop')")
-hosted='https://shop.example.org:88/overal-bot/t/1/s/'
+hosted='https://shop.example.org:88/s/'
+assert run('curl','-fsS','https://shop.example.org:88/overal-bot/t/1/s/'+token)=='mock-sub'
 assert api('trials')['trialLinks'][0]['url'].startswith(hosted)
 assert run('curl','-fsS',hosted+token)=='mock-sub'
 (mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^[a-f0-9]+(/configs/.+)?$ reply.php [END]\n')

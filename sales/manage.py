@@ -45,7 +45,12 @@ def network():
     if port!=old['port']:
         with socket.socket() as sock:sock.bind(('',port))
     pathfile=C/'basepath'
-    path=ask('Base path',pathfile.read_text().strip() if pathfile.exists() else 'overal-bot').strip('/')
+    current=pathfile.read_text().strip() if pathfile.exists() else 'overal-bot'
+    path=ask('Base path (type random to generate)',current).strip('/')
+    if path=='random':
+        import secrets
+        path='x-'+secrets.token_hex(8)
+    if path.lower()=='s':raise ValueError('Reserved subscription path')
     if not re.fullmatch('[a-zA-Z0-9_-]{1,64}',path):raise ValueError('Enter one path segment')
     base='https://'+host+('' if port==443 else ':'+str(port))+'/'+path+'/'
     cert=ask('Fullchain PEM',old['cert'] if host==old['host'] else '/etc/letsencrypt/live/'+host+'/fullchain.pem')
@@ -62,6 +67,13 @@ def network():
     value,count=re.subn(r"('base_url'\s*=>\s*)'[^']+'",lambda m:m[1]+"'"+base+"'",config.read_text())
     if count!=1:raise ValueError('Unknown config format')
     template=(R/'apache.template').read_text().replace('DOMAIN',host).replace('PORTNUM',str(port))
+    # Preserve old hosted links without aliasing old admin pages.
+    for rule in (C/'apache.conf').read_text().splitlines():
+        if rule.startswith('RewriteRule ^/') and '/t/([0-9]+)/s/' in rule:
+            template+=rule+'\n'
+    if current not in (path,'overal-bot') and re.fullmatch('[a-zA-Z0-9_-]{1,64}',current):
+        rule='RewriteRule ^/'+current+'/t/([0-9]+)/s/[a-f0-9]{32}(/configs/[A-Za-z0-9_-]{1,128})?$ /overal-bot/settings/smileSub.php?_t=$1 [QSA,END]\n'
+        if rule not in template:template+=rule
     if path!='overal-bot':
         template+='\nLoadModule alias_module /usr/lib/apache2/modules/mod_alias.so\nAlias /'+path+'/ /opt/smile-shop/www/overal-bot/\nRedirectMatch 302 "^/overal-bot/panel/$" "'+base+'panel/"\n'
     conf=json.dumps(dict(host=host,port=port,cert=cert,key=key))
