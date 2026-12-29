@@ -48,6 +48,10 @@ ov_q("DELETE FROM sx_gifts WHERE batch='test'");
 $backup=ov_json_setting('sx_trials');
 $r['ids']='1';
 $r['hours']=2;
-ov_setting_put('sx_trials',json_encode(['direct'=>true,'days'=>30,'limit'=>1,'rules'=>['new'=>$r]]));
+ov_setting_put('sx_trials',json_encode(['direct'=>true,'days'=>30,'limit'=>1,'rules'=>['new'=>$r,'second'=>$r]]));
 if(!sxClaim('12','new')||count($clients)!==4)exit(13);
+if(!sxClaim('12','second')||count($clients)!==5)exit(14);
+foreach(['new','second'] as $name){
+    try{sxClaim('12',$name);exit(15);}catch(DomainException $e){}
+}
 ov_setting_put('sx_trials',json_encode($backup));

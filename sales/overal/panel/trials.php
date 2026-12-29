@@ -44,7 +44,12 @@ handle_post(function($a)use($cfg,$servers){
         $list[$sid]??=smile_panel_list($sid);
         $type=implode(',',smile_validate($selected,$list[$sid]));$proto=array_key_first(sxProtocols($type));
         $flow=in_array('vless',explode(',',$type))&&($_POST['flow'][$i]??'')==='vision'?'xtls-rprx-vision':'';
-        $key='t'.substr(hash('sha256',"$sid/$ids/$base/$type/$gb/$hours/$flow"),0,15);
+        $old=array_values(array_filter($cfg['rules']??[],fn($r)=>isset($r['sid'])))[$i]??null;
+        $key=(string)($_POST['ruleKey'][$i]??'');
+        if(!$old || !isset($cfg['rules'][$key]) || $cfg['rules'][$key]!==$old || isset($new['rules'][$key])){
+            if($old)throw new RuntimeException('فهرست تست تغییر کرده است. صفحه را تازه کنید.');
+            $key='t'.bin2hex(random_bytes(8));
+        }
         $new['rules'][$key]=compact('sid','iid','ids','base','gb','hours','title','type','proto','flow')+['plan'=>0,'days'=>$new['days'],'limit'=>$new['limit']];
     }
     setting_set('sx_trials',json_encode($new));flash('ok','پلن‌های تست ذخیره شدند.');
@@ -87,16 +92,17 @@ $rules=array_filter($cfg['rules']??[],fn($r)=>isset($r['sid']));
 <form method="post"><?=csrf_field()?><input type="hidden" name="batch" value="<?=h($p['batch'])?>"><button class="btn primary" name="action" value="send">تأیید ساخت و ارسال برای همه</button><button class="btn" name="action" value="cancel">لغو</button></form></section>
 <?php endif ?>
 <form method="post"><?=csrf_field()?><input type="hidden" name="action" value="save">
-<section class="card"><h3>سهمیه مشترک هر کاربر</h3><label>تعداد دفعات<input type="number" min="1" name="limit" value="<?= (int)($cfg['limit']??1) ?>"></label><label>در چند روز گذشته<input type="number" min="1" name="days" value="<?= (int)($cfg['days']??30) ?>"></label>
-<p>هر تست تک‌کاربره و مستقل از پلن فروش است. برای افزودن، ردیف آخر را پر و ذخیره کنید. نوع پروتکل از روی اینباند تعیین می‌شود.</p>
+<section class="card"><h3>سهمیه هر کاربر برای هر پلن به‌صورت مستقل</h3><label>تعداد دفعات<input type="number" min="1" name="limit" value="<?= (int)($cfg['limit']??1) ?>"></label><label>در چند روز گذشته<input type="number" min="1" name="days" value="<?= (int)($cfg['days']??30) ?>"></label>
+<p>هر تست تک‌کاربره است. مثلاً با سهمیهٔ ۱ بار در ۳۰ روز، دریافت تست وایرگارد مانع دریافت تست V2Ray نمی‌شود. برای افزودن، ردیف آخر را پر و ذخیره کنید. نوع پروتکل از روی اینباند تعیین می‌شود.</p>
 <?php if(!$rules&&!empty($cfg['rules'])): ?><p>تست‌های قبلی تا اولین ذخیره فعال هستند. ذخیره، فهرست قبلی را با ردیف‌های زیر جایگزین می‌کند.</p><?php endif ?></section>
 <?php foreach([...array_values($rules),[]] as $i=>$r): ?>
 <section class="card grid" data-test-plan><h3 class="full"><?= $r?h(implode(' + ',array_column(sxProtocols($r['type']),0))):'افزودن تست' ?></h3>
+<input type="hidden" name="ruleKey[<?=$i?>]" value="<?=h(array_keys($rules)[$i]??'')?>">
 <label>نام تست<input name="title[<?=$i?>]" value="<?=h($r['title']??'')?>"></label>
 <label>سرور<select data-server name="sid[<?=$i?>]"><option value="">انتخاب سرور</option><?php foreach($servers as $s): ?><option value="<?=$s['id']?>" <?= ($r['sid']??0)==$s['id']?'selected':'' ?>><?=h($s['title'])?></option><?php endforeach ?></select></label>
 <input type="hidden" data-inbound name="iid[<?=$i?>]" value="<?=h($r['ids']??$r['iid']??'')?>">
 <?php sxPicker() ?>
-<label>آدرس پایه ساب بدون شناسه<input name="base[<?=$i?>]" dir="ltr" placeholder="https://domain/sub" value="<?=h($r['base']??'')?>"></label>
+<label>آدرس ساب پنل مبدأ بدون شناسه (نه مسیر /s/ ربات)<input name="base[<?=$i?>]" dir="ltr" placeholder="https://domain/sub" value="<?=h($r['base']??'')?>"></label>
 <label>حجم به گیگ<input type="number" min=".001" step=".001" name="gb[<?=$i?>]" value="<?=h($r['gb']??0.5)?>"></label>
 <label>اعتبار به ساعت<input type="number" min="1" name="hours[<?=$i?>]" value="<?=h($r['hours']??2)?>"></label>
 <label data-vision hidden><input type="checkbox" name="flow[<?=$i?>]" value="vision" <?= !empty($r['flow'])?'checked':'' ?>> VLESS Vision</label>

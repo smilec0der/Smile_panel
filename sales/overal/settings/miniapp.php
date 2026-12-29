@@ -117,7 +117,7 @@ if (isset($_GET['api'])) {
     if(!$preview && in_array($act,['sxCard','sxReceipt'],true))sxCard($uid,$act,$out);
     $now = time();
 
-    if($act==='trials')$out(['trials'=>sxTrials($uid),'trialLinks'=>sxTrialLinks($uid),'trialCap'=>array_intersect_key(ov_json_setting('sx_trials'),['days'=>1,'limit'=>1])]);
+    if($act==='trials')$out(['trials'=>sxTrials($uid),'trialLinks'=>sxTrialLinks($uid)]);
     if($act==='trial' && !$preview){
         try{$out(['url'=>sxClaim($uid,(string)($_POST['proto']??''))]);}
         catch(DomainException $e){$out(['error'=>$e->getMessage()],409);}
@@ -243,8 +243,8 @@ if (isset($_GET['api'])) {
         $last = ov_q("SELECT id FROM orders_list WHERE userid=? ORDER BY id DESC LIMIT 1", 's', $uid);
         $delivery=null;
         if($p[0]['type']==='BUY_SUB'&&$p[0]['state']==='approved'){
-            $o=ov_q("SELECT token,remark FROM orders_list WHERE userid=? AND transid=? AND status=1 LIMIT 1",'ss',$uid,'sxpay:'.$p[0]['id'])[0]??null;
-            if($o)$delivery=['remark'=>$o['remark'],'sub'=>smile_link_by_token($o['token']),'server'=>'SmileXray'];
+            $o=ov_q("SELECT id,token,remark FROM orders_list WHERE userid=? AND transid=? AND status=1 LIMIT 1",'ss',$uid,'sxpay:'.$p[0]['id'])[0]??null;
+            if($o)$delivery=['id'=>(int)$o['id'],'remark'=>$o['remark'],'sub'=>smile_link_by_token($o['token']),'server'=>'SmileXray'];
         }
         $out(['delivery'=>$delivery,'hash' => $p[0]['hash_id'], 'price' => (int)$p[0]['price'], 'type' => $p[0]['type'], 'state' => $p[0]['state'],
               'paid' => in_array($p[0]['state'], ['paid', 'paid_with_wallet', 'approved'], true), 'lastOrder' => (int)($last[0]['id'] ?? 0),
@@ -941,6 +941,17 @@ body .sm-brand>span{min-width:0;overflow-wrap:anywhere;flex:1}
 body .sm-brand{padding:9px 10px;margin:0 auto 17px;position:relative;top:-3px}
 body .gg .gc,body .gg.big .gc{margin-top:-11px;gap:0}
 body .tabs button{min-width:0;font-size:clamp(9px,2.7vw,12px);padding-inline:1px}
+.sx-details{padding:16px;border-radius:var(--r1);margin:14px 0;overflow-wrap:anywhere;min-width:0}
+.sx-details h3{margin:12px 0 6px;font-size:16px}
+.sx-details .sx-field{padding:10px 0;border-top:1px solid #aa91d332}
+.sx-field>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.sx-field small{flex:1;color:var(--mut)}
+.sx-details .b2{flex:none;padding:7px 12px;min-height:36px;font-size:13px}
+.sx-details input,.sx-details textarea{display:block;direction:ltr;width:100%;margin-top:7px;box-sizing:border-box;font:14px/1.7 monospace;background:#25194333;border:1px solid #bca3ef44;border-radius:12px;color:inherit;padding:10px;resize:vertical}
+.sx-usage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.sx-usage div{background:#a787fc16;padding:10px;border-radius:12px;text-align:center}
+.sx-usage small,.sx-usage b{display:block}
+.plan .d{line-height:1.9;white-space:normal;height:auto}
 </style></head>
 <?php $season=['christmas'=>['❄','کریسمس مبارک','🎄'],'nowruz'=>['🌷','نوروزتان پیروز','🌱'],'valentine'=>['♥','ولنتاین مبارک','💌']][$MINI_UI['theme']]??null; ?>
 <body data-holiday="<?= htmlspecialchars($MINI_UI['theme']) ?>" class="<?= $season?'season':'' ?>">
@@ -1157,6 +1168,7 @@ function svcView(id,qr){return function(){DT.id=id;var o=D.orders.filter(functio
     ['حجم کل',o.vol>0?'<span class="num">'+gb(o.vol)+'</span> گیگ':'نامحدود']];
   if(o.links&&o.links.length)rows.push(['کانفیگ‌ها','<span class="num">'+fa(o.links.length)+'</span> کانفیگ']);
   h+='<div class="info glass">'+rows.map(function(r){return '<div class="ir"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('')+'</div>';
+  h+=sxDetailsSlot(o.sub);
   h+='<div class="acts6">'
    +(o.grant?'':'<button class="glass" data-renew="'+o.id+'"><span class="ico">'+IC('renew','♻️')+'</span>'+T('b_renew','تمدید')+'</button>'
    +'<button class="glass" data-vol="'+o.id+'"><span class="ico">'+IC('volume','🔋')+'</span>'+T('b_vol','افزایش حجم')+'</button>'
@@ -1207,7 +1219,7 @@ var TR=null;
 V.trial=function(){if(!TR)return '<div class="sk" style="height:100px"></div>';return trialView()+(!Object.keys(TR.trials).length?'<p class="lead">فعلاً تست جدیدی فعال نیست.</p>':'')};
 function trialView(){
  let h='<div class="bar"><h1 class="h1">تست رایگان</h1></div>';
- if(TR.trialCap&&TR.trialCap.limit)h+='<p class="lead">سقف مشترک همه پروتکل‌ها · '+fa(TR.trialCap.limit)+' بار در '+fa(TR.trialCap.days)+' روز گذشته</p>';
+ h+='<p class="lead">سهمیهٔ هر پلن جداست. با دریافت یک تست، پلن‌های دیگر همچنان در دسترس‌اند.</p>';
  (TR.trialLinks||[]).forEach(l=>{h+='<button class="sm-trial" data-copy="'+esc(l.url)+'">کپی لینک تست '+esc((TR.trials[l.proto]||{}).name||l.proto)+'</button>'});
  return h+Object.entries(TR.trials||{}).map(([k,r])=>'<button class="sm-trial" data-claim="'+esc(k)+'">'+sxIcons([[r.name,r.icon]])+'<span><b>'+esc(r.name)+'</b><small><bdi class="num">'+fa(r.gb)+'</bdi> گیگ · '+fa(r.hours)+' ساعت · تک‌کاربره</small><small>'+fa(r.limit)+' بار در '+fa(r.days)+' روز</small></span></button>').join('');
 }
@@ -1219,7 +1231,7 @@ function planView(){
   var best=0,bv=1e18;if(c.plans.length>2)c.plans.forEach(function(p){if(p.vol>0&&p.price/p.vol<bv){bv=p.price/p.vol;best=p.id;}});
   if(PV2==='tab'&&c.plans.length>1)h+='<div class="glass" style="padding:0;overflow:hidden"><table class="ctab"><tr><th>حجم</th><th>زمان</th><th>کاربر</th><th>قیمت</th><th>هر گیگ</th></tr>'+c.plans.map(function(p){return '<tr class="'+(p.id==B.plan?'on':'')+'" data-plan="'+p.id+'"'+(p.full?' style="opacity:.4"':'')+'><td class="num">'+smileBadges(p)+(p.vol>0?fa(p.vol):'∞')+'</td><td class="num">'+(p.days>0?fa(p.days):'∞')+'</td><td class="num">'+(p.ip>0?fa(p.ip):'∞')+'</td><td class="num">'+money(p.price)+'</td><td class="num">'+(p.vol>0?money(p.price/p.vol):'—')+'</td></tr>';}).join('')+'</table></div>';
   else h+='<div class="plans stag">'+c.plans.map(function(p){return '<button class="plan glass'+(p.id==B.plan?' on':'')+(p.full?' off':'')+'" '+(p.full?'disabled':'')+' data-plan="'+p.id+'">'+(p.amazing?'<span class="tag amz">⚡️ '+fa(p.pct||Math.round((1-p.price/p.old)*100))+'٪ شگفت‌انگیز</span>':p.old?'<span class="tag hot">'+fa(p.pct||Math.round((1-p.price/p.old)*100))+'٪ تخفیف</span>':p.id===best?'<span class="tag">به‌صرفه‌ترین</span>':'')+smileBadges(p)+'<span class="chk"></span>'
-   +'<div class="gb num">'+(p.vol>0?fa(p.vol):'∞')+' <small>'+(p.vol>0?'گیگ':'نامحدود')+'</small></div><div class="d">'+(p.days>0?fa(p.days)+' روز':'بدون محدودیت زمان')+(p.ip>0?' · '+fa(p.ip)+' کاربر':'')+(p.full?' · تکمیل':'')+'</div>'
+   +'<div class="gb num">'+(p.vol>0?fa(p.vol):'∞')+' <small>'+(p.vol>0?'گیگ':'نامحدود')+'</small></div><div class="d">'+(p.days>0?fa(p.days)+' روز':'بدون محدودیت زمان')+(p.ip>0?'<br>'+fa(p.ip)+' کاربر':'')+(p.full?'<br>تکمیل':'')+'</div>'
    +'<div class="old num">'+(p.old?money(p.old):'')+'</div><div class="pr num">'+money(p.price)+' <small>تومان</small></div>'+(p.vol>0?'<div class="per num">هر گیگ '+money(p.price/p.vol)+'</div>':'')
    +(p.ends&&p.old?'<div class="ptm" data-end="'+p.ends+'" data-short="1">⏳ <span>--</span></div>':'')+(p.left>=0&&p.old?'<div class="pst">📦 فقط '+fa(p.left)+' عدد</div>':'')+'</button>';}).join('')+'</div>';
   var sel=c.plans.filter(function(p){return p.id==B.plan;})[0];
@@ -1292,8 +1304,8 @@ function live(m,o){o=o||{};if(o.free)C=null;hap();var btn=$('[data-paynow]');if(
     var say=(r.alerts||[]).concat((r.messages||[]).map(function(x){return x.text;})).filter(function(a){return a&&!/⏳/.test(a);});
     if(m.kind==='chat'){show(result('wait','ادامه پرداخت در ربات','اطلاعات پرداخت توی چت ربات برات فرستاده شد. همون‌جا پرداخت رو تموم کن.',true));closeToBot();return;}
     return load().then(function(){var nu=D.orders.length?D.orders[0].id:0,fresh=nu!==before;
-      var check=(!o.free&&C&&C.pay)?api('pay',{hash:C.pay.hash}).then(function(p){return p.paid;}):Promise.resolve(fresh);
-      return check.then(function(paid){if(paid){hap('success');confetti();show(result('ok',o.free?'سرویس تستت آماده‌ست!':'پرداخت انجام شد!',o.free?'کانفیگ توی ربات هم برات فرستاده شد.':'انجام شد و توی ربات هم برات فرستاده شد.',false,fresh?D.orders[0]:null));}
+      var check=(!o.free&&C&&C.pay)?api('pay',{hash:C.pay.hash}).then(function(p){return p.paid?(p.delivery||true):false;}):Promise.resolve(fresh);
+      return check.then(function(paid){if(paid){hap('success');confetti();show(result('ok',o.free?'سرویس تستت آماده‌ست!':'پرداخت انجام شد!',o.free?'کانفیگ توی ربات هم برات فرستاده شد.':'انجام شد و توی ربات هم برات فرستاده شد.',false,paid.sub?paid:(fresh?D.orders[0]:null)));}
         else{if(btn)btn.classList.remove('busy');hap('error');toast(say[0]||'انجام نشد.');}});});
   }).catch(function(e){if(btn)btn.classList.remove('busy');fail(e);});}
 var transfer=null;
@@ -1312,7 +1324,7 @@ function trackPurchase(hash){
    if(p.state==='declined'){stack.pop();show(result('bad','رسید تأیید نشد','برای پیگیری، کد '+hash+' را به پشتیبانی بدهید.',false));return}
    if(p.delivery&&p.delivery.sub){
     await load();if(!visible())return;
-    stack.pop();hap('success');confetti();show(result('ok','سرویس شما آماده است','لینک اشتراک را کپی کنید یا از بخش سرویس‌ها وارد شوید.',false,p.delivery));return;
+    stack.pop();hap('success');confetti();show(result('ok','سرویس شما آماده است','اطلاعات اتصال و لینک اشتراک شما آماده است.',false,p.delivery));return;
    }
    status=p.paid?'پرداخت تأیید شد. در انتظار تحویل سرویس هستید. اگر تحویل طول کشید با پشتیبانی تماس بگیرید.':'رسید در انتظار بررسی مدیر است. نیازی به واریز مجدد نیست.';
   }catch(e){status='وضعیت دریافت نشد. دوباره بررسی کنید و مبلغ را مجدد واریز نکنید.'}
@@ -1344,13 +1356,14 @@ function waitPay(){return '<div class="res"><div class="tick wait"><div class="s
 function poll(){clearTimeout(poll.t);clearInterval(poll.c);var hash=C.pay.hash,n=0;
   poll.c=setInterval(function(){var e=$('#tm');if(!e){clearInterval(poll.c);return;}var s=Math.floor((Date.now()-C.t0)/1000);e.textContent=fa(('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2));},1000);
   (function tick(){if(!C||C.pay.hash!==hash||stack[stack.length-1]!==waitPay)return;
-  api('pay',{hash:hash}).then(function(p){if(p.paid){hap('success');confetti();return load().then(function(){show(result('ok','پرداخت انجام شد!','توی ربات هم برات فرستاده شد.',false,C.pay.type!=='INCREASE_WALLET'&&D.orders[0]));});}
+  api('pay',{hash:hash}).then(function(p){if(p.paid){hap('success');confetti();return load().then(function(){show(result('ok','پرداخت انجام شد!','توی ربات هم برات فرستاده شد.',false,C.pay.type!=='INCREASE_WALLET'&&(p.delivery||D.orders[0])));});}
     if(p.state==='declined'){hap('error');show(result('bad','پرداخت رد شد','اگه مبلغ از حسابت کم شده، به پشتیبانی پیام بده.',true));return;}
     if(++n<150)poll.t=setTimeout(tick,4000);}).catch(function(){poll.t=setTimeout(tick,6000);});})();}
 function result(kind,title,lead,toBot,o){return function(){var h='<div class="res"><div class="tick'+(kind==='ok'?'':' '+kind)+'">'+(kind==='ok'?'<svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>':kind==='wait'?'<span style="font-size:40px">💬</span>':ic('x',44))+'</div>'
   +'<div class="h1">'+esc(title)+'</div><p class="lead">'+esc(lead)+'</p></div>';
   if(o&&o.sub)h+='<div class="hero glass"><span class="glowb"></span><div class="nm" style="text-align:center">'+esc(o.remark)+'</div><div class="sb" style="text-align:center;margin-bottom:12px">'+esc(o.server)+'</div>'+(o.qr?qrBox(o.qr):'')+'<button class="link" data-copy="'+esc(o.sub)+'">'+esc(o.sub)+'</button>'
    +'<div style="display:flex;gap:8px;margin-top:10px"><button class="b2 pri" data-copy="'+esc(o.sub)+'">'+ic('copy',16)+'کپی لینک ساب</button>'+((D.guide&&D.guide.length)||o.page?'<button class="b2" data-svcg="'+o.id+'">'+IC('guide','📱')+' آموزش اتصال</button>':'')+'</div></div>';
+  if(o&&o.sub)h+=sxDetailsSlot(o.sub);
   h+='<button class="main" data-'+(toBot?'tobot':'done')+'><b>'+(toBot?'رفتن به ربات':'برگشت به خانه')+'</b><span></span></button>';return h;};}
 function confetti(){if(!S('confetti'))return;var c=$('#confetti');if(!c.getContext||matchMedia('(prefers-reduced-motion: reduce)').matches)return;var x=c.getContext('2d'),W=c.width=innerWidth*2,H=c.height=innerHeight*2;
   var cs=getComputedStyle(document.documentElement),cols=[cs.getPropertyValue('--c1').trim()||'#8B6CFF',cs.getPropertyValue('--c2').trim()||'#2FE0D0','#3BE38A','#FFB547','#FF5C7A','#FFFFFF'],P=[];
@@ -1403,7 +1416,58 @@ function guideView(){var g=D.guide||[],dv=g[DT.dev]||g[0];if(!dv)return '<p clas
 function goTab(t){hap('sel');if(t==='trial'){home(t);api('trials').then(r=>{TR=r;if(tab==='trial'&&stack.length===1)paint()}).catch(fail);return;}if(t==='buy'&&!CAT)cat().then(function(){if(tab==='buy'&&stack.length===1)paint();}).catch(fail);if(t==='wal')W.hist=null;home(t);}
 function copy(v){(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(function(){hap('success');toast('کپی شد ✅');},function(){prompt('کپی کن:',v);});}
 function on(sel,fn){document.querySelectorAll(sel).forEach(function(el){el.onclick=function(e){e.stopPropagation();fn(el,e);};});}
+function sxDetailsSlot(url){
+ const match=String(url||'').match(/\/([a-f0-9]{32})$/);
+ return match&&!PV?'<div class="glass sx-details" data-details="'+match[1]+'" aria-live="polite">در حال دریافت اطلاعات اشتراک…</div>':'';
+}
+async function sxLoadDetails(box){
+ const id=box.dataset.details;
+ if(!/^[a-f0-9]{32}$/.test(id))return;
+ box.textContent='در حال دریافت اطلاعات اشتراک…';
+ try{
+  const res=await fetch('../s/'+id+'?details=1',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!res.ok)throw Error();
+  const data=await res.json();
+  if(!box.isConnected)return;
+  if(!data.groups.length&&!data.remaining)throw Error();
+  const end=data.expire,seconds=end<0?-end:end-data.now;
+  const period=seconds>=86400?fa(Math.ceil(seconds/86400))+' روز':seconds>=3600?fa(Math.ceil(seconds/3600))+' ساعت':fa(Math.max(0,Math.ceil(seconds/60)))+' دقیقه';
+  const stats=[['حجم باقی‌مانده',data.remaining],['حجم کل',data.total],['دانلود',data.usage[1]],['آپلود',data.usage[2]],['مصرف کل',data.usage[0]],['اعتبار',end==null?'':end===0?'نامحدود':end<0?period+' از اولین اتصال':seconds<=0?'پایان یافته':period]];
+  box.innerHTML='<div class="sx-usage">'+stats.filter(x=>x[1]).map(x=>'<div><small>'+x[0]+'</small><b><bdi>'+esc(x[1])+'</bdi></b></div>').join('')+'</div>';
+  for(const g of data.groups){
+   const title=document.createElement('h3');
+   title.textContent=g.name;box.append(title);
+   for(const f of g.fields){
+    const row=document.createElement('div');row.className='sx-field';
+    const bar=document.createElement('div');row.append(bar);
+    const label=document.createElement('small');label.textContent=f.label;bar.append(label);
+    const button=(text,action)=>{
+     const btn=document.createElement('button');btn.type='button';btn.className='b2';btn.textContent=text;btn.onclick=action;bar.append(btn);return btn;
+    };
+    if(f.url){
+     const u=new URL(f.url);
+     if(u.protocol!=='https:'||!u.pathname.endsWith('/'+id+'/configs/'+u.pathname.split('/').pop()))continue;
+     button('دانلود فایل',()=>openUrl(f.url)).classList.add('pri');
+    }else{
+     const input=document.createElement(!f.secret&&f.value.length>48?'textarea':'input');
+     input.readOnly=true;input.value=f.value;input.setAttribute('aria-label',f.label);
+     if(f.secret){
+      input.type='password';
+      const toggle=button('نمایش',()=>{input.type=input.type==='password'?'text':'password';toggle.textContent=input.type==='text'?'پنهان':'نمایش'});
+     }
+     if(input.tagName==='TEXTAREA')input.rows=4;
+     button('کپی',()=>copy(f.value)).classList.add('pri');row.append(input);
+    }
+    box.append(row);
+   }
+  }
+ }catch(e){
+  box.innerHTML='دریافت اطلاعات از پنل ممکن نشد. <button class="b2">تلاش دوباره</button>';
+  box.querySelector('button').onclick=()=>sxLoadDetails(box);
+ }
+}
 function bind(){
+  document.querySelectorAll('[data-details]').forEach(sxLoadDetails);
   on('[data-track]',el=>trackPurchase(el.dataset.track));
   on('[data-receipt]',function(el){
     const file=$('#sxFile').files[0];
@@ -1438,7 +1502,7 @@ function bind(){
     el.disabled=true;el.classList.add('busy');
     api('trial',{proto}).then(function(r){
         TR.trialLinks.unshift({proto,url:r.url});load().catch(fail);hap('success');
-        show(()=>'<div class="bar"><button data-back class="back glass">'+ic('back')+'</button></div><h1 class="h1">تست شما آماده است</h1><button class="main" data-copy="'+esc(r.url)+'">کپی لینک سابسکریپشن</button><button class="link" data-copy="'+esc(r.url)+'">'+esc(r.url)+'</button>');
+        show(()=>'<div class="bar"><button data-back class="back glass">'+ic('back')+'</button></div><h1 class="h1">تست شما آماده است</h1><button class="main" data-copy="'+esc(r.url)+'">کپی لینک سابسکریپشن</button><button class="link" data-copy="'+esc(r.url)+'">'+esc(r.url)+'</button>'+sxDetailsSlot(r.url));
     }).catch(fail).finally(()=>{el.disabled=false;el.classList.remove('busy')});
   });
   on('[data-bn]',function(el){bannerGo(U.banners[+el.dataset.bn]);});

@@ -139,6 +139,22 @@ if render.exists():
         assert body==render.read_text().strip()
         assert '1.00GB' in body and 'id="expiry" data-exp="' in body
     print('Bot short and legacy URLs preserved the complete glass card and both marks')
+    info=json.loads(run('curl','-fsS',hosted+token+'?details=1'))
+    assert 'vless://' in str(info['groups']) and info['total']=='1.00GB' and info['expire']
+trial=db("SELECT sub_id FROM smile_sales s JOIN sx_trials t ON s.order_key=SHA2(t.uuid,256) WHERE t.proto='new'")
+assert len(trial)==32
+saved=db("SELECT HEX(value) FROM setting WHERE type='sx_trials'")
+rules=json.dumps({'rules':{'new':{'sid':91,'iid':1,'base':'https://127.0.0.1:1/sub'}}})
+db(f"UPDATE setting SET value='{rules}' WHERE type='sx_trials';UPDATE server_plans SET smile_base='https://shop.example.org:88/overal-bot/mock' WHERE server_id=91;UPDATE sx_trials SET url='https://127.0.0.1:1/sub/{trial}' WHERE proto='new';UPDATE smile_sales SET url='https://127.0.0.1:1/sub/{trial}' WHERE sub_id='{trial}'")
+(mock/'.htaccess').write_text('ForceType text/html'+chr(10))
+(mock/trial).write_text('''<main><article><h3>L2TP</h3><div class="cred">سرور<input readonly value="vpn.example.org"></div><div class="cred">نام کاربری<input readonly value="demo"></div><div class="cred">رمز عبور<input readonly type="password" value="pass&amp;123"></div><div class="cred">Secret<input readonly type="password" value="ipsec"></div></article><article><a class="file" href="/configs/wgc-1-0" download="test.conf"></a></article></main>''')
+(mock/trial).chmod(0o644)
+groups=json.loads(run('curl','-fsS',hosted+trial+'?details=1'))['groups']
+assert [x['value'] for x in groups[0]['fields']]==['vpn.example.org','demo','pass&123','ipsec']
+assert groups[0]['fields'][2]['secret'] and groups[0]['fields'][0]['label']=='سرور'
+assert groups[1]['fields'][0]['url']==hosted+trial+'/configs/wgc-1-0'
+db(f"UPDATE setting SET value=UNHEX('{saved}') WHERE type='sx_trials';UPDATE server_plans SET smile_base='https://panel.example.org/sub' WHERE server_id=91")
+
 (mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^[a-f0-9]+(/configs/.+)?$ reply.php [END]\n')
 (mock/'reply.php').write_text('''<?php
 header('Subscription-Userinfo: upload=1; download=22; total=1000; expire=3000');

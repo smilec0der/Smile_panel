@@ -57,10 +57,11 @@ function sxClaim($uid,$k){
         if(!$row){
             $available=sxTrialPlans(ov_q(SX_TRIAL_SQL))[$k][$rule['plan']]??null;
             if(empty($rule['sid']) && (!$available || $available['acount']<=0))throw new DomainException('ظرفیت تست تکمیل است.');
-            foreach([['',$cfg],[$k,$rule]] as [$proto,$r]){
-                $n=ov_q("SELECT COUNT(*) n FROM sx_trials WHERE uid=? AND (proto=? OR ?='') AND created>? AND (url IS NOT NULL OR expires>?)",'issii',$uid,$proto,$proto,$now-$r['days']*86400,$now)[0]['n']??PHP_INT_MAX;
-                if($n>=$r['limit'])throw new DomainException('سهمیه تست در این بازه تمام شده است.');
-            }
+            // Each rule owns its rolling quota. Retry pending issuance under the same lock.
+            $days=max(1,(int)($rule['days']??$cfg['days']??30));
+            $limit=max(1,(int)($rule['limit']??$cfg['limit']??1));
+            $n=ov_q("SELECT COUNT(*) n FROM sx_trials WHERE uid=? AND proto=? AND created>? AND (url IS NOT NULL OR expires>?)",'ssii',$uid,$k,$now-$days*86400,$now)[0]['n']??PHP_INT_MAX;
+            if($n>=$limit)throw new DomainException("سهمیه این پلن در $days روز گذشته تمام شده است. می‌توانید پلن دیگری انتخاب کنید.");
             $h=bin2hex(random_bytes(16));
             $key=substr($h,0,8).'-'.substr($h,8,4).'-4'.substr($h,13,3).'-a'.substr($h,17,3).'-'.substr($h,20);
             $row=['uuid'=>$key,'plan'=>$rule['plan'],'gb'=>$rule['gb'],'expires'=>$now+$rule['hours']*3600];
