@@ -28,7 +28,7 @@ handle_post(function ($a) {
 
 $users = (int)qv("SELECT COUNT(*) FROM users WHERE step <> 'banned' OR step IS NULL");
 $all = (int)qv("SELECT COUNT(*) FROM users");
-$queue = q("SELECT id, type, offset, state, text FROM send_list ORDER BY id");
+$queue = q("SELECT id, type, `offset`, state FROM send_list ORDER BY id");
 $names = ['webhtml' => 'پیام همگانی (وب)', 'text' => 'پیام متنی', 'unpinall' => 'برداشتن پین', 'forwardall' => 'فوروارد همگانی', 'photo' => 'عکس', 'video' => 'ویدیو', 'document' => 'فایل', 'music' => 'موزیک', 'voice' => 'ویس'];
 page_head('پیام همگانی');
 ?>

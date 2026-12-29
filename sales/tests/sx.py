@@ -194,13 +194,21 @@ assert db('SELECT panel_user FROM smile4_master.tenants WHERE id=1')=='example'
 url='https://shop.example.org:88/overal-bot/panel/'
 jar='/tmp/sx.cookies'
 run('curl','-fsS','-c',jar,'-d','username=example&password=temporary-test-password',url+'login.php')
-for page in ('certificate','telegram','settings','subscription','category','plans','trials','backup'):
+for page in ('certificate','telegram','settings','subscription','category','plans','trials','broadcast','backup'):
     html=run('curl','-fsS','-b',jar,url+page+'.php')
     assert '<main class="wrap"' in html and 'name="csrf"' in html,page
 assert not Path('/tmp/hook-change').exists()
 
 import re
 csrf=re.search('name="csrf" value="([^"]+)"',html)[1]
+# Exercise progress rendering and cancellation with a paused fixture only.
+job=db("INSERT INTO send_list(type,state,`offset`) VALUES ('webhtml',0,1); SELECT LAST_INSERT_ID()")
+assert job.isdigit()
+broadcast=url+'broadcast.php'
+page=run('curl','-fsS','-b',jar,broadcast)
+assert 'توقف ارسال' in page and 'منتظر تأیید در ربات' in page
+run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','action=cancel','-F','id='+job,broadcast)
+assert db('SELECT COUNT(*) FROM send_list WHERE id='+job)=='0'
 def transfer(action,*args):
     run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','key=local-test-1234','-F','action='+action,*args,url+'backup.php')
 transfer('sxExport','-o','/tmp/settings.sxb')
