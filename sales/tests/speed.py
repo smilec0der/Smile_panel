@@ -20,8 +20,9 @@ class Handler(BaseHTTPRequestHandler):
         assert self.rfile.read(int(self.headers['Content-Length']))==payload
         self.send_response(200);self.end_headers()
 host='127.0.0.1'
-# A documentation address on loopback in a temporary network namespace.
-target='192.0.2.123'
+# A local-only alias inside an empty network namespace. No external interface or route.
+assert os.listdir('/sys/class/net')==['lo'] or subprocess.check_output(['ip','-o','link','show']).count(b'\n')==1
+target='11.0.0.1'
 subprocess.run(['ip','link','set','lo','up'],check=True)
 subprocess.run(['ip','addr','add',target+'/32','dev','lo'],check=True)
 srv=ThreadingHTTPServer((target,0),Handler)
