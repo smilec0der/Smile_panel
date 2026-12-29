@@ -116,16 +116,21 @@ def udp_probe():
 import socket,sys,time
 def send(sock,addr):
     start=time.monotonic()
-    for i in range(6000):
+    for i in range(15000):
         sock.sendto(b'U'*1100,addr)
         delay=start+(i+1)/1500-time.monotonic()
         if delay>0:time.sleep(delay)
 def receive(sock):
+    # Measure delivery time, excluding both the initial burst and queue drain.
+    sock.settimeout(2)
+    sock.recv(1400)
+    start=time.monotonic()
     total=0
-    sock.settimeout(1.5)
     while True:
-        try:total+=len(sock.recv(1400))
-        except socket.timeout:return total
+        packet=sock.recv(1400)
+        elapsed=time.monotonic()-start
+        if elapsed>=9:return round(total/6/1024,1)
+        if elapsed>=3:total+=len(packet)
 """
     ctx={}
     exec(script,ctx)
@@ -138,7 +143,7 @@ def receive(sock):
         ctx['send'](udp,addr)
     thread=threading.Thread(target=answer,daemon=True)
     thread.start()
-    down=int(run('python3','-c',script+"""
+    down=float(run('python3','-c',script+"""
 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
 s.sendto(b'down',(sys.argv[1],int(sys.argv[2])))
 print(receive(s))
@@ -155,7 +160,8 @@ send(s,(sys.argv[1],int(sys.argv[2])))
 
 def measure(limited):
     policy=Path('policy.json').resolve()
-    policy.write_text(json.dumps(fixture['policy'] if limited else {'users':[]}))
+    # Baseline keeps other accounts limited so a global limiter cannot pass.
+    policy.write_text(json.dumps({'users':[u for u in fixture['policy']['users'] if limited or u['email']!=proto]}))
     cfg=Path('config.json').resolve()
     cfg.write_text(json.dumps(dict(inbounds=[listener],outbounds=[dict(protocol='freedom',tag='direct')],log=dict(loglevel='warning'))))
     proc=sp.Popen(['/opt/vpn-ui/bin/xray-linux-amd64','run','-c',str(cfg)],env=dict(os.environ,XRAY_SPEEDLIMIT_FILE=str(policy)))
@@ -171,7 +177,7 @@ def measure(limited):
             times.append(time.monotonic()-start)
         print('RESULT',proto,'limited' if limited else 'baseline','4MiB down/up seconds',times,flush=True)
         udp=udp_probe()
-        print('RESULT UDP',proto,'limited' if limited else 'baseline','4s down/up bytes',udp,flush=True)
+        print('RESULT UDP',proto,'limited' if limited else 'baseline','steady KiB/s down/up',udp,flush=True)
         return times,udp
     finally:
         proc.terminate();proc.wait(timeout=5)
@@ -186,7 +192,7 @@ try:
     for baseline,limited,rate in zip(control,capped,[512,768]):
         assert limited>baseline*2 and 4096/rate-1.6<limited<4096/rate+3,(proto,baseline,limited)
     for baseline,limited,rate in zip(udp0,udp1,[512,768]):
-        assert baseline>5500000 and 3*rate*1024<limited<5.4*rate*1024,(proto,baseline,limited)
+        assert baseline>1350 and 0.9*rate<limited<1.1*rate,(proto,baseline,limited)
 finally:
     for proc in reversed(procs):
         proc.terminate()
