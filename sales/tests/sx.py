@@ -5,7 +5,9 @@ class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         body=self.rfile.read(int(self.headers['content-length']))
         if 'sendphoto' in self.path.lower():Path('/tmp/sx-caption').write_bytes(body)
-        if 'sendmessage' in self.path.lower():Path('/tmp/reply').write_bytes(body)
+        if 'sendmessage' in self.path.lower():
+            Path('/tmp/reply').write_bytes(body)
+            if b'renewAccount' in body:Path('/tmp/sx-warnings').open('ab').write(body)
         if self.path.startswith('http://') and 'getMe' in self.path:Path('/tmp/proxied').touch()
         if 'deleteWebhook' in self.path or 'setWebhook' in self.path:Path('/tmp/hook-change').touch()
         self.send_response(200);self.end_headers()
@@ -95,7 +97,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  }elseif(isset($_POST['settings']))$all[]=json_decode($_POST['settings'],true)['clients'][0];
  file_put_contents($path,json_encode($all));
 }
-echo json_encode(['success'=>true,'obj'=>[['id'=>1,'enable'=>true,'protocol'=>'wg-c','settings'=>['clients'=>$all]]]]);
+$stats=[];
+if($all && is_file('/tmp/sx-near')){
+ $all[0]['expiryTime']=(time()+3600)*1000;
+ $stats[]=['email'=>$all[0]['email'],'enable'=>true,'up'=>0,'down'=>ceil(.90*$all[0]['totalGB'])];
+}
+echo json_encode(['success'=>true,'obj'=>[['id'=>1,'enable'=>true,'protocol'=>'wg-c','settings'=>['clients'=>$all],'clientStats'=>$stats]]]);
 ''')
 for path in [mock/'.htaccess',mock/'gateway.php']:path.chmod(0o644)
 db("SET sql_mode='';INSERT INTO server_config (id,panel_url,username,password,type) VALUES(91,'https://shop.example.org:88/overal-bot/mock/','smile-token',REPEAT('b',64),'x-ui');INSERT INTO pays(hash_id,user_id,type,price,state,request_date,plan_id) SELECT 'service1',11,'BUY_SUB',50000,'pending',UNIX_TIMESTAMP(),id FROM server_plans WHERE server_id=91 LIMIT 1")
@@ -126,6 +133,11 @@ db("SET sql_mode='';INSERT INTO pays(hash_id,user_id,type,price,state,request_da
 declined=api('pay',invoice='service2')
 assert declined['state']=='declined' and not declined['delivery'] and not declined['paid']
 oid=db("SELECT id FROM orders_list WHERE userid=11 LIMIT 1")
+Path('/tmp/sx-near').touch()
+for _ in range(3):run('runuser','-u','smilebot','--','php','core/cron_job.php','1','settings/warnusers.php')
+assert db('SELECT notif FROM orders_list WHERE userid=11')=='-4'
+assert Path('/tmp/sx-warnings').read_bytes().count(('renewAccount'+oid).encode())==1
+Path('/tmp/sx-near').unlink()
 renew=api('bot','-F','cb=renewAccount'+oid)
 assert renew['pay']['type']=='RENEW_ACCOUNT' and renew['pay']['price']==50000,renew
 rh=renew['pay']['hash']
@@ -140,7 +152,16 @@ result=api('pay',invoice=rh)
 assert result['paid'] and result['delivery']['sub']==paid['delivery']['sub'],result
 approve(658,'approveRenewAcc'+rh)
 assert Path('/tmp/sx-edits').read_text()=='1'
+assert db('SELECT notif FROM orders_list WHERE userid=11')=='0'
 assert db('SELECT COUNT(*) FROM orders_list WHERE userid=11')=='1'
+db("UPDATE users SET wallet=50000 WHERE userid=11;UPDATE setting SET value=JSON_SET(value,'$.walletState','on') WHERE type='BOT_STATES'")
+wr=api('bot','-F','cb=renewAccount'+oid)
+wh=wr['pay']['hash']
+assert wh!=rh
+api('bot','-F','cb=payRenewWithWallet'+wh,'-F','mode=live')
+assert api('pay',invoice=wh)['state']=='paid_with_wallet'
+assert db('SELECT wallet FROM users WHERE userid=11')=='0'
+assert Path('/tmp/sx-edits').read_text()=='11'
 db("DELETE FROM server_config WHERE id=91")
 
 (mock/token).write_text('mock-sub')
