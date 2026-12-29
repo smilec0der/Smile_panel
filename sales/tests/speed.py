@@ -28,14 +28,17 @@ outs=[dict(tag='direct',protocol='freedom')]
 rules=[]
 for i,k in enumerate(ids):
     tag='test'+str(i)
-    ins.append(dict(listen=host,port=34902+i,tag=tag,protocol='socks',settings=dict(auth='noauth')))
+    ins.append(dict(listen=host,port=34902+i,tag='in'+tag,protocol='socks',settings=dict(auth='noauth')))
     outs.append(dict(tag=tag,protocol='vless',settings=dict(vnext=[dict(address=host,port=34901,users=[dict(id=k,encryption='none')])])))
-    rules.append(dict(type='field',inboundTag=[tag],outboundTag=tag))
+    rules.append(dict(type='field',inboundTag=['in'+tag],outboundTag=tag))
 with tempfile.TemporaryDirectory() as work:
-    cfg=Path(work)/'test.json'
-    cfg.write_text(json.dumps(dict(inbounds=ins,outbounds=outs,routing=dict(rules=rules))))
-    proc=subprocess.Popen([root/'xray-linux-amd64','run','-c',cfg],cwd=work,env=dict(os.environ,XRAY_SPEEDLIMIT_FILE=str(policy)))
+    processes=[]
     try:
+        for tag,config in [('server',dict(inbounds=ins[:1],outbounds=outs[:1])),('client',dict(inbounds=ins[1:],outbounds=outs[1:],routing=dict(rules=rules)))]:
+            config['log']=dict(loglevel='debug')
+            cfg=Path(work)/(tag+'.json')
+            cfg.write_text(json.dumps(config))
+            processes.append(subprocess.Popen([root/'xray-linux-amd64','run','-c',cfg],cwd=work,env=dict(os.environ,XRAY_SPEEDLIMIT_FILE=str(policy))))
         time.sleep(3)
         for up,limit in [(False,512),(True,768)]:
             times=[]
@@ -47,4 +50,4 @@ with tempfile.TemporaryDirectory() as work:
             print('Upload' if up else 'Download',limit,'KB/s, control and limited seconds:',times,flush=True)
             assert times[1]>2*times[0] and 0.6*3072/limit<times[1]<1.6*3072/limit
     finally:
-        proc.terminate();proc.wait(timeout=10)
+        for proc in processes:proc.terminate();proc.wait(timeout=10)
