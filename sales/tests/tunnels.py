@@ -30,7 +30,20 @@ def setup():
         run('ip','link','set','lo','up',client=c)
         run('ip','addr','add',addr+'/30','dev',dev,client=c)
         run('ip','link','set',dev,'up',client=c)
-    run('ip','addr','add',target+'/32','dev','lo')
+    # Give the target a distinct network stack: TPROXY needs the original
+    # UDP destination socket in the router namespace to be free for replies.
+    global destination
+    destination=sp.Popen(['unshare','--net','sleep','150'])
+    procs.append(destination)
+    time.sleep(.4)
+    dst=['nsenter','-t',str(destination.pid),'-n']
+    run('ip','link','add','wan','type','veth','peer','name','sink')
+    run('ip','link','set','sink','netns',str(destination.pid))
+    run('ip','addr','add','11.0.0.2/30','dev','wan')
+    run('ip','link','set','wan','up')
+    run(*dst,'ip','addr','add',target+'/30','dev','sink')
+    run(*dst,'ip','link','set','sink','up')
+    run(*dst,'ip','link','set','lo','up')
     dev='tun0'
     if proto=='wg-c':
         dev='wg0'
@@ -83,13 +96,19 @@ def setup():
 payload=b'X'*(4*1024*1024)
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        assert self.client_address[0]==target
+        assert self.client_address[0]=='11.0.0.2'
         self.send_response(200);self.send_header('Content-Length',str(len(payload)));self.end_headers()
         self.wfile.write(payload)
     def do_POST(self):
-        assert self.client_address[0]==target
+        assert self.client_address[0]=='11.0.0.2'
         assert self.rfile.read(int(self.headers['Content-Length']))==payload
         self.send_response(200);self.send_header('Content-Length','0');self.end_headers()
+
+def at_destination(factory):
+    with open('/proc/self/ns/net','rb') as current, open(f'/proc/{destination.pid}/ns/net','rb') as dest:
+        os.setns(dest.fileno(),0)
+        try:return factory()
+        finally:os.setns(current.fileno(),0)
 
 def udp_probe():
     # A paced flow in each direction, below the path capacity but above both rates.
@@ -110,7 +129,7 @@ def receive(sock):
 """
     ctx={}
     exec(script,ctx)
-    udp=ctx['socket'].socket(ctx['socket'].AF_INET,ctx['socket'].SOCK_DGRAM)
+    udp=at_destination(lambda:ctx['socket'].socket(ctx['socket'].AF_INET,ctx['socket'].SOCK_DGRAM))
     udp.bind((target,0))
     udp.settimeout(5)
     def answer():
@@ -138,7 +157,7 @@ def measure(limited):
     policy=Path('policy.json').resolve()
     policy.write_text(json.dumps(fixture['policy'] if limited else {'users':[]}))
     cfg=Path('config.json').resolve()
-    cfg.write_text(json.dumps(dict(inbounds=[listener],outbounds=[dict(protocol='freedom',tag='direct')],log=dict(loglevel='info'))))
+    cfg.write_text(json.dumps(dict(inbounds=[listener],outbounds=[dict(protocol='freedom',tag='direct')],log=dict(loglevel='warning'))))
     proc=sp.Popen(['/opt/vpn-ui/bin/xray-linux-amd64','run','-c',str(cfg)],env=dict(os.environ,XRAY_SPEEDLIMIT_FILE=str(policy)))
     try:
         time.sleep(2)
@@ -159,7 +178,7 @@ def measure(limited):
 
 try:
     setup()
-    srv=ThreadingHTTPServer((target,0),Handler)
+    srv=at_destination(lambda:ThreadingHTTPServer((target,0),Handler))
     threading.Thread(target=srv.serve_forever,daemon=True).start()
     control,udp0=measure(False)
     capped,udp1=measure(True)
