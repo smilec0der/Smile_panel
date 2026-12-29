@@ -36,6 +36,11 @@ function sxLifecycleState($sale,$index,$now){
         'spent'=>$spent,'version'=>"$expiry/$quota",'ids'=>$ids];
 }
 
+function sxIsTrial($s){
+    return $s['kind']==='trial' || ($s['kind']==='order' && (int)$s['amount']===0 &&
+        isset($s['pprice']) && (int)$s['pprice']===0);
+}
+
 function sxCleanupDue($state,$trial,$mark,$now){
     if($trial)return $state['expired']||$state['spent'];
     if($state['expired']&&$now-$state['expired']>=604800)return true;
@@ -58,7 +63,7 @@ function sxRetireSale($s,$state,$mark,$now){
         if(!$sale||$sale['sub_id']!==$s['sub_id']||$sale['email']!==$s['email'])return;
         // A renewal or traffic reset may have landed after the scheduled snapshot.
         $fresh=sxLifecycleState($s,sxLifecycleIndex(smile_panel_list($sid)),$now);
-        if(!$fresh||$fresh['version']!==$state['version']||!sxCleanupDue($fresh,$kind==='trial',$mark,$now))return;
+        if(!$fresh||$fresh['version']!==$state['version']||!sxCleanupDue($fresh,sxIsTrial($s),$mark,$now))return;
         foreach($fresh['ids'] as $iid=>$_){
             [$code,$raw]=xui_call($sid,'POST','/panel/api/inbounds/'.$iid.'/delClientByEmail/'.rawurlencode($sale['email']),'');
             if($code!==200||empty(json_decode($raw,true)['success']))throw new RuntimeException('Panel delete failed');
@@ -72,7 +77,7 @@ function sxRetireSale($s,$state,$mark,$now){
             $table=$kind==='trial'?'sx_trials':'sx_gifts';
             $n=ov_q("UPDATE $table SET expires=LEAST(expires,?) WHERE uuid=? AND uid=?",'iss',$now,$s['uuid'],$s['userid']);
         }
-        if(!is_int($n)||$n<0||ov_q('UPDATE smile_sales SET ready=2 WHERE sid=? AND order_key=? AND ready=1','is',$sid,$s['order_key'])!==1)
+        if(!is_int($n)||$n<0||($kind==='order'&&$n!==1)||ov_q('UPDATE smile_sales SET ready=2 WHERE sid=? AND order_key=? AND ready=1','is',$sid,$s['order_key'])!==1)
             throw new RuntimeException('Could not archive service');
         ov_q('DELETE FROM setting WHERE type=?','s','sx_end_'.$sale['sub_id']);
         if(!$connection->commit())throw new RuntimeException('Commit failed');
@@ -84,22 +89,27 @@ function sxRetireSale($s,$state,$mark,$now){
 
 function sxLifecycleRun(){
     $now=time();
-    $sources=["SELECT o.id,o.userid,o.uuid,o.expire_date,o.notif,o.server_id origin_sid,o.amount,o.fileid,'order' kind
-        FROM orders_list o WHERE o.status=1"];
-    foreach(['sx_trials'=>'trial','sx_gifts'=>'gift'] as $table=>$kind){
-        if(ov_q("SHOW TABLES LIKE '$table'"))
-            $sources[]="SELECT 0,uid,uuid,expires,0,NULL,0,0,'$kind' FROM $table WHERE url IS NOT NULL AND uuid IS NOT NULL";
-    }
-    $sql="SELECT a.*,s.sid,s.order_key,s.email,s.sub_id,s.sub_id sxsub,s.email sxemail,
+    $items=ov_q("SELECT o.id,o.userid,o.uuid,o.expire_date,o.notif,o.amount,o.fileid,'order' kind,
+        s.sid,s.order_key,s.email,s.sub_id,s.sub_id sxsub,s.email sxemail,
         p.days pdays,p.title ptitle,p.price pprice,p.active pactive,o.remark,o.inbound_id
-        FROM (".implode(' UNION ALL ',$sources).") a
-        JOIN smile_sales s ON s.order_key=SHA2(a.uuid,256) AND (a.origin_sid IS NULL OR a.origin_sid=s.sid) AND s.ready=1
+        FROM orders_list o JOIN smile_sales s ON s.sid=o.server_id AND s.order_key=SHA2(o.uuid,256) AND s.ready=1
         JOIN server_config sc ON sc.id=s.sid AND sc.username='smile-token'
-        LEFT JOIN orders_list o ON a.kind='order' AND o.id=a.id
-        LEFT JOIN server_plans p ON p.id=a.fileid AND p.server_id=s.sid
-        ORDER BY s.sid,s.order_key";
+        LEFT JOIN server_plans p ON p.id=o.fileid AND p.server_id=o.server_id
+        WHERE o.status=1");
+    foreach(['sx_trials'=>'trial','sx_gifts'=>'gift'] as $table=>$kind){
+        if(!ov_q("SHOW TABLES LIKE '$table'"))continue;
+        $extra=ov_q("SELECT t.uid userid,t.uuid,'$kind' kind,s.sid,s.order_key,s.email,s.sub_id
+            FROM $table t JOIN smile_sales s ON s.order_key=SHA2(t.uuid,256) AND s.ready=1
+            JOIN server_config sc ON sc.id=s.sid AND sc.username='smile-token'
+            WHERE t.url IS NOT NULL AND t.uuid IS NOT NULL");
+        array_push($items,...$extra);
+    }
+    usort($items,fn($a,$b)=>$a['sid']<=>$b['sid']);
+    $marks=[];
+    foreach(ov_q("SELECT type,value FROM setting WHERE type LIKE 'sx_end_%'") as $row)
+        $marks[$row['type']]=json_decode($row['value'],true);
     $last=null;$index=[];
-    foreach(ov_q($sql) as $s){
+    foreach($items as $s){
         try{
             if($last!==$s['sid']){
                 $last=$s['sid'];$index=[];
@@ -107,10 +117,10 @@ function sxLifecycleRun(){
             }
             $state=sxLifecycleState($s,$index,$now);
             if(!$state)continue;
-            $trial=$s['kind']==='trial';
+            $trial=sxIsTrial($s);
             $mark=[];$key='sx_end_'.$s['sub_id'];
             if(!$trial){
-                $mark=ov_json_setting($key);
+                $mark=$marks[$key]??[];
                 if(!$state['spent']&&$mark)ov_q('DELETE FROM setting WHERE type=?','s',$key);
                 if($state['spent']&&($mark['version']??null)!==$state['version']){
                     $mark=['at'=>$now,'version'=>$state['version']];

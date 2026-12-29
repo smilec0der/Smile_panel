@@ -211,6 +211,7 @@ function sxSettleRenewal($hash,$actor,$card){
         if((xui_server($o['server_id'])['username']??'')!=='smile-token'){
             $connection->rollback();return;
         }
+        if(!ov_q('SELECT sid FROM smile_sales WHERE sid=? AND order_key=SHA2(?,256) AND ready=1 FOR UPDATE','is',$o['server_id'],$o['uuid']))throw new RuntimeException();
         if(!$card&&$p['price']>0&&ov_q('UPDATE users SET wallet=wallet-? WHERE userid=? AND wallet>=?','isi',$p['price'],$uid,$p['price'])!==1)
             throw new DomainException('موجودی کیف پول کافی نیست.');
         if(ov_q('UPDATE pays SET state=? WHERE id=?','si',$card?'approved':'paid_with_wallet',$p['id'])!==1)throw new RuntimeException();
@@ -218,6 +219,7 @@ function sxSettleRenewal($hash,$actor,$card){
         if(!$r->success)throw new RuntimeException();
         if(!is_int(ov_q('UPDATE orders_list SET expire_date=?,notif=0 WHERE id=?','ii',$r->expiry,$o['id'])))throw new RuntimeException();
         ov_q('INSERT INTO increase_order VALUES(NULL,?,?,?,?,?,?)','siisii',$uid,$o['server_id'],$o['inbound_id'],$o['remark'],$p['price'],time());
+        ov_q("DELETE FROM setting WHERE type=CONCAT('sx_end_', (SELECT sub_id FROM smile_sales WHERE sid=? AND order_key=SHA2(?,256)))",'is',$o['server_id'],$o['uuid']);
         $connection->commit();
     }catch(Throwable $e){
         $connection->rollback();
