@@ -24,7 +24,7 @@ function sxCard($uid,$act,$out){
     $buy=$p['type']==='BUY_SUB';
     $title='';
     if($buy){
-        $plan=ov_q("SELECT p.title,p.inbound_id,p.acount,s.ucount FROM server_plans p JOIN server_info s ON s.id=p.server_id WHERE p.id=? AND p.active=1 AND s.active=1 AND s.state=1",'i',$p['plan_id'])[0]??null;
+        $plan=ov_q("SELECT p.title,c.title AS category_title,p.inbound_id,p.acount,s.ucount FROM server_plans p JOIN server_info s ON s.id=p.server_id LEFT JOIN server_categories c ON c.id=p.catid WHERE p.id=? AND p.active=1 AND s.active=1 AND s.state=1",'i',$p['plan_id'])[0]??null;
         if(!$plan||($plan['inbound_id']?$plan['acount']:$plan['ucount'])<max(1,(int)$p['agent_count']))$out(['error'=>'ظرفیت این سرویس در دسترس نیست. اگر واریز کرده‌اید با پشتیبانی تماس بگیرید.'],409);
         $title=mb_substr($plan['title'],0,100);
         if($act==='sxReceipt'&&(int)($_POST['amount']??0)!==(int)$p['price'])$out(['error'=>'مبلغ فاکتور تغییر کرده است.'],409);
@@ -42,7 +42,8 @@ function sxCard($uid,$act,$out){
     $connection->begin_transaction();
     try{
         if(ov_q("UPDATE pays SET state='have_sent' WHERE id=? AND state='pending' AND user_id=? AND price=? AND type=?",'isis',$p['id'],$uid,$p['price'],$p['type'])!==1)throw new RuntimeException();
-        $cap=($buy?"🛍 خرید سرویس SmileXray\nپلن $title":"💳 شارژ کیف پول SmileXray")."\nشناسه کاربر $uid\nمبلغ ".number_format($p['price'])." تومان\nکارت $num\nفاکتور ".$p['id'];
+        $category=$buy?mb_substr(trim($plan['category_title']??''),0,100):'';
+        $cap=($buy?"🛍 خرید سرویس SmileXray\nدسته: ".($category!==''?$category:'بدون دسته')."\nپلن: $title":"💳 شارژ کیف پول SmileXray")."\nشناسه کاربر $uid\nمبلغ ".number_format($p['price'])." تومان\nکارت $num\nفاکتور ".$p['id'];
         $keyboard=['inline_keyboard'=>[[['text'=>'رد رسید','callback_data'=>'ovRej'.$hash],['text'=>$buy?'تأیید و تحویل سرویس':'تأیید و شارژ','callback_data'=>($buy?'accept':'approvePayment').$hash]]]];
         $r=tg($botToken,'sendPhoto',['chat_id'=>$admin,'photo'=>new CURLFile($path,$im['mime'],'receipt.'.($im[2]===2?'jpg':'png')),'caption'=>$cap,'reply_markup'=>json_encode($keyboard)]);
         if(empty($r['result']['message_id']))throw new RuntimeException();

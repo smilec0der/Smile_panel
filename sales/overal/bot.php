@@ -2005,7 +2005,7 @@ if($botState['subLinkState'] == "on") $acc_text .= "
         $stmt->execute();
         $stmt->close();
     }
-    ov_buy_report('buy', $from_id, $price, 'weswap', '', ['server' => $serverTitle ?? '', 'server_id' => $server_id ?? null, 'remark' => $remark, 'volume' => $volume, 'days' => $days]);
+    ov_buy_report('buy', $from_id, $price, 'weswap', '', ['plan_id' => $fid, 'server' => $serverTitle ?? '', 'server_id' => $server_id ?? null, 'remark' => $remark, 'volume' => $volume, 'days' => $days]);
 }
     elseif($payType == "RENEW_ACCOUNT"){
         $oid = $payInfo['plan_id'];
@@ -4070,7 +4070,7 @@ if(preg_match('/payWithCartToCart(.*)/',$userInfo['step'], $match) and $text != 
             $stmt = $connection->prepare("SELECT * FROM `server_categories` WHERE `id`=?");
             $stmt->bind_param("i", $res['catid']);
             $stmt->execute();
-            $catname = $stmt->get_result()->fetch_assoc()['title'];
+            $catname = $stmt->get_result()->fetch_assoc()['title'] ?? '';
             $stmt->close();
             $filename = $catname." ".$res['title']; 
         }
@@ -4083,7 +4083,7 @@ if(preg_match('/payWithCartToCart(.*)/',$userInfo['step'], $match) and $text != 
         else $msg = str_replace(['SERVERNAME', 'TYPE', 'USER-ID', "USERNAME", "NAME", "PRICE", "REMARK", "VOLUME", "DAYS"],[$serverTitle, 'کارت به کارت', $from_id, $username, $name, $fileprice, $filename, $volume, $days], $mainValues['buy_new_account_request']);
 
         setUser('', 'temp');
-        $res = ov_receipt_send($fileid, $match[1], ['title' => 'خرید جدید', 'server' => $serverTitle, 'name' => $filename, 'volume' => $volume, 'days' => $days, 'price' => $fileprice, 'extra' => ($payInfo['agent_count'] != 0 ? '📦 تعداد اکانت: ' . $payInfo['agent_count'] : '')], "accept" . $match[1], ov_card_target());
+        $res = ov_receipt_send($fileid, $match[1], ['title' => 'خرید جدید', 'server' => $serverTitle, ...($payInfo['type'] == 'RENEW_SCONFIG' ? ['name'=>$filename] : ['category'=>trim($catname)!==''?$catname:'بدون دسته','plan'=>$res['title']]), 'volume' => $volume, 'days' => $days, 'price' => $fileprice, 'extra' => ($payInfo['agent_count'] != 0 ? '📦 تعداد اکانت: ' . $payInfo['agent_count'] : '')], "accept" . $match[1], ov_card_target());
         $msgId = $res->result->message_id;
         
         $stmt = $connection->prepare("UPDATE `pays` SET `state` = 'have_sent', `message_id` = ?, `chat_id` = ? WHERE `hash_id` = ?");

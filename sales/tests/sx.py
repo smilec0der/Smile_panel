@@ -4,6 +4,7 @@ from pathlib import Path
 class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         body=self.rfile.read(int(self.headers['content-length']))
+        if 'sendphoto' in self.path.lower():Path('/tmp/sx-caption').write_bytes(body)
         if 'sendmessage' in self.path.lower():Path('/tmp/reply').write_bytes(body)
         if self.path.startswith('http://') and 'getMe' in self.path:Path('/tmp/proxied').touch()
         if 'deleteWebhook' in self.path or 'setWebhook' in self.path:Path('/tmp/hook-change').touch()
@@ -73,6 +74,7 @@ assert db("SELECT state FROM pays WHERE hash_id='receipt1'")=='have_sent'
 testpath=str(Path(__file__).resolve().with_name('trials.php'))
 os.chdir('/opt/smile-shop/www/overal-bot')
 run('php',testpath)
+run('php',str(Path(__file__).resolve().with_name('report.php')))
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('trials')['trialLinks'])==1
 assert any(o.get('grant') and o['on'] and o['sub'] and o['left']>0 for o in api('home')['orders'])
@@ -98,6 +100,7 @@ def sendPurchase(amount):
     return api('sxReceipt','-F','amount='+str(amount),'-F','num=1111222233334444','-F','receipt=@assets/smile/smilexray.png',invoice='service1')
 assert 'error' in sendPurchase(1)
 assert sendPurchase(50000)['ok']
+assert 'دسته: WG\nپلن: test'.encode() in Path('/tmp/sx-caption').read_bytes().replace(b'\r\n',b'\n')
 assert 'error' in sendPurchase(50000)
 assert api('pay',invoice='service1')['state']=='have_sent'
 assert any(x.get('track')=='service1' and x['state']=='wait' for x in api('history')['list'])

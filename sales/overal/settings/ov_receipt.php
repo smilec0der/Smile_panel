@@ -80,6 +80,8 @@ function ov_receipt_send($fileid, $hash, array $info, $approveCb, $target = null
         $info['server'] = $si[0]['title'] ?? '';
     }
     if (!empty($info['server'])) $svc[] = "🚦 سرور: " . $e($info['server']);
+    if (isset($info['category'])) $svc[] = "🗂 دسته: " . $e($info['category']);
+    if (isset($info['plan'])) $svc[] = "📦 پلن: " . $e($info['plan']);
     if (!empty($info['name'])) $svc[] = "✏️ نام سرویس: " . $e($info['name']);
     if ($vol !== null) $svc[] = "🔋 حجم سرویس: $vol";
     if ($days !== null) $svc[] = "⏰ مدت سرویس: $days";
@@ -273,9 +275,15 @@ function ov_buy_report($kind, $uid, $amount, $gate, $hash, array $info = [])
         $srv = (string)($info['server'] ?? '');
         if ($srv === '' && !empty($info['server_id'])) { $s = ov_q("SELECT title FROM server_info WHERE id=?", 'i', (int)$info['server_id']); $srv = $s[0]['title'] ?? ''; }
         $plan = '';
-        if (!empty($info['plan_id'])) { $p = ov_q("SELECT title FROM server_plans WHERE id=?", 'i', (int)$info['plan_id']); $plan = $p[0]['title'] ?? ''; }
+        $category = '';
+        if (!empty($info['plan_id'])) {
+            $p = ov_q("SELECT p.title, c.title AS category_title FROM server_plans p LEFT JOIN server_categories c ON c.id=p.catid WHERE p.id=?", 'i', (int)$info['plan_id']);
+            $plan = $p[0]['title'] ?? '';
+            $category = trim($p[0]['category_title'] ?? '');
+        }
         $rows = [];
         if ($srv !== '') $rows[] = "▫️ سرور: " . $e($srv);
+        if ($kind === 'buy' && $plan !== '') $rows[] = "▫️ دسته: " . $e($category !== '' ? $category : 'بدون دسته');
         if ($plan !== '') $rows[] = "▫️ پلن: " . $e($plan);
         if (!empty($info['remark'])) $rows[] = "▫️ نام سرویس: <code>" . $e($info['remark']) . "</code>";
         if (isset($info['volume']) && $info['volume'] !== '') $rows[] = ($kind === 'volume' ? '▫️ حجم اضافه: ' : '▫️ حجم: ') . (((float)$info['volume'] > 0) ? '<b>' . ((float)$info['volume'] + 0) . '</b> گیگ' : 'نامحدود');
