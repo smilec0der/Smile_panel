@@ -124,7 +124,7 @@ if (isset($_GET['api'])) {
         catch(Throwable $e){$out(['error'=>'خطای ثبت تست، دوباره تلاش کنید.'],503);}
     }
     if ($act === 'home') {
-        $rows = ov_q("SELECT o.*, p.days pdays, p.volume pvol, p.title ptitle,p.smile_protocols ptypes,p.protocol pproto, s.title stitle, s.flag sflag FROM orders_list o LEFT JOIN server_plans p ON p.id=o.fileid LEFT JOIN server_info s ON s.id=o.server_id WHERE o.userid=? AND o.status=1 ORDER BY o.id DESC LIMIT 50", 's', $uid);
+        $rows = ov_q("SELECT o.*, p.active pactive,p.price pprice,p.days pdays, p.volume pvol, p.title ptitle,p.smile_protocols ptypes,p.protocol pproto, s.title stitle, s.flag sflag FROM orders_list o LEFT JOIN server_plans p ON p.id=o.fileid LEFT JOIN server_info s ON s.id=o.server_id WHERE o.userid=? AND o.status=1 ORDER BY o.id DESC LIMIT 50", 's', $uid);
         $use = ov_mini_usage($rows);
         $orders = [];
         foreach ($rows as $o) {
@@ -140,7 +140,7 @@ if (isset($_GET['api'])) {
                 // v84: «افزودن به Happ» (iPhone)
                 'happ' => $sub && ov_happ_on() ? $botUrl . 'settings/import.php?u=' . rawurlencode($sub) . '&app=happ' : '',
                 'links' => array_values(array_filter((array)(json_decode((string)$o['link'], true) ?: []), 'is_string')),
-                'test' => (int)$o['amount'] === 0, 'date' => (int)$o['date']];
+                'renewable'=>!empty($o['pactive']) && $o['pprice']>0 && $o['amount']>0,'test' => (int)$o['amount'] === 0, 'date' => (int)$o['date']];
         }
         $trialCfg=ov_json_setting('sx_trials');
         $giftOn=ov_setting('sx_gifts_enabled','')||!empty($trialCfg['direct']);
@@ -238,12 +238,16 @@ if (isset($_GET['api'])) {
     }
 
     if ($act === 'pay') {
-        $p = ov_q("SELECT id,hash_id, price, type, state FROM pays WHERE user_id=? AND BINARY hash_id=?", 'ss', $uid, (string)($_POST['hash'] ?? ''));
+        $p = ov_q("SELECT id,hash_id, price, type, state,plan_id FROM pays WHERE user_id=? AND BINARY hash_id=?", 'ss', $uid, (string)($_POST['hash'] ?? ''));
         if (!$p) $out(['error' => 'پرداخت پیدا نشد.'], 404);
         $last = ov_q("SELECT id FROM orders_list WHERE userid=? ORDER BY id DESC LIMIT 1", 's', $uid);
         $delivery=null;
         if($p[0]['type']==='BUY_SUB'&&$p[0]['state']==='approved'){
             $o=ov_q("SELECT id,token,remark FROM orders_list WHERE userid=? AND transid=? AND status=1 LIMIT 1",'ss',$uid,'sxpay:'.$p[0]['id'])[0]??null;
+            if($o)$delivery=['id'=>(int)$o['id'],'remark'=>$o['remark'],'sub'=>smile_link_by_token($o['token']),'server'=>'SmileXray'];
+        }
+        if($p[0]['type']==='RENEW_ACCOUNT'&&in_array($p[0]['state'],['paid','paid_with_wallet','approved'],true)){
+            $o=ov_q('SELECT id,token,remark FROM orders_list WHERE userid=? AND id=? AND status=1','si',$uid,$p[0]['plan_id'])[0]??null;
             if($o)$delivery=['id'=>(int)$o['id'],'remark'=>$o['remark'],'sub'=>smile_link_by_token($o['token']),'server'=>'SmileXray'];
         }
         $out(['delivery'=>$delivery,'hash' => $p[0]['hash_id'], 'price' => (int)$p[0]['price'], 'type' => $p[0]['type'], 'state' => $p[0]['state'],
@@ -261,7 +265,7 @@ if (isset($_GET['api'])) {
             $list[] = ['title' => $title, 'price' => (int)$p['price'], 'date' => (int)$p['request_date'], 'in' => $t === 'INCREASE_WALLET',
                 'state' => in_array($st, ['paid', 'paid_with_wallet', 'approved'], true) ? 'ok' : ($st === 'declined' ? 'no' : 'wait'),
                 'wallet' => $st === 'paid_with_wallet',
-                'track'=>($t==='BUY_SUB'&&in_array($st,['have_sent','declined','approved'],true)&&!empty($p['message_id']))?$p['hash_id']:null];
+                'track'=>(in_array($t,['BUY_SUB','RENEW_ACCOUNT'],true)&&in_array($st,['have_sent','declined','approved'],true)&&!empty($p['message_id']))?$p['hash_id']:null];
         }
         $out(['list' => $list]);
     }
@@ -734,7 +738,7 @@ h2 button{font-size:12.5px;color:var(--c2);font-weight:800}
 .gg .gc{position:absolute;inset:auto 0 8px;line-height:1.15}.gg .gc b{display:block;font-size:20px;font-weight:900}.gg .gc small{font-size:10.5px;color:var(--mut)}
 .gg.big{padding:14px 12px 8px}.gg.big .arc{max-width:160px}.gg.big .gc b{font-size:28px}.gg.big .gc{bottom:10px}
 .sv-f{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--mut);margin-top:10px;padding:0 2px}.sv-f b{color:var(--ink)}
-.sv-a{display:flex;gap:8px;margin-top:12px}.sv-a .sq{flex:0 0 46px}
+.sv-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.sv-a .sx-renew{flex:1 0 84px;color:#fff;background:linear-gradient(115deg,#762bb8,#c34b25);box-shadow:0 3px 14px #9a39df33}.sv-a .sq{flex:0 0 46px}
 .svl{display:flex;flex-direction:column;gap:12px}
 .rail .sv{flex:0 0 86%;scroll-snap-align:center}
 .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -1067,7 +1071,7 @@ function tabs(){return '<nav class="tabs">'+[['home',T('tab_home','خانه')],[
 
 /* ---------- service helpers ---------- */
 function svcState(o){var days=Math.floor(o.left/86400), volLeft=o.vol>0&&o.used!=null?Math.max(0,o.vol-o.used):null;
-  var st=!o.on||(o.expire&&o.left<=0)?'dead':o.grant?'live':(days<3&&o.expire)||(volLeft!=null&&volLeft<o.vol*.1)?'warn':'live';
+  var st=!o.on||(o.expire&&o.left<=0)?'dead':o.grant?'live':(o.expire&&o.left<=o.total*.1)||(o.vol>0&&volLeft!=null&&volLeft<=o.vol*.1)?'warn':'live';
   return {days:days,volLeft:volLeft,st:st,tf:o.expire?Math.max(0,Math.min(1,o.left/o.total)):1,vf:volLeft!=null?Math.max(0,Math.min(1,volLeft/o.vol)):1};}
 var GR={live:'url(#gOk)',warn:'url(#gWarn)',dead:'url(#gBad)'},STL={live:'فعال و متصل',warn:'رو به اتمام',dead:'تمام شده'};
 function ring(t,v,st){var c=2*Math.PI*50,c2=2*Math.PI*37;
@@ -1090,8 +1094,9 @@ function card(o){var s=svcState(o),gd=gDays(o,s),gv=gVol(o,s);
   +'<div class="sv-g"><div class="gg">'+arc(s.tf,s.st)+'<div class="gc"><b class="num">'+gd[0]+'</b><small>'+gd[1]+'</small></div></div>'
   +'<div class="gg">'+arc(s.vf,s.volLeft!=null&&s.vf<.1?'warn':'vol')+'<div class="gc"><b class="num">'+gv[0]+'</b><small>'+gv[1]+'</small></div></div></div>'
   +'<div class="sv-f"><span>'+(o.used!=null?'مصرف <b class="num">'+gb(o.used)+'</b>'+(o.vol>0?' از <b class="num">'+gb(o.vol)+'</b>':'')+' گیگ':'مصرف نامشخص')+'</span><span>'+(o.expire?(s.st==='dead'&&o.left<=0?'تمام شد ':'تا ')+fdate(o.expire):'همیشگی')+'</span></div>'
-  +'<div class="sv-a">'+(s.st==='dead'?'<button class="b2 pri" data-renew="'+o.id+'">'+IC('renew','♻️')+' '+T('b_renew_svc','تمدید سرویس')+'</button><button class="b2" data-vol="'+o.id+'">'+IC('volume','🔋')+' '+T('b_vol','افزایش حجم')+'</button>'
-  :'<button class="b2 pri" data-copy="'+esc(o.sub)+'">'+ic('copy',16)+T('b_copy','کپی لینک')+'</button><button class="b2 sq" data-svc="'+o.id+'" data-qr="1" aria-label="QR">'+ic('qr',18)+'</button><button class="b2 sq" data-renew="'+o.id+'" aria-label="تمدید">'+ic('ref',18)+'</button>')+'</div></div>';}
+  +'<div class="sv-a"><button class="b2 pri" data-copy="'+esc(o.sub)+'">'+ic('copy',16)+T('b_copy','کپی لینک')+'</button><button class="b2 sq" data-svc="'+o.id+'" data-qr="1" aria-label="QR">'+ic('qr',18)+'</button>'
+  +(!o.grant&&o.renewable!==false?'<button class="b2 sx-renew" data-renew="'+o.id+'">'+ic('ref',16)+' تمدید</button>':'')
+  +(s.st==='dead'&&!o.grant?'<button class="b2" data-vol="'+o.id+'">افزایش حجم</button>':'')+'</div></div>';}
 function qrBox(src){return '<div class="qrb" id="qrb"><img class="q" alt="QR" src="'+esc(src+(U.logo?'&ecc=h':''))+'">'+(U.logo?'<span class="lg"><img src="'+esc(U.logo)+'" alt=""></span>':'')+'</div>';}
 
 /* ---------- home ---------- */
@@ -1170,7 +1175,7 @@ function svcView(id,qr){return function(){DT.id=id;var o=D.orders.filter(functio
   h+='<div class="info glass">'+rows.map(function(r){return '<div class="ir"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>';}).join('')+'</div>';
   h+=sxDetailsSlot(o.sub);
   h+='<div class="acts6">'
-   +(o.grant?'':'<button class="glass" data-renew="'+o.id+'"><span class="ico">'+IC('renew','♻️')+'</span>'+T('b_renew','تمدید')+'</button>'
+   +(o.grant||o.renewable===false?'':'<button class="glass" data-renew="'+o.id+'"><span class="ico">'+IC('renew','♻️')+'</span>'+T('b_renew','تمدید')+'</button>'
    +'<button class="glass" data-vol="'+o.id+'"><span class="ico">'+IC('volume','🔋')+'</span>'+T('b_vol','افزایش حجم')+'</button>'
    +'<button class="glass" data-day="'+o.id+'"><span class="ico">'+IC('day','⏰')+'</span>'+T('b_day','افزایش زمان')+'</button>')
     +(o.sub?'<button class="glass" data-copy="'+esc(o.sub)+'"><span class="ico">🔗</span>'+T('b_sub','کپی لینک ساب')+'</button>':'')
@@ -1246,7 +1251,7 @@ function methodsOf(r){var m=[],disc=null;
   (r.messages||[]).forEach(function(msg){(msg.buttons||[]).forEach(function(b){
     if(b.cb&&/^haveDiscount/.test(b.cb)){disc=b.cb;return;}
     var t=b.t, e=(t.match(/^[^؀-ۿA-Za-z0-9]+/)||[''])[0].trim(), label=t.slice(e.length).trim()||t;
-    var kind=/^(?:increaseWallet|pay)WithCartToCart/.test(b.cb||'')?'transfer':b.url?'url':/^freeTrial/.test(b.cb)?'free':/Wallet/.test(b.cb)&&!/Tron/.test(b.cb)?'wallet':'chat';
+    var kind=/^(?:increaseWallet|pay|payRenew)WithCartToCart/.test(b.cb||'')?'transfer':b.url?'url':/^freeTrial/.test(b.cb)?'free':/Wallet/.test(b.cb)&&!/Tron/.test(b.cb)?'wallet':'chat';
     if(b.url&&/overal\.php|opay/.test(b.url))kind='card';
     var ik=kind==='wallet'?'pay_wallet':kind==='card'||kind==='transfer'?'pay_card':kind==='url'?(/nowpay|plisio|bitpay|crypto/i.test(b.url)?'pay_crypto':'pay_online'):/Stars/i.test(b.cb||'')?'pay_stars':/Tron|Ton|WeSwap|Pm|crypto/i.test(b.cb||'')?'pay_crypto':'pay_card';
     label=label.replace(/\s*(مبلغ\s*)?([\d,٬]+\s*تومان|رایگان)\s*$/,'').replace(/\d/g,function(d){return '۰۱۲۳۴۵۶۷۸۹'[d];});
@@ -1334,7 +1339,7 @@ function trackPurchase(hash){
 }
 function openTransfer(){
  const invoice=C.pay,hash=invoice.hash;
- if(!hash||C.methods[C.sel].cb!==(invoice.type==='BUY_SUB'?'payWithCartToCart':'increaseWalletWithCartToCart')+hash)return toast('فاکتور تغییر کرد. خرید را دوباره انتخاب کنید.');
+ if(!hash||C.methods[C.sel].cb!==(invoice.type==='RENEW_ACCOUNT'?'payRenewWithCartToCart':invoice.type==='BUY_SUB'?'payWithCartToCart':'increaseWalletWithCartToCart')+hash)return toast('فاکتور تغییر کرد. خرید را دوباره انتخاب کنید.');
  api('sxCard',{hash:hash}).then(function(data){
   if(!C||C.pay!==invoice||stack[stack.length-1]!==checkout)return;
   if(+invoice.price!==+data.amount)return toast('مبلغ فاکتور عوض شده است. دوباره انتخاب کنید.');
@@ -1356,7 +1361,7 @@ function waitPay(){return '<div class="res"><div class="tick wait"><div class="s
 function poll(){clearTimeout(poll.t);clearInterval(poll.c);var hash=C.pay.hash,n=0;
   poll.c=setInterval(function(){var e=$('#tm');if(!e){clearInterval(poll.c);return;}var s=Math.floor((Date.now()-C.t0)/1000);e.textContent=fa(('0'+Math.floor(s/60)).slice(-2)+':'+('0'+s%60).slice(-2));},1000);
   (function tick(){if(!C||C.pay.hash!==hash||stack[stack.length-1]!==waitPay)return;
-  api('pay',{hash:hash}).then(function(p){if(p.paid){hap('success');confetti();return load().then(function(){show(result('ok','پرداخت انجام شد!','توی ربات هم برات فرستاده شد.',false,C.pay.type!=='INCREASE_WALLET'&&(p.delivery||D.orders[0])));});}
+  api('pay',{hash:hash}).then(function(p){if(p.paid){hap('success');confetti();return load().then(function(){show(result('ok','پرداخت انجام شد!','توی ربات هم برات فرستاده شد.',false,C.pay.type!=='INCREASE_WALLET'&&(p.delivery||(C.pay.type==='BUY_SUB'?D.orders[0]:null))));});}
     if(p.state==='declined'){hap('error');show(result('bad','پرداخت رد شد','اگه مبلغ از حسابت کم شده، به پشتیبانی پیام بده.',true));return;}
     if(++n<150)poll.t=setTimeout(tick,4000);}).catch(function(){poll.t=setTimeout(tick,6000);});})();}
 function result(kind,title,lead,toBot,o){return function(){var h='<div class="res"><div class="tick'+(kind==='ok'?'':' '+kind)+'">'+(kind==='ok'?'<svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>':kind==='wait'?'<span style="font-size:40px">💬</span>':ic('x',44))+'</div>'

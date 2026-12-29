@@ -115,3 +115,116 @@ function smile_matches($rows,$ids,$email,$sub){
     sort($actual);sort($ids);
     return $actual===$ids;
 }
+
+// A VPN login need not use the shop UUID (WireGuard, L2TP, etc.).
+function sxAccountIndex($rows){
+    $out=[];
+    foreach($rows as $row){
+        $settings=is_array($row['settings'])?$row['settings']:json_decode($row['settings'],true);
+        $stats=array_column($row['clientStats']??[],null,'email');
+        foreach($settings['clients']??[] as $c){
+            if(empty($c['email'])||empty($c['subId']))continue;
+            $out[$row['id']][$c['subId']]=[$c,$stats[$c['email']]??null,$row['protocol']];
+        }
+    }
+    return $out;
+}
+// Negative notification codes never overlap scheduled deletion timestamps.
+function sxLowQuota($order,$client,$stats,$now){
+    $sent=match((int)$order['notif']){-2=>1,-3=>2,-4=>3,default=>0};
+    $total=(int)($client['totalGB']??$stats['total']??0);
+    $left=(int)($client['expiryTime']??$stats['expiryTime']??0)/1000-$now;
+    $lines=[];$flags=$sent;
+    if(!($sent&1)&&$total>0&&isset($stats['up'],$stats['down'])){
+        $bytes=max(0,$total-$stats['up']-$stats['down']);
+        if($bytes*10<=$total){
+            $flags|=1;
+            $size=$bytes>=1073741824?round($bytes/1073741824,2).' گیگابایت':ceil($bytes/1048576).' مگابایت';
+            $lines[]=$bytes?"📦 فقط $size از حجمت مونده.":"📦 حجم سرویس تموم شده.";
+        }
+    }
+    if(!($sent&2)&&$left>0&&$order['pdays']>0&&$left*10<=$order['pdays']*86400){
+        $flags|=2;
+        $when=$left>=3600?ceil($left/3600).' ساعت':ceil($left/60).' دقیقه';
+        $lines[]="⏳ فقط $when از اعتبارت مونده.";
+    }
+    if(!$lines)return null;
+    return [-1-$flags,"⚠️ سرویس ".$order['remark']."\nپلن ".$order['ptitle']."\n".implode("\n",$lines)."\nبرای تمدید همین پلن، روش پرداخت رو انتخاب کن."];
+}
+function sxWarnOrder($o,$account){
+    [$client,$stats]=$account;
+    if($client['email']!==$o['sxemail']||!$o['pactive']||$o['pprice']<=0)return;
+    $notice=sxLowQuota($o,$client,$stats,time());
+    if(!$notice)return;
+    [$code,$text]=$notice;
+    $keys=['inline_keyboard'=>[[['text'=>'♻️ تمدید همین پلن و پرداخت','callback_data'=>'renewAccount'.$o['id']]]]];
+    $r=sendMessage($text,json_encode($keys,JSON_UNESCAPED_UNICODE),null,$o['userid']);
+    if(!empty($r->ok)){
+        ov_q('UPDATE orders_list SET notif=? WHERE id=? AND notif=? AND expire_date=?','iiii',$code,$o['id'],$o['notif'],$o['expire_date']);
+        if(ov_exp_cfg('warnOwner'))sendMessage("👤 ".$o['userid']."\n".$text,null,null,$GLOBALS['admin']);
+    }
+}
+
+function sxRenewAccount($sid,$iid,$uuid,$gb,$days){
+    try{
+        $sale=ov_q('SELECT email,sub_id FROM smile_sales WHERE sid=? AND order_key=SHA2(?,256) AND ready=1','is',$sid,$uuid)[0]??null;
+        if(!$sale)throw new RuntimeException();
+        $account=sxAccountIndex(smile_panel_list($sid))[$iid][$sale['sub_id']]??null;
+        if(!$account||$account[0]['email']!==$sale['email'])throw new RuntimeException();
+        [$c,$stats,$protocol]=$account;
+        $field=match($protocol){
+            'trojan','l2tp','pptp','openvpn','openconnect','sstp','ikev2','anytls','naive'=>'password',
+            'shadowsocks'=>'email','hysteria','hysteria2'=>'auth',default=>'id'
+        };
+        if(empty($c[$field])||$gb<0||$days<0)throw new RuntimeException();
+        $keep=ov_flag('renewCumulative');
+        $now=time()*1000;
+        $c['expiryTime']=$days>0?max($now,$keep?(int)($c['expiryTime']??0):0)+$days*86400000:0;
+        $used=(int)($stats['up']??0)+(int)($stats['down']??0);
+        $c['totalGB']=$gb>0?(int)floor($gb*1073741824)+($keep?max((int)($c['totalGB']??0),$used):0):0;
+        $c['enable']=true;
+        $post=function($path,$body)use($sid){
+            [$code,$raw]=xui_call($sid,'POST','/panel/api/inbounds/'.$path,$body);
+            if($code!==200||empty(json_decode($raw,true)['success']))throw new RuntimeException();
+        };
+        // Omitting inboundIds preserves the existing membership set.
+        $post('updateClient/'.rawurlencode($c[$field]),http_build_query(['id'=>$iid,'settings'=>json_encode(['clients'=>[$c]],JSON_THROW_ON_ERROR)]));
+        if(!$keep)$post((int)$iid.'/resetClientTraffic/'.rawurlencode($sale['email']),'');
+        return (object)['success'=>true,'expiry'=>(int)($c['expiryTime']/1000)];
+    }catch(Throwable $e){
+        return (object)['success'=>false,'msg'=>'تمدید در پنل تأیید نشد. وضعیت سرویس را با پشتیبانی بررسی کنید.'];
+    }
+}
+
+// Lock invoice and order before applying a paid renewal. No second account.
+function sxSettleRenewal($hash,$actor,$card){
+    global $connection;
+    $connection->begin_transaction();
+    try{
+        $p=ov_q("SELECT * FROM pays WHERE BINARY hash_id=? AND type='RENEW_ACCOUNT' FOR UPDATE",'s',$hash)[0]??null;
+        if(!$p||(!$card&&(string)$p['user_id']!==(string)$actor)||$p['state']!==($card?'have_sent':'pending')||$p['price']<0)throw new RuntimeException();
+        $uid=$p['user_id'];
+        $o=ov_q("SELECT o.*,p.days,p.volume FROM orders_list o JOIN server_plans p ON p.id=o.fileid AND p.server_id=o.server_id
+            WHERE o.id=? AND o.userid=? AND o.status=1 AND p.active=1 FOR UPDATE",'is',$p['plan_id'],$uid)[0]??null;
+        if(!$o)throw new RuntimeException();
+        if((xui_server($o['server_id'])['username']??'')!=='smile-token'){
+            $connection->rollback();return;
+        }
+        if(!$card&&$p['price']>0&&ov_q('UPDATE users SET wallet=wallet-? WHERE userid=? AND wallet>=?','isi',$p['price'],$uid,$p['price'])!==1)
+            throw new DomainException('موجودی کیف پول کافی نیست.');
+        if(ov_q('UPDATE pays SET state=? WHERE id=?','si',$card?'approved':'paid_with_wallet',$p['id'])!==1)throw new RuntimeException();
+        $r=sxRenewAccount($o['server_id'],$o['inbound_id'],$o['uuid'],$o['volume'],$o['days']);
+        if(!$r->success)throw new RuntimeException();
+        if(!is_int(ov_q('UPDATE orders_list SET expire_date=?,notif=0 WHERE id=?','ii',$r->expiry,$o['id'])))throw new RuntimeException();
+        ov_q('INSERT INTO increase_order VALUES(NULL,?,?,?,?,?,?)','siisii',$uid,$o['server_id'],$o['inbound_id'],$o['remark'],$p['price'],time());
+        $connection->commit();
+    }catch(Throwable $e){
+        $connection->rollback();
+        alert($e instanceof DomainException?$e->getMessage():'تمدید انجام نشد یا فاکتور قبلاً بررسی شده. وضعیت سرویس را بررسی کنید.',true);
+        exit;
+    }
+    sendMessage("✅ سرویس ".$o['remark']." با همان لینک تمدید شد.",null,null,$uid);
+    if($card)editKeys(json_encode(['inline_keyboard'=>[]]));
+    ov_buy_report('renew',$uid,$p['price'],$card?'card':'wallet',$hash,['plan_id'=>$o['fileid'],'remark'=>$o['remark'],'volume'=>$o['volume'],'days'=>$o['days']]);
+    exit;
+}

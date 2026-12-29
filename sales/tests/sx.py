@@ -75,6 +75,7 @@ testpath=str(Path(__file__).resolve().with_name('trials.php'))
 os.chdir('/opt/smile-shop/www/overal-bot')
 run('php',testpath)
 run('php',str(Path(__file__).resolve().with_name('report.php')))
+run('php',str(Path(__file__).resolve().with_name('low.php')))
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('trials')['trialLinks'])==1
 assert any(o.get('grant') and o['on'] and o['sub'] and o['left']>0 for o in api('home')['orders'])
@@ -82,12 +83,16 @@ token=db("SELECT sub_id FROM smile_sales WHERE ready=1 AND plan_id>0 ORDER BY su
 mock=Path('mock')
 mock.mkdir(mode=0o755)
 mock.chmod(0o755)
-(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^panel/smile/v1/manage/inbounds/(list|addClient)$ gateway.php [END]\n')
+(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^panel/smile/v1/manage/inbounds/(list|addClient|updateClient/[^/]+|1/resetClientTraffic/[^/]+)$ gateway.php [END]\n')
 (mock/'gateway.php').write_text('''<?php
 $path='/tmp/sx-clients.json';
 $all=is_file($path)?json_decode(file_get_contents($path),true):[];
 if($_SERVER['REQUEST_METHOD']==='POST'){
- $all[]=json_decode($_POST['settings'],true)['clients'][0];
+ if(str_contains($_SERVER['REQUEST_URI'],'/updateClient/')){
+   $edit=json_decode($_POST['settings'],true)['clients'][0];
+   if(!str_ends_with(rawurldecode($_SERVER['REQUEST_URI']),'/'.$all[0]['id'])||$edit['subId']!==$all[0]['subId'])exit;
+   $all[0]=$edit;file_put_contents('/tmp/sx-edits','1',FILE_APPEND);
+ }elseif(isset($_POST['settings']))$all[]=json_decode($_POST['settings'],true)['clients'][0];
  file_put_contents($path,json_encode($all));
 }
 echo json_encode(['success'=>true,'obj'=>[['id'=>1,'enable'=>true,'protocol'=>'wg-c','settings'=>['clients'=>$all]]]]);
@@ -104,8 +109,8 @@ assert 'دسته: WG\nپلن: test'.encode() in Path('/tmp/sx-caption').read_byt
 assert 'error' in sendPurchase(50000)
 assert api('pay',invoice='service1')['state']=='have_sent'
 assert any(x.get('track')=='service1' and x['state']=='wait' for x in api('history')['list'])
-def approve(i):
-    update={'update_id':i,'callback_query':{'id':str(i),'from':{'id':9,'first_name':'admin'},'data':'acceptservice1','message':{'chat':{'id':9,'type':'private'},'message_id':100,'reply_markup':{'inline_keyboard':[[{'text':'ok','callback_data':'acceptservice1'}]]}}}}
+def approve(i,cb='acceptservice1'):
+    update={'update_id':i,'callback_query':{'id':str(i),'from':{'id':9,'first_name':'admin'},'data':cb,'message':{'chat':{'id':9,'type':'private'},'message_id':100,'reply_markup':{'inline_keyboard':[[{'text':'ok','callback_data':'acceptservice1'}]]}}}}
     run('curl','-sS','https://shop.example.org:88/overal-bot/t/1/bot.php','-H','X-Telegram-Bot-Api-Secret-Token: mock','-H','Content-Type: application/json','-d',json.dumps(update))
 approve(654);approve(655)
 for _ in range(25):
@@ -120,6 +125,22 @@ assert db('SELECT wallet FROM users WHERE userid=12')=='10000'
 db("SET sql_mode='';INSERT INTO pays(hash_id,user_id,type,price,state,request_date,plan_id) SELECT 'service2',11,'BUY_SUB',50000,'declined',UNIX_TIMESTAMP(),id FROM server_plans WHERE server_id=91 LIMIT 1")
 declined=api('pay',invoice='service2')
 assert declined['state']=='declined' and not declined['delivery'] and not declined['paid']
+oid=db("SELECT id FROM orders_list WHERE userid=11 LIMIT 1")
+renew=api('bot','-F','cb=renewAccount'+oid)
+assert renew['pay']['type']=='RENEW_ACCOUNT' and renew['pay']['price']==50000,renew
+rh=renew['pay']['hash']
+assert any(b.get('cb')=='payRenewWithCartToCart'+rh for m in renew['messages'] for b in m['buttons'])
+assert api('sxCard',invoice=rh)['purchase']
+assert api('sxReceipt','-F','amount=50000','-F','num=1111222233334444','-F','receipt=@assets/smile/smilexray.png',invoice=rh)['ok']
+approve(657,'approveRenewAcc'+rh)
+for _ in range(50):
+    if db("SELECT state FROM pays WHERE type='RENEW_ACCOUNT' LIMIT 1")=='approved':break
+    time.sleep(.2)
+result=api('pay',invoice=rh)
+assert result['paid'] and result['delivery']['sub']==paid['delivery']['sub'],result
+approve(658,'approveRenewAcc'+rh)
+assert Path('/tmp/sx-edits').read_text()=='1'
+assert db('SELECT COUNT(*) FROM orders_list WHERE userid=11')=='1'
 db("DELETE FROM server_config WHERE id=91")
 
 (mock/token).write_text('mock-sub')

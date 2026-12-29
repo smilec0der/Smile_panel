@@ -3182,6 +3182,8 @@ function editClientRemark($server_id, $inbound_id, $uuid, $newRemark){
 
 }
 function editClientTraffic($server_id, $inbound_id, $uuid, $volume, $days, $editType = null){
+    if($editType==='renew' && (xui_server($server_id)['username']??'')==='smile-token')
+        return sxRenewAccount($server_id,$inbound_id,$uuid,$volume,$days);
     global $connection;
     $stmt = $connection->prepare("SELECT * FROM server_config WHERE id=?");
     $stmt->bind_param("i", $server_id);

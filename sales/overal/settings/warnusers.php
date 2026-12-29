@@ -7,7 +7,10 @@ if(file_exists(OVERAL_DATA . "/warnOffset.txt")) $warnOffset = file_get_contents
 else $warnOffset = 0;
 $limit = 50;
 
-$stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE `status`=1 AND (`notif`=0 OR `notif` = -1) ORDER BY `id` ASC LIMIT ? OFFSET ?");
+$stmt = $connection->prepare("SELECT o.*,p.days pdays,p.title ptitle,p.price pprice,p.active pactive,s.email sxemail,s.sub_id sxsub
+ FROM orders_list o LEFT JOIN server_plans p ON p.id=o.fileid AND p.server_id=o.server_id
+ LEFT JOIN smile_sales s ON s.sid=o.server_id AND s.order_key=SHA2(o.uuid,256) AND s.ready=1 AND s.plan_id=p.id
+ WHERE o.status=1 AND o.notif BETWEEN -4 AND 0 ORDER BY o.server_id,o.id LIMIT ? OFFSET ?");
 $stmt->bind_param("ii", $limit, $warnOffset);
 $stmt->execute();
 $orders = $stmt->get_result();
@@ -37,6 +40,20 @@ if($orders){
             $panel_url = $serverConfig['panel_url'];
 
             
+            if(!empty($order['sxsub']) && $order['amount']>0){
+                if(($sxSid??null)!==$server_id){
+                    $sxSid=$server_id;
+                    try{$sxIndex=sxAccountIndex(smile_panel_list($server_id));}
+                    catch(Throwable $e){$sxIndex=[];}
+                }
+                $account=$sxIndex[$inbound_id][$order['sxsub']]??null;
+                if(!$account)continue;
+                if(!empty($account[0]['enable'])&&($account[1]['enable']??true)){
+                    sxWarnOrder($order,$account);
+                    continue;
+                }
+                $found=true;$enable=false;
+            }else{
             $found = false;
             $logedIn = false;
             
@@ -97,6 +114,7 @@ if($orders){
                 }
             }
             if(!$found) continue;
+            }
             
             $leftgb = round( ($totalLeft) / 1073741824, 2);
             if($enable && $notif == 0){

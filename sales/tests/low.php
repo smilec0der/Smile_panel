@@ -1,0 +1,21 @@
+<?php
+require __DIR__.'/../overal/settings/smile.php';
+$o=['remark'=>'Test','ptitle'=>'WG','pdays'=>30,'notif'=>0];
+$c=['expiryTime'=>null,'totalGB'=>1000];
+$s=['up'=>200,'down'=>699];
+$now=100000;
+if(sxLowQuota($o,$c,$s,$now))exit(1);
+$s['down']++;
+if(sxLowQuota($o,$c,$s,$now)[0]!==-2)exit(2);
+$o['notif']=-2;
+if(sxLowQuota($o,$c,$s,$now))exit(3);
+$c['expiryTime']=($now+3*86400)*1000;
+if(sxLowQuota($o,$c,$s,$now)[0]!==-4)exit(4);
+$o['notif']=-4;
+if(sxLowQuota($o,$c,$s,$now))exit(5);
+$o['notif']=0;
+if(sxLowQuota($o,$c,$s,$now)[0]!==-4)exit(6);
+$c['totalGB']=0;
+if(sxLowQuota($o,$c,$s,$now)[0]!==-3)exit(7);
+$c['expiryTime']=0;
+if(sxLowQuota($o,$c,$s,$now))exit(8);

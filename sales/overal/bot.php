@@ -179,6 +179,9 @@ if($userInfo['phone'] == null && $from_id != $admin && $userInfo['isAdmin'] != t
 		exit();
     }
 }
+if(preg_match('/^renewAccount[0-9]+$/D',(string)($data??''))){
+    setUser();$userInfo['step']='none';
+}
 // Offer both interfaces at entry. Subsequent chat steps use the existing bot handlers.
 if(!empty($from_id) && $from_id!=$admin && empty($userInfo['isAdmin']) && ov_mini_mode()===''
     && !isset($update->pre_checkout_query) && empty($update->message->successful_payment)){
@@ -7863,12 +7866,12 @@ if(preg_match('/^discountRenew(\d+)_(\d+)/',$userInfo['step'], $match) || preg_m
             }else sendMessage($mainValues['not_valid_discount_code'], $removeKeyboard);
         }else sendMessage($mainValues['not_valid_discount_code'], $removeKeyboard);
         setUser();
-    }else delMessage();
+    }else alert("");
 
     $oid = $match[1];
     
-    $stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE `id` = ?");
-    $stmt->bind_param("i", $oid);
+    $stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE id=? AND userid=? AND status=1");
+    $stmt->bind_param("is", $oid, $from_id);
     $stmt->execute();
     $order = $stmt->get_result();
     $stmt->close();
@@ -7888,6 +7891,7 @@ if(preg_match('/^discountRenew(\d+)_(\d+)/',$userInfo['step'], $match) || preg_m
     $stmt->execute();
     $respd = $stmt->get_result()->fetch_assoc();
     $stmt->close();
+    if(!$respd || (int)$respd['server_id']!==(int)$serverId || $respd['price']<=0){alert('این پلن برای تمدید در دسترس نیست.',true);exit;}
     $price = $respd['price'];
     if($agentBought == true){
         $discounts = json_decode($userInfo['discount_percent'],true);
@@ -7931,7 +7935,7 @@ if(preg_match('/^discountRenew(\d+)_(\d+)/',$userInfo['step'], $match) || preg_m
 
 
 
-    sendMessage("♻️ روش پرداخت برای تمدید را انتخاب کنید:",json_encode([
+    sendMessage("♻️ تمدید سرویس {$order['remark']}\nپلن {$respd['title']}\nمبلغ $price\nروش پرداخت را انتخاب کنید:",json_encode([
             'inline_keyboard' => $keyboard
         ]));
 }
@@ -7949,11 +7953,12 @@ if(preg_match('/payRenewWithCartToCart(.*)/',$data,$match)) {
         goto GOTOSTART;
     }
     $payInfo = $payInfo->fetch_assoc();
+    if($payInfo["type"]!=="RENEW_ACCOUNT" || $payInfo["state"]!=="pending" || $payInfo["user_id"]!=$from_id)exit;
 
     $oid = $payInfo['plan_id'];
     
-    $stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE `id` = ?");
-    $stmt->bind_param("i", $oid);
+    $stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE id=? AND userid=? AND status=1");
+    $stmt->bind_param("is", $oid, $from_id);
     $stmt->execute();
     $order = $stmt->get_result();
     $stmt->close();
@@ -7978,6 +7983,7 @@ if(preg_match('/payRenewWithCartToCart(.*)/',$userInfo['step'],$match) and $text
         $hash_id = $payInfo['hash_id'];
         $stmt->close();
         
+        if(!$payInfo || $payInfo['type']!=='RENEW_ACCOUNT'||$payInfo['state']!=='pending'||$payInfo['user_id']!=$from_id)exit;
         $oid = $payInfo['plan_id'];
         
         $stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE `id` = ?");
@@ -8019,6 +8025,7 @@ if(preg_match('/payRenewWithCartToCart(.*)/',$userInfo['step'],$match) and $text
     }
 }
 if(preg_match('/approveRenewAcc(.*)/',$data,$match) && ($from_id == $admin || $userInfo['isAdmin'] == true)){
+    sxSettleRenewal($match[1],$from_id,true);
     $stmt = $connection->prepare("SELECT * FROM `pays` WHERE `hash_id` = ?");
     $stmt->bind_param("s", $match[1]);
     $stmt->execute();
@@ -8036,8 +8043,8 @@ if(preg_match('/approveRenewAcc(.*)/',$data,$match) && ($from_id == $admin || $u
     
     $uid = $payInfo['user_id'];
     $oid = $payInfo['plan_id'];
-    $stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE `id` = ?");
-    $stmt->bind_param("i", $oid);
+    $stmt = $connection->prepare("SELECT * FROM `orders_list` WHERE id=? AND userid=? AND status=1");
+    $stmt->bind_param("is", $oid, $uid);
     $stmt->execute();
     $order = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -8144,6 +8151,7 @@ if(preg_match('/decRenewAcc(.*)/',$data,$match) && ($from_id == $admin || $userI
     exit;
 }
 if(preg_match('/payRenewWithWallet(.*)/', $data,$match)){
+    sxSettleRenewal($match[1],$from_id,false);
     $stmt = $connection->prepare("SELECT * FROM `pays` WHERE `hash_id` = ?");
     $stmt->bind_param("s", $match[1]);
     $stmt->execute();
