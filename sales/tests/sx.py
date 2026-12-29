@@ -175,7 +175,8 @@ te,ts,expiry=db("SELECT email,sub_id,t.expires FROM smile_sales s JOIN sx_trials
 trialClient=dict(email=te,subId=ts,totalGB=100,mockUsed=100,expiryTime=(int(time.time())+600)*1000)
 other=dict(email='manual',subId='manual',expiryTime=1,totalGB=0)
 def cronFixture(items):
-    clients.write_text(json.dumps(items))
+    with clients.open('r+b') as out:
+        out.write(json.dumps(items).encode());out.truncate()
     run('runuser','-u','smilebot','--','php','core/cron_job.php','1','settings/warnusers.php')
     return json.loads(clients.read_text())
 now=int(time.time())
@@ -189,10 +190,15 @@ assert db("SELECT COUNT(*) FROM setting WHERE type LIKE 'sx_end_%'")=='1'
 db("UPDATE setting SET value=JSON_SET(value,'$.at',UNIX_TIMESTAMP()-605000) WHERE type LIKE 'sx_end_%'")
 assert cronFixture([account])==[account]
 assert db("SELECT COUNT(*) FROM setting WHERE type LIKE 'sx_end_%'")=='0'
-assert cronFixture([dict(account,expiryTime=(now-604801)*1000),other])==[other]
+ended=dict(account,expiryTime=(now-604801)*1000)
+db("UPDATE pays SET state='have_sent' WHERE type='RENEW_ACCOUNT' AND state='approved'")
+assert cronFixture([ended,other])==[ended,other]
+db("UPDATE pays SET state='approved' WHERE type='RENEW_ACCOUNT' AND state='have_sent'")
+assert cronFixture([ended,other])==[other]
 assert db("SELECT status FROM orders_list WHERE userid=11")=='0'
 assert db("SELECT wallet FROM users WHERE userid=11")=='0'
-clients.write_bytes(original)
+with clients.open('r+b') as out:
+    out.write(original);out.truncate()
 db(f"UPDATE orders_list SET status=1 WHERE userid=11;UPDATE sx_trials SET expires={int(expiry)} WHERE proto='second';UPDATE smile_sales SET ready=1 WHERE ready=2")
 db("DELETE FROM server_config WHERE id=91")
 
