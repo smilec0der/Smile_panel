@@ -59,6 +59,19 @@ handle_post(function ($a) use ($tab) {
                 elseif ($net) $f['type'] = $net;
             }
         }
+        $rates=sxRates($_POST);
+        $members=$id && !empty($_POST['syncMembers']);
+        $limits=$id && !empty($_POST['syncLimits']);
+        $sync=$kind==='shared'&&($members||$limits);
+        if($sync&&!panel_can('owner'))throw new RuntimeException('فقط مالک می‌تواند سرویس‌های قبلی را تغییر دهد.');
+        if($kind==='shared'&&$id){
+            q(SX_JOB_DDL);
+            $old=q1('SELECT * FROM server_plans WHERE id=?','i',$id);
+            if(!$old)throw new RuntimeException('پلن پیدا نشد.');
+            if(qv("SELECT COUNT(*) FROM sx_jobs WHERE kind='sync' AND plan=? AND state IN ('queued','failed')",'i',$id))
+                throw new RuntimeException('ابتدا همگام‌سازی قبلی را در بخش ساخت انبوه تمام یا متوقف کنید.');
+            if($sync&&$old['server_id']!=$f['server_id'])throw new RuntimeException('همگام‌سازی بین دو سرور مجزا ممکن نیست.');
+        }
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         $conn->begin_transaction();
         try {
@@ -77,6 +90,19 @@ handle_post(function ($a) use ($tab) {
             flash('ok', 'پلن ساخته شد و در ربات قابل خرید است.');
         }
         if($kind==='shared')q("UPDATE server_plans SET smile_base=?,smile_ids=?,smile_protocols=?,smile_mini=? WHERE id=?", 'sssii',$base,implode(',',$ids),implode(',',$types),post_int('smile_mini',1),$savedId);
+        if($kind==='shared'){
+            setting_set('sx_rates_'.$savedId,json_encode($rates));
+            if($sync){
+                $stat=q1("SELECT COUNT(*) n,MAX(o.id) topid FROM orders_list o JOIN smile_sales s ON s.sid=o.server_id AND s.order_key=SHA2(o.uuid,256)
+                    WHERE o.fileid=? AND o.server_id=? AND o.status=1 AND s.plan_id=o.fileid AND s.ready=1",'ii',$id,$f['server_id']);
+                if($stat['n']){
+                    $cfg=compact('rates','members','limits')+['sid'=>$f['server_id'],'ids'=>implode(',',$ids),'max'=>$stat['topid'],
+                        'previous'=>smile_plan_ids($old['inbound_id'],$old['smile_ids']),'prefix'=>$f['title']];
+                    q("INSERT INTO sx_jobs(nonce,kind,plan,cfg,total,created) VALUES(?,'sync',?,?,?,?)",'sisii',bin2hex(random_bytes(16)),$id,json_encode($cfg),$stat['n'],time());
+                    flash('ok','در صف همگام‌سازی برای '.$stat['n'].' سرویس. پیشرفت را در ساخت انبوه ببینید.');
+                }
+            }
+        }
         $conn->commit();
         }catch(Throwable $e){$conn->rollback();throw $e;}
     } elseif ($a === 'copy') {
@@ -92,6 +118,7 @@ handle_post(function ($a) use ($tab) {
         $vals[] = (string)time();
         q($sql, str_repeat('s', count($vals)), ...array_map(function ($v) { return $v === null ? null : (string)$v; }, $vals));
         $newId = (int)$conn->insert_id;
+        setting_set('sx_rates_'.$newId,setting_get('sx_rates_'.$id,'{}'));
         flash('ok', 'یک کپی از پلن ساخته شد (خاموش). تنظیماتش را ویرایش و بعد روشنش کنید.');
         back('tab=' . $tab . '&edit=' . $newId);
     } elseif ($a === 'toggle') {
@@ -139,6 +166,7 @@ foreach (['single' => 'rahgozar=0 AND inbound_id=0', 'shared' => 'rahgozar=0 AND
 $empty = ['id' => 0, 'kind' => $tab, 'title' => '', 'catid' => array_key_first($cats) ?? 0, 'server_id' => array_key_first($srvs) ?? 0, 'protocol' => 'vless', 'type' => 'tcp',
           'days' => 30, 'volume' => 50, 'price' => '', 'limitip' => 1, 'descr' => '', 'inbound_id' => '', 'acount' => '',
           'smile_base'=>'','smile_ids'=>'','smile_mini'=>1,'flow' => 'None', 'dest' => '', 'serverNames' => '', 'spiderX' => ''];
+$empty+=sxRates([])+['syncMembers'=>0,'syncLimits'=>0];
 $missing = !$cats || !$srvs;
 
 function plan_card($p, $tab, $cats, $srvs)
@@ -146,6 +174,7 @@ function plan_card($p, $tab, $cats, $srvs)
     $data = ['id' => $p['id'], 'kind' => $tab, 'title' => $p['title'], 'catid' => $p['catid'], 'server_id' => $p['server_id'], 'protocol' => $p['protocol'], 'type' => $p['type'],
              'days' => $p['days'] + 0, 'volume' => $p['volume'] + 0, 'price' => number_format($p['price']), 'limitip' => $p['limitip'], 'descr' => $p['descr'], 'inbound_id' => $p['inbound_id'], 'acount' => $p['acount'],
              'smile_base'=>$p['smile_base'],'smile_ids'=>$p['smile_ids'],'smile_mini'=>$p['smile_mini'],'flow' => $p['flow'] ?: 'None', 'dest' => $p['dest'] ?? '', 'serverNames' => implode(', ', json_decode((string)($p['serverNames'] ?? ''), true) ?: []), 'spiderX' => $p['spiderX'] ?? ''];
+    $data+=sxRates(json_decode(setting_get('sx_rates_'.$p['id'],'{}'),true)?:[])+['syncMembers'=>0,'syncLimits'=>0];
     ob_start(); ?>
   <article class="card plan <?= $p['active'] ? '' : 'disabled' ?>">
     <div class="bot-head">
@@ -256,6 +285,13 @@ page_head('پلن‌ها');
 <?php if($tab==='shared'): ?>
 <label>مسیر ساب Smile بدون شناسه<input type="url" required name="smile_base" dir="ltr" placeholder="https://sub.example.com/sub/"></label>
 <label>نمایش در مینی‌اپ<select name="smile_mini"><option value="1">بله</option><option value="0">خیر</option></select></label>
+<?php sxRateForm(); if(panel_can('owner')): ?>
+<div class="full" style="grid-column:1/-1;border:1px solid #aa874855;border-radius:14px;padding:12px">
+<b>اعمال روی سرویس‌های قبلی همین پلن</b>
+<label class="check"><input type="checkbox" name="syncMembers" value="1"> اضافه و حذف کردن اینباندهای پلن برای همهٔ مشتریان فعلی</label>
+<label class="check"><input type="checkbox" name="syncLimits" value="1"> جایگزینی سرعت اختصاصی مشتریان فعلی با مقادیر بالا</label>
+<small class="muted">بدون انتخاب، تغییرات فقط برای خریدهای بعدی است. حساب و لینک ساب حفظ می‌شود. نتیجه در «ساخت انبوه و حذف خودکار» قابل مشاهده است.</small>
+</div><?php endif ?>
 <label>ورودی‌های منتخب با سهمیهٔ مشترک<input readonly name="smile_ids" dir="ltr"></label>
 <?php endif; ?>
 <!-- OV_INB_PICKER_BOX_START -->

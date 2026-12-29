@@ -11,3 +11,5 @@ $connection=new mysqli(overal_conf('db_host'),overal_conf('db_user'),overal_conf
 $connection->set_charset('utf8mb4');
 foreach(['ov_tools','xui_compat','smile','trials'] as $name)require_once "$root/settings/$name.php";
 if(ov_setting('sx_gifts_enabled','')||!empty(ov_json_setting('sx_trials')['direct']))sxGiftBatch($botToken);
+
+sxJobTick();

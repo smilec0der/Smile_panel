@@ -200,6 +200,32 @@ assert db("SELECT wallet FROM users WHERE userid=11")=='0'
 with clients.open('r+b') as out:
     out.write(original);out.truncate()
 db(f"UPDATE orders_list SET status=1 WHERE userid=11;UPDATE sx_trials SET expires={int(expiry)} WHERE proto='second';UPDATE smile_sales SET ready=1 WHERE ready=2")
+import re
+opsUrl='https://shop.example.org:88/overal-bot/panel/'
+opsJar='/tmp/ops.cookies'
+run('curl','-fsS','-c',opsJar,'-d','username=example&password=temporary-test-password',opsUrl+'login.php')
+opsUrl+='automation.php'
+html=run('curl','-fsS','-b',opsJar,opsUrl)
+csrf=re.search('name="csrf" value="([^"]+)"',html)[1]
+def submit(params):
+    run('curl','-fsS','-b',opsJar,'-F','csrf='+csrf,*[val for key,item in params.items() for val in ['-F',key+'='+str(item)]],opsUrl)
+submit({'action':'cleanup','order[enabled]':1,**{kind+'['+k+']':v for kind in ['trial','order','gift'] for k,v in dict(time=3,timeUnit='hours',traffic=2,trafficUnit='days').items()}})
+policy=json.loads(db("SELECT value FROM setting WHERE type='sx_cleanup'"))
+assert not policy['trial']['enabled'] and policy['order']['time']==3 and policy['gift']['traffic']==2
+bulk=dict(action='bulk',prefix='Demo',count=2,sid=91,gb=3,limitip=2,first=1,duration=4,unit='hours',ids=1,base='https://panel.example.org/sub',speedLimitDown=512,speedLimitUp=0,nonce='1'*32)
+submit(bulk)
+submit(bulk)
+assert db("SELECT COUNT(*) FROM sx_jobs WHERE kind='bulk'")=='1'
+run('runuser','-u','smilebot','--','php','/opt/smile-shop/gifts.php')
+state=db("SELECT CONCAT(state,done,issue) FROM sx_jobs WHERE kind='bulk'")
+assert state=='done2',state
+for client in json.loads(clients.read_text())[-2:]:
+    assert client['expiryTime']==-14400000 and client['speedLimitDown']==512 and client['speedLimitUp']==0
+urls=run('curl','-fsS','-b',opsJar,opsUrl+'?txt=1').strip().splitlines()
+assert len(set(urls))==len(urls)==2 and all(u.startswith('https://') for u in urls)
+db("DELETE FROM smile_sales WHERE plan_id=0 AND email LIKE 'Demo-%';DELETE FROM setting WHERE type='sx_cleanup'")
+with clients.open('r+b') as out:
+    out.write(original);out.truncate()
 db("DELETE FROM server_config WHERE id=91")
 
 (mock/token).write_text('mock-sub')
@@ -277,7 +303,7 @@ assert db('SELECT panel_user FROM smile4_master.tenants WHERE id=1')=='example'
 url='https://shop.example.org:88/overal-bot/panel/'
 jar='/tmp/sx.cookies'
 run('curl','-fsS','-c',jar,'-d','username=example&password=temporary-test-password',url+'login.php')
-for page in ('certificate','telegram','settings','subscription','category','plans','trials','broadcast','backup'):
+for page in ('certificate','telegram','settings','subscription','category','plans','trials','broadcast','automation','backup'):
     html=run('curl','-fsS','-b',jar,url+page+'.php')
     assert '<main class="wrap"' in html and 'name="csrf"' in html,page
 assert not Path('/tmp/hook-change').exists()

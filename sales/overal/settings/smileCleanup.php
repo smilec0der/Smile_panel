@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/smileOps.php';
 // Only shop-issued accounts with a matching sale, server, email and subscription.
 function sxLifecycleIndex($rows){
     $index=[];
@@ -41,10 +42,12 @@ function sxIsTrial($s){
         isset($s['pprice']) && (int)$s['pprice']===0);
 }
 
-function sxCleanupDue($state,$trial,$mark,$now){
-    if($trial)return $state['expired']||$state['spent'];
-    if($state['expired']&&$now-$state['expired']>=604800)return true;
-    return $state['spent']&&($mark['version']??null)===$state['version']&&($mark['at']??0)>0&&$now-$mark['at']>=604800;
+function sxCleanupDue($state,$trial,$mark,$now,$policy=null){
+    $policy??=sxCleanupPolicy([],$trial?'trial':'order');
+    if(!$policy['enabled'])return false;
+    if($state['spent']&&sxWait($policy,'traffic')===0)return true;
+    if($state['expired']&&$now-$state['expired']>=sxWait($policy,'time'))return true;
+    return $state['spent']&&($mark['version']??null)===$state['version']&&($mark['at']??0)>0&&$now-$mark['at']>=sxWait($policy,'traffic');
 }
 
 function sxRetireSale($s,$state,$mark,$now){
@@ -63,7 +66,7 @@ function sxRetireSale($s,$state,$mark,$now){
         if(!$sale||$sale['sub_id']!==$s['sub_id']||$sale['email']!==$s['email'])return;
         // A renewal or traffic reset may have landed after the scheduled snapshot.
         $fresh=sxLifecycleState($s,sxLifecycleIndex(smile_panel_list($sid)),$now);
-        if(!$fresh||$fresh['version']!==$state['version']||!sxCleanupDue($fresh,sxIsTrial($s),$mark,$now))return;
+        if(!$fresh||$fresh['version']!==$state['version']||!sxCleanupDue($fresh,sxIsTrial($s),$mark,$now,sxCleanupPolicy(ov_json_setting('sx_cleanup'),sxIsTrial($s)?'trial':$kind)))return;
         foreach($fresh['ids'] as $iid=>$_){
             [$code,$raw]=xui_call($sid,'POST','/panel/api/inbounds/'.$iid.'/delClientByEmail/'.rawurlencode($sale['email']),'');
             if($code!==200||empty(json_decode($raw,true)['success']))throw new RuntimeException('Panel delete failed');
@@ -108,6 +111,7 @@ function sxLifecycleRun(){
     $marks=[];
     foreach(ov_q("SELECT type,value FROM setting WHERE type LIKE 'sx_end_%'") as $row)
         $marks[$row['type']]=json_decode($row['value'],true);
+    $policies=ov_json_setting('sx_cleanup');
     $last=null;$index=[];
     foreach($items as $s){
         try{
@@ -119,7 +123,8 @@ function sxLifecycleRun(){
             if(!$state)continue;
             $trial=sxIsTrial($s);
             $mark=[];$key='sx_end_'.$s['sub_id'];
-            if(!$trial){
+            $policy=sxCleanupPolicy($policies,$trial?'trial':$s['kind']);
+            if(!$trial||sxWait($policy,'traffic')>0){
                 $mark=$marks[$key]??[];
                 if(!$state['spent']&&$mark)ov_q('DELETE FROM setting WHERE type=?','s',$key);
                 if($state['spent']&&($mark['version']??null)!==$state['version']){
@@ -127,7 +132,7 @@ function sxLifecycleRun(){
                     ov_setting_put($key,json_encode($mark));
                 }
             }
-            if(sxCleanupDue($state,$trial,$mark,$now)){
+            if(sxCleanupDue($state,$trial,$mark,$now,$policy)){
                 sxRetireSale($s,$state,$mark,$now);
             }elseif($s['kind']==='order'&&!$state['expired']&&!$state['spent']&&$s['amount']>0){
                 $account=$state['ids'][$s['inbound_id']]??null;

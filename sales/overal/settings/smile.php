@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/smileOps.php';
 // Smile_panel bridge for Overal. A purchase owns one account and one quota.
 function smile_plan_ids($primary, $csv) {
     $out=[];
@@ -88,6 +89,8 @@ function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId,$trial=
         if(!smile_matches($rows,$ids,$email,$sub)){
             if(!empty($prior['ready'])) throw new RuntimeException('عضویت مشتری تغییر کرده است. بررسی دستی لازم است.');
             $client=smile_client($types,$key,$email,$plan['limitip'],$volume,$expiry,$sub,$plan['flow']??'');
+            $rates=$custom['rates']??($planId&&function_exists('ov_json_setting')?ov_json_setting('sx_rates_'.$planId):[]);
+            $client+=array_filter(sxRates($rates),fn($v)=>$v!==null);
             [$code,$raw]=xui_call($sid,'POST','/panel/api/inbounds/addClient',smile_post_body($ids,$client));
             if(!smile_matches(smile_panel_list($sid),$ids,$email,$sub))
                 throw new RuntimeException('ایجاد عضویت کامل نشد. حساب را در Clients بررسی کنید. HTTP '.(int)$code);
@@ -173,10 +176,7 @@ function sxRenewAccount($sid,$iid,$uuid,$gb,$days){
         $account=sxAccountIndex(smile_panel_list($sid))[$iid][$sale['sub_id']]??null;
         if(!$account||$account[0]['email']!==$sale['email'])throw new RuntimeException();
         [$c,$stats,$protocol]=$account;
-        $field=match($protocol){
-            'trojan','l2tp','pptp','openvpn','openconnect','sstp','ikev2','anytls','naive'=>'password',
-            'shadowsocks'=>'email','hysteria','hysteria2'=>'auth',default=>'id'
-        };
+        $field=sxClientField($protocol);
         if(empty($c[$field])||$gb<0||$days<0)throw new RuntimeException();
         $keep=ov_flag('renewCumulative');
         $now=time()*1000;

@@ -18,7 +18,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
     def do_POST(self):
         assert self.rfile.read(int(self.headers['Content-Length']))==payload
-        self.send_response(200);self.end_headers()
+        self.send_response(200);self.send_header('Content-Length','0');self.end_headers()
 host='127.0.0.1'
 # A local-only alias inside an empty network namespace. No external interface or route.
 assert os.listdir('/sys/class/net')==['lo'] or subprocess.check_output(['ip','-o','link','show']).count(b'\n')==1
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as work:
             times=[]
             for port in [34903,34902]:
                 start=time.monotonic()
-                body=subprocess.check_output(['curl','-fsS','--max-time','25','--noproxy','','--socks5',f'{host}:{port}',*(['--data-binary','@-'] if up else []),f'http://{target}:{srv.server_port}/'],input=payload if up else b'')
+                body=subprocess.check_output(['curl','-fsS','--max-time','25','--noproxy','','--socks5',f'{host}:{port}',*(['-H','Expect:','--data-binary','@-'] if up else []),f'http://{target}:{srv.server_port}/'],input=payload if up else b'')
                 assert body==(b'' if up else payload)
                 times.append(time.monotonic()-start)
             print('Upload' if up else 'Download',limit,'KB/s, control and limited seconds:',times,flush=True)

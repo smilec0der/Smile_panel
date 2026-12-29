@@ -14,7 +14,7 @@ const SX_TRIAL_DDL="CREATE TABLE IF NOT EXISTS sx_trials (uuid CHAR(36) PRIMARY 
 const SX_GIFT_DDL="CREATE TABLE IF NOT EXISTS sx_gifts (batch CHAR(32),uid BIGINT,uuid CHAR(36) UNIQUE,rule TEXT NOT NULL,message TEXT NOT NULL,state VARCHAR(16) DEFAULT 'queued',url TEXT,expires BIGINT DEFAULT 0,PRIMARY KEY(batch,uid),INDEX(state)) ENGINE=InnoDB";
 function sxIssue($uid,$rule,$key,$expires){
     $sid=$rule['sid'];$id=$rule['iid'];
-    $custom=['inbound_id'=>$id,'smile_base'=>$rule['base'],'limitip'=>1,'smile_ids'=>$rule['ids']??'','smile_protocols'=>$rule['type'],'flow'=>$rule['flow']??''];
+    $custom=['rates'=>$rule['rates']??[],'inbound_id'=>$id,'smile_base'=>$rule['base'],'limitip'=>1,'smile_ids'=>$rule['ids']??'','smile_protocols'=>$rule['type'],'flow'=>$rule['flow']??''];
     $res=smile_create($sid,$key,$id,$expires*1000,'trial'.substr(str_replace('-','',$key),0,20),$rule['gb'],0,array_keys(sxProtocols($rule['type'])),$custom);
     if(empty($res->success))throw new DomainException('صدور تأیید نشد. دوباره تلاش کنید.');
     return $GLOBALS['smile_created'][$sid][$key];
