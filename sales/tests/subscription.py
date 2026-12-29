@@ -17,6 +17,8 @@ with sqlite3.connect('/opt/vpn-ui/vpn-ui.db') as db:
         db.execute('UPDATE client_traffics SET expiry_time=? WHERE email=?',(1000*seconds,email))
         db.execute("""UPDATE inbounds SET enable=1,listen='127.0.0.1',stream_settings='{"network":"tcp","security":"none"}',
                     settings=json_set(settings,'$.clients[0].expiryTime',?) WHERE port=?""",(1000*seconds,30000+i))
+    db.execute("UPDATE accounts SET speed_limit_down=512,speed_limit_up=768 WHERE email='demo1'")
+    db.execute("""UPDATE inbounds SET settings=json_set(settings,'$.clients[0].speedLimitDown',512,'$.clients[0].speedLimitUp',768) WHERE port=30001""")
     pending=db.execute("SELECT sub_id FROM accounts WHERE email='demo2'").fetchone()[0]
     sub=db.execute("SELECT sub_id FROM accounts WHERE email='demo1'").fetchone()[0]
 service('start')
