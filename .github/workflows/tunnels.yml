@@ -41,3 +41,12 @@ jobs:
           PY
           sudo env VPNUI_DB_FOLDER=/etc/x-ui python3 /tmp/Smile.py --panel-only --offline /tmp/SmileOffline.pyz > /tmp/installation.log
           sudo systemctl stop vpn-ui
+      - name: Test upload and download through the three tunnels
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends wireguard-tools openvpn xl2tpd ppp nftables
+          status=0
+          for kind in wg-c openvpn l2tp; do
+            sudo env GITHUB_ACTIONS=true timeout 125 unshare --net --pid --fork --mount-proc python3 sales/tests/tunnels.py "$RUNNER_TEMP/fixture.json" "$kind" || status=1
+          done
+          exit "$status"
