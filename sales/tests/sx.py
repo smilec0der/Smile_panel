@@ -78,7 +78,7 @@ run('php',str(Path(__file__).resolve().with_name('report.php')))
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('trials')['trialLinks'])==1
 assert any(o.get('grant') and o['on'] and o['sub'] and o['left']>0 for o in api('home')['orders'])
-token=db("SELECT sub_id FROM smile_sales WHERE ready=1 ORDER BY sub_id LIMIT 1")
+token=db("SELECT sub_id FROM smile_sales WHERE ready=1 AND plan_id>0 ORDER BY sub_id LIMIT 1")
 mock=Path('mock')
 mock.mkdir(mode=0o755)
 mock.chmod(0o755)
@@ -156,7 +156,7 @@ groups=json.loads(run('curl','-fsS',hosted+trial+'?details=1'))['groups']
 assert [x['value'] for x in groups[0]['fields']]==['vpn.example.org','demo','pass&123','ipsec']
 assert groups[0]['fields'][2]['secret'] and groups[0]['fields'][0]['label']=='سرور'
 assert groups[1]['fields'][0]['url']==hosted+trial+'/configs/wgc-1-0'
-db(f"UPDATE setting SET value=UNHEX('{saved}') WHERE type='sx_trials';UPDATE server_plans SET smile_base='https://panel.example.org/sub' WHERE server_id=91")
+db(f"UPDATE smile_sales SET url='https://shop.example.org:88/overal-bot/mock/{trial}' WHERE sub_id='{trial}';UPDATE sx_trials SET url='https://panel.example.org/sub/{trial}' WHERE proto='new';UPDATE setting SET value=UNHEX('{saved}') WHERE type='sx_trials';UPDATE server_plans SET smile_base='https://panel.example.org/sub' WHERE server_id=91")
 
 (mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^[a-f0-9]+(/configs/.+)?$ reply.php [END]\n')
 (mock/'reply.php').write_text('''<?php
