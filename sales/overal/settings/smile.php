@@ -76,6 +76,7 @@ function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId,$trial=
             $plan['limitip']=1;
         }
         if(implode(',',$types)!==$plan['smile_protocols'])throw new RuntimeException('پروتکل پلن تغییر کرده است.');
+        if((int)($prior['ready']??0)===2)throw new RuntimeException('این سرویس قبلاً حذف شده است.');
         if ($prior && ((int)$prior['plan_id']!==(int)$planId || $prior['remark']!==$remark)) throw new RuntimeException('شناسهٔ خرید تکراری است.');
         $sub=$prior['sub_id']??bin2hex(random_bytes(16));
         $url=$prior['url']??(rtrim($plan['smile_base'],'/').'/'.$sub);

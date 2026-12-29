@@ -78,6 +78,7 @@ os.chdir('/opt/smile-shop/www/overal-bot')
 run('php',testpath)
 run('php',str(Path(__file__).resolve().with_name('report.php')))
 run('php',str(Path(__file__).resolve().with_name('low.php')))
+run('php',str(Path(__file__).resolve().with_name('lifecycle.php')))
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('trials')['trialLinks'])==1
 assert any(o.get('grant') and o['on'] and o['sub'] and o['left']>0 for o in api('home')['orders'])
@@ -85,12 +86,15 @@ token=db("SELECT sub_id FROM smile_sales WHERE ready=1 AND plan_id>0 ORDER BY su
 mock=Path('mock')
 mock.mkdir(mode=0o755)
 mock.chmod(0o755)
-(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^panel/smile/v1/manage/inbounds/(list|addClient|updateClient/[^/]+|1/resetClientTraffic/[^/]+)$ gateway.php [END]\n')
+(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^panel/smile/v1/manage/inbounds/(list|addClient|updateClient/[^/]+|1/resetClientTraffic/[^/]+|1/delClientByEmail/[^/]+)$ gateway.php [END]\n')
 (mock/'gateway.php').write_text('''<?php
 $path='/tmp/sx-clients.json';
 $all=is_file($path)?json_decode(file_get_contents($path),true):[];
 if($_SERVER['REQUEST_METHOD']==='POST'){
- if(str_contains($_SERVER['REQUEST_URI'],'/updateClient/')){
+ if(str_contains($_SERVER['REQUEST_URI'],'/delClientByEmail/')){
+   $target=rawurldecode(basename($_SERVER['REQUEST_URI']));
+   $all=array_values(array_filter($all,fn($c)=>$c['email']!==$target));
+ }elseif(str_contains($_SERVER['REQUEST_URI'],'/updateClient/')){
    $edit=json_decode($_POST['settings'],true)['clients'][0];
    if(!str_ends_with(rawurldecode($_SERVER['REQUEST_URI']),'/'.$all[0]['id'])||$edit['subId']!==$all[0]['subId'])exit;
    $all[0]=$edit;file_put_contents('/tmp/sx-edits','1',FILE_APPEND);
@@ -98,6 +102,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  file_put_contents($path,json_encode($all));
 }
 $stats=[];
+foreach($all as $c)if(isset($c['mockUsed']))$stats[]=['email'=>$c['email'],'up'=>0,'down'=>$c['mockUsed']];
 if($all && is_file('/tmp/sx-near')){
  $all[0]['expiryTime']=(time()+3600)*1000;
  $stats[]=['email'=>$all[0]['email'],'enable'=>true,'up'=>0,'down'=>ceil(.90*$all[0]['totalGB'])];
@@ -162,6 +167,33 @@ api('bot','-F','cb=payRenewWithWallet'+wh,'-F','mode=live')
 assert api('pay',invoice=wh)['state']=='paid_with_wallet'
 assert db('SELECT wallet FROM users WHERE userid=11')=='0'
 assert Path('/tmp/sx-edits').read_text()=='11'
+# Exercise the scheduled job against an isolated mock, preserving later fixtures.
+clients=Path('/tmp/sx-clients.json')
+original=clients.read_bytes()
+account=json.loads(original)[0]
+te,ts,expiry=db("SELECT email,sub_id,t.expires FROM smile_sales s JOIN sx_trials t ON s.order_key=SHA2(t.uuid,256) WHERE t.proto='second'").split()
+trialClient=dict(email=te,subId=ts,totalGB=100,mockUsed=100,expiryTime=(int(time.time())+600)*1000)
+other=dict(email='manual',subId='manual',expiryTime=1,totalGB=0)
+def cronFixture(items):
+    clients.write_text(json.dumps(items))
+    run('runuser','-u','smilebot','--','php','core/cron_job.php','1','settings/warnusers.php')
+    return json.loads(clients.read_text())
+now=int(time.time())
+grace=dict(account,expiryTime=(now-6*86400)*1000)
+assert cronFixture([grace,trialClient,other])==[grace,other]
+assert db("SELECT ready FROM smile_sales WHERE sub_id='"+ts+"'")=='2'
+assert db("SELECT COUNT(*) FROM sx_trials WHERE proto='second' AND url IS NOT NULL AND expires<=UNIX_TIMESTAMP()")=='1'
+spent=dict(account,totalGB=100,mockUsed=100,expiryTime=0)
+assert cronFixture([spent])==[spent]
+assert db("SELECT COUNT(*) FROM setting WHERE type LIKE 'sx_end_%'")=='1'
+db("UPDATE setting SET value=JSON_SET(value,'$.at',UNIX_TIMESTAMP()-605000) WHERE type LIKE 'sx_end_%'")
+assert cronFixture([account])==[account]
+assert db("SELECT COUNT(*) FROM setting WHERE type LIKE 'sx_end_%'")=='0'
+assert cronFixture([dict(account,expiryTime=(now-604801)*1000),other])==[other]
+assert db("SELECT status FROM orders_list WHERE userid=11")=='0'
+assert db("SELECT wallet FROM users WHERE userid=11")=='0'
+clients.write_bytes(original)
+db(f"UPDATE orders_list SET status=1 WHERE userid=11;UPDATE sx_trials SET expires={int(expiry)} WHERE proto='second';UPDATE smile_sales SET ready=1 WHERE ready=2")
 db("DELETE FROM server_config WHERE id=91")
 
 (mock/token).write_text('mock-sub')

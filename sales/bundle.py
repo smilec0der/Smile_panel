@@ -3,6 +3,10 @@ import base64,zlib,hashlib,tarfile,json,sys
 from pathlib import Path
 src=Path(__file__).parent
 manifest={}
+shop45={
+    "overal/settings/smile.php": "cc7d6a1b710a4b527098aecca94db8e5a1eb10e946d68ec5bdd4bd78ee9b7e32",
+    "overal/settings/warnusers.php": "88fdfd7d9c1e32c2a9bf8f08bfeecf333ed9f7eba4cee39eecd079f408f1eb4a"
+}
 shop44={
     "overal/bot.php": "4ba66feeaf37beb8f4a578bd5ff21806496253bdf43d8e8f8c656afe652a8488",
     "overal/settings/catalog.php": "c5c38e2a5061b9960e79a4b0f99a5a15bb1317a9e663b24fe6b4cb7ebe6bd181",
@@ -21,7 +25,7 @@ with tarfile.open(sys.argv[1]) as archive:
         rel=p.relative_to(src).as_posix()
         try:old=archive.extractfile('sales/'+rel).read()
         except KeyError:
-            if rel not in ('overal/core/portable.php','overal/assets/smile/smilexray.png','gifts.php','overal/assets/smile/v2mark.png','manage.php','manage.py','overal/settings/sx.php','poll.php','overal/panel/telegram.php','overal/core/telegram.php','overal/settings/catalog.php','overal/settings/trials.php','overal/panel/trials.php','overal/panel/subscription.php','overal/settings/smileSub.php'):raise
+            if rel not in ('overal/settings/smileCleanup.php','overal/core/portable.php','overal/assets/smile/smilexray.png','gifts.php','overal/assets/smile/v2mark.png','manage.php','manage.py','overal/settings/sx.php','poll.php','overal/panel/telegram.php','overal/core/telegram.php','overal/settings/catalog.php','overal/settings/trials.php','overal/panel/trials.php','overal/panel/subscription.php','overal/settings/smileSub.php'):raise
             old=None
         data=p.read_bytes() if p.suffix=='.png' else p.read_bytes().replace(b'\r\n',b'\n')
         if rel in ('overal/core/master.php','tls.py','overal/panel/certificate.php'):
@@ -30,7 +34,7 @@ with tarfile.open(sys.argv[1]) as archive:
             data,old=adjust(data),adjust(old)
         if old==data:continue
         if rel=='overal/core/cron.php':raise RuntimeError('Adapt standalone paths before packaging '+rel)
-        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',shop44.get(rel,''),shop43.get(rel,''),prior.get(rel,''),previous.get(rel,''),last.get(rel,''),base24.get(rel,''),shop25.get(rel,''),shop27.get(rel,''),json.loads((src/'shop40.json').read_text()).get(rel,''),json.loads((src/'shop33.json').read_text()).get(rel,''),json.loads((src/'shop32.json').read_text()).get(rel,''),json.loads((src/'shop31.json').read_text()).get(rel,''),json.loads((src/'shop30.json').read_text()).get(rel,''),json.loads((src/'shop29.json').read_text()).get(rel,''),json.loads((src/'shop28.json').read_text()).get(rel,''),{'overal/panel/trials.php': '424d1ed3cc76ceae26f73f239028403cc6b6713223e3e98b6309d462b534e66f', 'overal/settings/miniapp.php': '51c8ce2b3fde99376da79d6bedbeb8e83bd09f2c953dbe014464cf994e63de06'}.get(rel,'')],base64.b64encode(data).decode()]
+        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',shop45.get(rel,''),shop44.get(rel,''),shop43.get(rel,''),prior.get(rel,''),previous.get(rel,''),last.get(rel,''),base24.get(rel,''),shop25.get(rel,''),shop27.get(rel,''),json.loads((src/'shop40.json').read_text()).get(rel,''),json.loads((src/'shop33.json').read_text()).get(rel,''),json.loads((src/'shop32.json').read_text()).get(rel,''),json.loads((src/'shop31.json').read_text()).get(rel,''),json.loads((src/'shop30.json').read_text()).get(rel,''),json.loads((src/'shop29.json').read_text()).get(rel,''),json.loads((src/'shop28.json').read_text()).get(rel,''),{'overal/panel/trials.php': '424d1ed3cc76ceae26f73f239028403cc6b6713223e3e98b6309d462b534e66f', 'overal/settings/miniapp.php': '51c8ce2b3fde99376da79d6bedbeb8e83bd09f2c953dbe014464cf994e63de06'}.get(rel,'')],base64.b64encode(data).decode()]
 payload=base64.b64encode(zlib.compress(json.dumps(manifest,sort_keys=True).encode(),9)).decode()
 Path(sys.argv[2]).write_text((src/'refresh.py').read_text().replace("PAYLOAD=''","PAYLOAD='"+payload+"'"),newline='\n')
 print('Packaged',len(manifest),'changes')
