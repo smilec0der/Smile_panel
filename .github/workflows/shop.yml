@@ -95,7 +95,7 @@ jobs:
           sudo python3 sales/tests/merge.py
           sudo env GITHUB_ACTIONS=true bash sales/tests/coexist.sh check
           sudo env GITHUB_ACTIONS=true python3 sales/tests/subscription.py
-          sudo env GITHUB_ACTIONS=true python3 sales/tests/speed.py
+          sudo env GITHUB_ACTIONS=true unshare --net python3 sales/tests/speed.py
           sudo systemctl stop vpn-ui
       - uses: actions/upload-artifact@v4
         with:

@@ -20,7 +20,11 @@ class Handler(BaseHTTPRequestHandler):
         assert self.rfile.read(int(self.headers['Content-Length']))==payload
         self.send_response(200);self.end_headers()
 host='127.0.0.1'
-srv=ThreadingHTTPServer((host,0),Handler)
+# A documentation address on loopback in a temporary network namespace.
+target='192.0.2.123'
+subprocess.run(['ip','link','set','lo','up'],check=True)
+subprocess.run(['ip','addr','add',target+'/32','dev','lo'],check=True)
+srv=ThreadingHTTPServer((target,0),Handler)
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 ids=[str(uuid.uuid4()),str(uuid.uuid4())]
 ins=[dict(listen=host,port=34901,protocol='vless',tag='server',settings=dict(decryption='none',clients=[dict(id=k,email=e) for k,e in zip(ids,['demo1','control'])]))]
@@ -44,7 +48,7 @@ with tempfile.TemporaryDirectory() as work:
             times=[]
             for port in [34903,34902]:
                 start=time.monotonic()
-                body=subprocess.check_output(['curl','-fsS','--max-time','25','--noproxy','','--socks5',f'{host}:{port}',*(['--data-binary','@-'] if up else []),f'http://{host}:{srv.server_port}/'],input=payload if up else b'')
+                body=subprocess.check_output(['curl','-fsS','--max-time','25','--noproxy','','--socks5',f'{host}:{port}',*(['--data-binary','@-'] if up else []),f'http://{target}:{srv.server_port}/'],input=payload if up else b'')
                 assert body==(b'' if up else payload)
                 times.append(time.monotonic()-start)
             print('Upload' if up else 'Download',limit,'KB/s, control and limited seconds:',times,flush=True)
