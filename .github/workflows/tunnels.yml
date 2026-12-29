@@ -1,0 +1,43 @@
+name: Smile tunnel throughput
+on:
+  push:
+    branches: [smile-tunnel-test]
+permissions:
+  contents: read
+jobs:
+  tunnels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: |
+          uname -r
+          for m in wireguard ppp_generic ppp_async l2tp_ppp l2tp_netlink nf_tproxy_ipv4 nft_tproxy; do sudo modprobe "$m" || true; done
+          ls -l /dev/ppp /dev/net/tun || true
+          gofmt -w web/service/smile_tunnel_test.go
+          SMILE_TUNNEL_FIXTURE="$RUNNER_TEMP" go test ./web/service -run '^TestSmileTunnelRates$' -v -count=1
+          cat "$RUNNER_TEMP/fixture.json"
+      - run: |
+          python3 -c "import sys; sys.path.insert(0,'sales'); import standalone as s; s.fetch(s.BASE+s.ARCHIVE,s.SHA,s.Path('/tmp/store.tar.gz'))"
+          python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py /tmp/Smile.py
+        name: Build installer
+      - run: |
+          umask 077
+          sudo env GITHUB_ACTIONS=true bash sales/tests/coexist.sh start
+          python3 - <<'PY'
+          import sys,zipfile
+          sys.path.insert(0,'sales')
+          import standalone as s, auto24 as a
+          p=s.Path('/tmp/panel.zip')
+          s.fetch(f'https://github.com/{a.REPO}/releases/download/{a.RELEASE}/Smile_panel-linux-amd64.zip',a.ZIP_SHA,p)
+          with zipfile.ZipFile('/tmp/SmileOffline.pyz','w') as z:
+              z.write(p,'panel.zip')
+              z.writestr('__main__.py','raise SystemExit(99)')
+          PY
+          sudo env VPNUI_DB_FOLDER=/etc/x-ui python3 /tmp/Smile.py --panel-only --offline /tmp/SmileOffline.pyz > /tmp/installation.log
+          sudo systemctl stop vpn-ui
