@@ -126,10 +126,10 @@ function sxJobTick(){
                     $last=$sale['id'];
                     sxSyncOne($plan,$cfg,$sale);
                 }
-                ov_q("UPDATE sx_jobs SET last_id=?,done=?,state=IF(total<=?,'done',state) WHERE id=?",'iiii',$last,$n,$n,$id);
+                ov_q("UPDATE sx_jobs SET last_id=?,done=?,state=IF(state='queued' AND total<=?,'done',state) WHERE id=?",'iiii',$last,$n,$n,$id);
             }catch(Throwable $e){
                 $why=$job['kind']==='bulk'?'ساخت حساب '.$n.' تأیید نشد.':'همگام‌سازی سفارش '.$last.' تأیید نشد.';
-                ov_q("UPDATE sx_jobs SET state='failed',issue=? WHERE id=?",'si',$why.' اتصال، اینباند و حساب را بررسی کنید.',$id);
+                ov_q("UPDATE sx_jobs SET state='failed',issue=? WHERE id=? AND state='queued'",'si',$why.' اتصال، اینباند و حساب را بررسی کنید.',$id);
             }
         }
     }finally{ov_q("SELECT RELEASE_LOCK('sx_job_worker')");}

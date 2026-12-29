@@ -225,6 +225,15 @@ for client in json.loads(clients.read_text())[-2:]:
     assert client['expiryTime']==-14400000 and client['speedLimitDown']==512 and client['speedLimitUp']==0
 urls=run('curl','-fsS','-b',opsJar,opsUrl+'?txt=1').strip().splitlines()
 assert len(set(urls))==len(urls)==2 and all(u.startswith('https://') for u in urls)
+planId=db('SELECT fileid FROM orders_list WHERE userid=11 LIMIT 1')
+opsUrl=opsUrl.replace('automation.php','plans.php')
+submit(dict(action='save',id=planId,kind='shared',title='test',catid=92,server_id=91,inbound_id=1,smile_ids=1,smile_base='https://panel.example.org/sub',days=7,volume=50,price=50000,limitip=2,syncMembers=1,syncLimits=1,speedLimitDown=256,speedLimitUp=128))
+assert db("SELECT COUNT(*) FROM sx_jobs WHERE kind='sync'")=='1'
+run('runuser','-u','smilebot','--','php','/opt/smile-shop/gifts.php')
+state=db("SELECT CONCAT(state,done,issue) FROM sx_jobs WHERE kind='sync'")
+assert state=='done1',state
+synced=json.loads(clients.read_text())[0]
+assert synced['speedLimitDown']==256 and synced['speedLimitUp']==128 and synced['subId']==json.loads(original)[0]['subId']
 db("DELETE FROM smile_sales WHERE plan_id=0 AND email LIKE 'Demo-%';DELETE FROM setting WHERE type='sx_cleanup'")
 with clients.open('r+b') as out:
     out.write(original);out.truncate()

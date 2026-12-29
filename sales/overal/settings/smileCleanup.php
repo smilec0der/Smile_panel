@@ -124,7 +124,7 @@ function sxLifecycleRun(){
             $trial=sxIsTrial($s);
             $mark=[];$key='sx_end_'.$s['sub_id'];
             $policy=sxCleanupPolicy($policies,$trial?'trial':$s['kind']);
-            if(!$trial||sxWait($policy,'traffic')>0){
+            if(!$trial||sxWait($policy,'traffic')>0||isset($marks[$key])){
                 $mark=$marks[$key]??[];
                 if(!$state['spent']&&$mark)ov_q('DELETE FROM setting WHERE type=?','s',$key);
                 if($state['spent']&&($mark['version']??null)!==$state['version']){
