@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/catalog.php';
 function sxChannel($uid){
     global $botToken,$admin;
     if((string)$uid===(string)$admin)return '';
@@ -26,7 +27,7 @@ function sxCard($uid,$act,$out){
     $planId=$renew?(ov_q('SELECT fileid FROM orders_list WHERE id=? AND userid=? AND status=1','is',$p['plan_id'],$uid)[0]['fileid']??0):$p['plan_id'];
     $title='';
     if($buy){
-        $plan=ov_q("SELECT p.title,c.title AS category_title,p.inbound_id,p.acount,s.ucount FROM server_plans p JOIN server_info s ON s.id=p.server_id LEFT JOIN server_categories c ON c.id=p.catid WHERE p.id=? AND p.active=1 AND s.active=1 AND s.state=1",'i',$planId)[0]??null;
+        $plan=ov_q("SELECT p.title,p.catid,p.smile_protocols,p.protocol,c.title AS category_title,p.inbound_id,p.acount,s.ucount FROM server_plans p JOIN server_info s ON s.id=p.server_id LEFT JOIN server_categories c ON c.id=p.catid WHERE p.id=? AND p.active=1 AND s.active=1 AND s.state=1",'i',$planId)[0]??null;
         if(!$plan||(!$renew&&($plan['inbound_id']?$plan['acount']:$plan['ucount'])<max(1,(int)$p['agent_count'])))$out(['error'=>'ظرفیت این سرویس در دسترس نیست. اگر واریز کرده‌اید با پشتیبانی تماس بگیرید.'],409);
         $title=($renew?'تمدید ':'').mb_substr($plan['title'],0,100);
         if($act==='sxReceipt'&&(int)($_POST['amount']??0)!==(int)$p['price'])$out(['error'=>'مبلغ فاکتور تغییر کرده است.'],409);
@@ -44,7 +45,7 @@ function sxCard($uid,$act,$out){
     $connection->begin_transaction();
     try{
         if(ov_q("UPDATE pays SET state='have_sent' WHERE id=? AND state='pending' AND user_id=? AND price=? AND type=?",'isis',$p['id'],$uid,$p['price'],$p['type'])!==1)throw new RuntimeException();
-        $category=$buy?mb_substr(trim($plan['category_title']??''),0,100):'';
+        $category=$buy?sxSaleCategory(mb_substr($plan['category_title']??'',0,100),$plan):'';
         $cap=($buy?($renew?'♻️ تمدید':'🛍 خرید')." سرویس SmileXray\nدسته: ".($category!==''?$category:'بدون دسته')."\nپلن: $title":"💳 شارژ کیف پول SmileXray")."\nشناسه کاربر $uid\nمبلغ ".number_format($p['price'])." تومان\nکارت $num\nفاکتور ".$p['id'];
         $keyboard=['inline_keyboard'=>[[['text'=>'رد رسید','callback_data'=>'ovRej'.$hash],['text'=>$renew?'تأیید تمدید':($buy?'تأیید و تحویل سرویس':'تأیید و شارژ'),'callback_data'=>($renew?'approveRenewAcc':($buy?'accept':'approvePayment')).$hash]]]];
         $r=tg($botToken,'sendPhoto',['chat_id'=>$admin,'photo'=>new CURLFile($path,$im['mime'],'receipt.'.($im[2]===2?'jpg':'png')),'caption'=>$cap,'reply_markup'=>json_encode($keyboard)]);

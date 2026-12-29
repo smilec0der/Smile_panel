@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__.'/catalog.php';
 /**
  * SmileXray v38: card-to-card, both sides —
  * what the customer sees (card box, copy buttons) and the receipt the owner gets
@@ -277,9 +278,9 @@ function ov_buy_report($kind, $uid, $amount, $gate, $hash, array $info = [])
         $plan = '';
         $category = '';
         if (!empty($info['plan_id'])) {
-            $p = ov_q("SELECT p.title, c.title AS category_title FROM server_plans p LEFT JOIN server_categories c ON c.id=p.catid WHERE p.id=?", 'i', (int)$info['plan_id']);
+            $p = ov_q("SELECT p.title,p.catid,p.smile_protocols,p.protocol,c.title AS category_title FROM server_plans p LEFT JOIN server_categories c ON c.id=p.catid WHERE p.id=?", 'i', (int)$info['plan_id']);
             $plan = $p[0]['title'] ?? '';
-            $category = trim($p[0]['category_title'] ?? '');
+            $category = sxSaleCategory($p[0]['category_title'] ?? '',$p[0]??[]);
         }
         $rows = [];
         if ($srv !== '') $rows[] = "▫️ سرور: " . $e($srv);

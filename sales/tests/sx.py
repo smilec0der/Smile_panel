@@ -112,7 +112,7 @@ def sendPurchase(amount):
     return api('sxReceipt','-F','amount='+str(amount),'-F','num=1111222233334444','-F','receipt=@assets/smile/smilexray.png',invoice='service1')
 assert 'error' in sendPurchase(1)
 assert sendPurchase(50000)['ok']
-assert 'دسته: WG\nپلن: test'.encode() in Path('/tmp/sx-caption').read_bytes().replace(b'\r\n',b'\n')
+assert 'دسته: WG - WireGuard\nپلن: test'.encode() in Path('/tmp/sx-caption').read_bytes().replace(b'\r\n',b'\n')
 assert 'error' in sendPurchase(50000)
 assert api('pay',invoice='service1')['state']=='have_sent'
 assert any(x.get('track')=='service1' and x['state']=='wait' for x in api('history')['list'])

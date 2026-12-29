@@ -4086,7 +4086,7 @@ if(preg_match('/payWithCartToCart(.*)/',$userInfo['step'], $match) and $text != 
         else $msg = str_replace(['SERVERNAME', 'TYPE', 'USER-ID', "USERNAME", "NAME", "PRICE", "REMARK", "VOLUME", "DAYS"],[$serverTitle, 'کارت به کارت', $from_id, $username, $name, $fileprice, $filename, $volume, $days], $mainValues['buy_new_account_request']);
 
         setUser('', 'temp');
-        $res = ov_receipt_send($fileid, $match[1], ['title' => 'خرید جدید', 'server' => $serverTitle, ...($payInfo['type'] == 'RENEW_SCONFIG' ? ['name'=>$filename] : ['category'=>trim($catname)!==''?$catname:'بدون دسته','plan'=>$res['title']]), 'volume' => $volume, 'days' => $days, 'price' => $fileprice, 'extra' => ($payInfo['agent_count'] != 0 ? '📦 تعداد اکانت: ' . $payInfo['agent_count'] : '')], "accept" . $match[1], ov_card_target());
+        $res = ov_receipt_send($fileid, $match[1], ['title' => 'خرید جدید', 'server' => $serverTitle, ...($payInfo['type'] == 'RENEW_SCONFIG' ? ['name'=>$filename] : ['category'=>sxSaleCategory($catname,$res),'plan'=>$res['title']]), 'volume' => $volume, 'days' => $days, 'price' => $fileprice, 'extra' => ($payInfo['agent_count'] != 0 ? '📦 تعداد اکانت: ' . $payInfo['agent_count'] : '')], "accept" . $match[1], ov_card_target());
         $msgId = $res->result->message_id;
         
         $stmt = $connection->prepare("UPDATE `pays` SET `state` = 'have_sent', `message_id` = ?, `chat_id` = ? WHERE `hash_id` = ?");
