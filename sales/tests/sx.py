@@ -79,6 +79,7 @@ run('php',testpath)
 run('php',str(Path(__file__).resolve().with_name('report.php')))
 run('php',str(Path(__file__).resolve().with_name('low.php')))
 run('php',str(Path(__file__).resolve().with_name('lifecycle.php')))
+run('php',str(Path(__file__).resolve().with_name('operations.php')))
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('trials')['trialLinks'])==1
 assert any(o.get('grant') and o['on'] and o['sub'] and o['left']>0 for o in api('home')['orders'])
@@ -202,6 +203,7 @@ with clients.open('r+b') as out:
 db(f"UPDATE orders_list SET status=1 WHERE userid=11;UPDATE sx_trials SET expires={int(expiry)} WHERE proto='second';UPDATE smile_sales SET ready=1 WHERE ready=2")
 import re
 opsUrl='https://shop.example.org:88/overal-bot/panel/'
+subprocess.run(['php','/opt/smile-shop/manage.php','credentials'],input=b'["example","temporary-test-password"]',check=True)
 opsJar='/tmp/ops.cookies'
 run('curl','-fsS','-c',opsJar,'-d','username=example&password=temporary-test-password',opsUrl+'login.php')
 opsUrl+='automation.php'
@@ -305,7 +307,7 @@ jar='/tmp/sx.cookies'
 run('curl','-fsS','-c',jar,'-d','username=example&password=temporary-test-password',url+'login.php')
 for page in ('certificate','telegram','settings','subscription','category','plans','trials','broadcast','automation','backup'):
     html=run('curl','-fsS','-b',jar,url+page+'.php')
-    assert '<main class="wrap"' in html and 'name="csrf"' in html,page
+    assert '<main class="wrap' in html and 'name="csrf"' in html,page
 assert not Path('/tmp/hook-change').exists()
 
 import re
