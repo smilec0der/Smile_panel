@@ -64,7 +64,7 @@ def setup():
         fd=os.open('control1',os.O_WRONLY|os.O_NONBLOCK)
         os.write(fd,b'c local\n');os.close(fd)
     for _ in range(60):
-        if (ip+'/').encode() in run('ip','-o','-4','addr',client=True):break
+        if any(a['local']==ip for d in json.loads(run('ip','-j','-4','addr',client=True)) if d['ifname']==dev for a in d['addr_info']):break
         time.sleep(.2)
     else:raise RuntimeError('No tunnel address: '+str(run('ip','-o','addr',client=True)))
     run('ip','route','add',target+'/32','dev',dev,'src',ip,client=True)
@@ -73,6 +73,7 @@ def setup():
     run('nft','-f','-',data=f"""table ip lab {{
  chain intercept {{
   type filter hook prerouting priority mangle; policy accept;
+  iifname "{dev}" meta l4proto udp counter tproxy to :{listener['port']} meta mark set 1 accept
   iifname "{dev}" meta l4proto tcp counter tproxy to :{listener['port']} meta mark set 1 accept
  }}
 }}
@@ -89,6 +90,49 @@ class Handler(BaseHTTPRequestHandler):
         assert self.client_address[0]==target
         assert self.rfile.read(int(self.headers['Content-Length']))==payload
         self.send_response(200);self.send_header('Content-Length','0');self.end_headers()
+
+def udp_probe():
+    # A paced flow in each direction, below the path capacity but above both rates.
+    script = """
+import socket,sys,time
+def send(sock,addr):
+    start=time.monotonic()
+    for i in range(6000):
+        sock.sendto(b'U'*1100,addr)
+        delay=start+(i+1)/1500-time.monotonic()
+        if delay>0:time.sleep(delay)
+def receive(sock):
+    total=0
+    sock.settimeout(1.5)
+    while True:
+        try:total+=len(sock.recv(1400))
+        except socket.timeout:return total
+"""
+    ctx={}
+    exec(script,ctx)
+    udp=ctx['socket'].socket(ctx['socket'].AF_INET,ctx['socket'].SOCK_DGRAM)
+    udp.bind((target,0))
+    udp.settimeout(5)
+    def answer():
+        msg,addr=udp.recvfrom(1024)
+        assert msg==b'down'
+        ctx['send'](udp,addr)
+    thread=threading.Thread(target=answer,daemon=True)
+    thread.start()
+    down=int(run('python3','-c',script+"""
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+s.sendto(b'down',(sys.argv[1],int(sys.argv[2])))
+print(receive(s))
+""",target,str(udp.getsockname()[1]),client=True))
+    thread.join()
+    child=sp.Popen(peer+['python3','-c',script+"""
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+send(s,(sys.argv[1],int(sys.argv[2])))
+""",target,str(udp.getsockname()[1])])
+    up=ctx['receive'](udp)
+    assert child.wait(timeout=6)==0
+    udp.close()
+    return down,up
 
 def measure(limited):
     policy=Path('policy.json').resolve()
@@ -107,7 +151,9 @@ def measure(limited):
             assert body==(b'' if up else payload)
             times.append(time.monotonic()-start)
         print('RESULT',proto,'limited' if limited else 'baseline','4MiB down/up seconds',times,flush=True)
-        return times
+        udp=udp_probe()
+        print('RESULT UDP',proto,'limited' if limited else 'baseline','4s down/up bytes',udp,flush=True)
+        return times,udp
     finally:
         proc.terminate();proc.wait(timeout=5)
 
@@ -115,11 +161,13 @@ try:
     setup()
     srv=ThreadingHTTPServer((target,0),Handler)
     threading.Thread(target=srv.serve_forever,daemon=True).start()
-    control=measure(False)
-    capped=measure(True)
+    control,udp0=measure(False)
+    capped,udp1=measure(True)
     print(run('nft','list','table','ip','lab').decode())
     for baseline,limited,rate in zip(control,capped,[512,768]):
         assert limited>baseline*2 and 4096/rate-1.6<limited<4096/rate+3,(proto,baseline,limited)
+    for baseline,limited,rate in zip(udp0,udp1,[512,768]):
+        assert baseline>5500000 and 3*rate*1024<limited<5.4*rate*1024,(proto,baseline,limited)
 finally:
     for proc in reversed(procs):
         proc.terminate()
