@@ -18,16 +18,8 @@ type coreCandidate struct {
 	Email    string
 }
 
-// attributeCoreRecords stamps the source inbound onto the core-counted records that
-// arrived without one, in place.
-//
-// inboundTraffics is the same tick's per-inbound totals (the other half of the one
-// QueryStats call these records came from), and is what makes rule 3 above possible.
-// A nil one is fine: the caller may have collected client traffic without it, and
-// then only the unambiguous rules 1-2 apply.
-//
-// Best-effort by design. Every failure path leaves the records exactly as they
-// arrived, which is the behaviour that shipped before any of this existed.
+// Resolve known tags first. Only legacy records use the set of active
+// inbounds as evidence, and only if that yields a unique candidate.
 func attributeCoreRecords(tx *gorm.DB, inboundTraffics []*xray.Traffic, records []*xray.ClientTraffic) {
 	if tx == nil {
 		return

@@ -1,0 +1,24 @@
+name: Verify quota metering and formatting
+on:
+  push:
+    branches: [smile-meter-check]
+permissions:
+  contents: read
+jobs:
+  meter:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: |
+          gofmt -w web/service/{coreattribution,smile_meter_test}.go xray/{api,client_traffic}.go web/job/{xray_traffic_job,smile_relay_test}.go
+          git diff > /tmp/format.patch
+          go test -count=1 ./web/service ./web/job ./xray -run 'TestSmile|TestBilling|TestCoreTraffic|TestMultipli|TestFoldClient|TestMembershipUsage|TestCollectAndReset|TestAddClientTraffic'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gofmt
+          path: /tmp/format.patch

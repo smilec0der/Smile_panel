@@ -22,7 +22,7 @@ def install_local_packages(root,full):
 
 with tempfile.TemporaryDirectory(dir='/var/tmp') as folder,zipfile.ZipFile(sys.argv[0]) as archive:
     local_bundle=Path(folder)
-    if '--activate' not in sys.argv and '--shop-only' not in sys.argv:
+    if '--upgrade-panel' not in sys.argv and '--activate' not in sys.argv and '--shop-only' not in sys.argv:
         for name,sha in json.loads(archive.read('hashes.json')).items():
             if Path(name).name!=name:sys.exit('Invalid filename')
             dst=local_bundle/name

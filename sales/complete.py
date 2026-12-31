@@ -55,6 +55,7 @@ def main():
     parser=argparse.ArgumentParser()
     group=parser.add_mutually_exclusive_group()
     group.add_argument('--upgrade',action='store_true',help='Upgrade existing Smile panel and its installed shop')
+    group.add_argument('--upgrade-panel',action='store_true',help='Upgrade only the Smile panel and embedded Xray')
     group.add_argument('--panel-only',action='store_true')
     group.add_argument('--shop-only',action='store_true',help='Update an existing isolated shop')
     group.add_argument('--import-xui',metavar='DB_OR_ZIP')
@@ -66,11 +67,12 @@ def main():
     group.add_argument('--activate',action='store_true',help='Finish Telegram setup after offline installation')
     args=parser.parse_args()
     packed=globals().get('local_bundle')
-    if packed and not any((args.activate,args.shop_only,args.panel_only,args.import_xui)):
+    if args.upgrade_panel and packed:args.offline=Path(sys.argv[0]).resolve()
+    if packed and not any((args.upgrade_panel,args.activate,args.shop_only,args.panel_only,args.import_xui)):
         if args.upgrade:parser.error('Use the online updater for upgrades')
         args.full_offline=True
     if args.full_offline and not packed:parser.error('Run SmileFull.pyz for full offline setup')
-    if args.offline and not args.panel_only:parser.error('Use --panel-only with --offline')
+    if args.offline and not (args.panel_only or args.upgrade_panel):parser.error('Use --panel-only with --offline')
     for key in list(os.environ):
         if key.startswith(('VPNUI_', 'XUI_', 'XRAY_')):os.environ.pop(key)
     if args.random_path and not (args.upgrade or args.shop_only):parser.error('Use --upgrade or --shop-only with --random-path')
@@ -90,10 +92,11 @@ def main():
     def update_store():
         patch['upgrade']()
         if args.random_path:cmd('python3','-I',shop['ROOT']/'manage.py','--random-path')
-    if args.upgrade:
+    if args.upgrade_panel or args.upgrade:
         with open('/run/smile-deploy.lock','a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            unpack(PANEL_SOURCE)['main']()
+            unpack(PANEL_SOURCE)['main'](args.offline,keep_menu=args.upgrade_panel)
+        if args.upgrade_panel:return
         if (shop['ROOT']/'.activated').is_file():update_store()
         elif shop['ROOT'].exists():print('Unrecognized or unfinished shop preserved. Check its status.')
         return

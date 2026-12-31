@@ -3280,10 +3280,7 @@ func (s *InboundService) AddTraffic(inboundTraffics []*xray.Traffic, clientTraff
 	if err != nil {
 		return err, false, nil, nil, nil
 	}
-	// Before the client records are applied, and with the inbound totals in hand:
-	// Xray's per-account stat names no inbound, and this is where that gap is closed
-	// while the same tick's per-inbound evidence is still available to close it with.
-	// See web/service/coreattribution.go.
+	// Resolve Xray source tags before debiting the shared quota.
 	attributeCoreRecords(tx, inboundTraffics, clientTraffics)
 	err = s.addClientTraffic(tx, clientTraffics)
 	if err != nil {
@@ -3975,10 +3972,8 @@ func (s *InboundService) inboundsServingEmails(tx *gorm.DB, emails []string) ([]
 // exists for.
 //
 // An email served by TWO inbounds of the same protocol is deliberately mapped to
-// 0 rather than to either of them. Zero means "source unknown", which makes the
-// billing take the max across the account's memberships: over-billing a rare,
-// genuinely ambiguous case is the safe direction, where guessing one of the two
-// would silently bill half a customer's traffic at the wrong rate.
+// 0 rather than to either of them. An ambiguous legacy record is billed
+// at face value rather than assigning it to an arbitrary membership.
 //
 // This is only reachable for openvpn, openconnect and sstp; l2tp, pptp and ikev2
 // refuse a second same-protocol membership outright (see ValidateMembershipSet).

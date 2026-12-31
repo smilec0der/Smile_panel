@@ -20,6 +20,9 @@ mount -o ro /dev/disk/by-label/SMILE /mnt
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=shop.example.org -addext subjectAltName=DNS:shop.example.org -keyout /root/test.key -out /usr/local/share/ca-certificates/test.crt
 update-ca-certificates
 printf 'shop.example.org\n88\n/usr/local/share/ca-certificates/test.crt\n/root/test.key\n' | python3 /mnt/SmileFull.pyz --full-offline >/root/log 2>&1 || { tail -50 /root/log; exit 1; }
+sha256sum /usr/bin/smile-panel >/root/cli.sha
+python3 /mnt/SmileFull.pyz --upgrade-panel >/root/recheck.log 2>&1 || { tail -20 /root/recheck.log; exit 1; }
+sha256sum -c /root/cli.sha
 systemctl is-active vpn-ui smile-shop mariadb cron
 test -s /opt/vpn-ui/vpn-ui.db
 test -f /opt/smile-shop/www/overal-bot/panel/automation.php

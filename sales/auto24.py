@@ -188,7 +188,7 @@ def upgrade(unit,exe,db,ports,new,backup):
         raise
     print("Smile Panel installed. Live database and client counts verified.")
 
-def main():
+def main(offline=None,keep_menu=False):
     menu=Path('/usr/bin/smile-panel')
     if os.path.lexists(menu):
         require(menu.is_file() and not menu.is_symlink() and menu.stat().st_uid==0 and b'VPNUI_BIN' in menu.read_bytes(),'Unexpected smile-panel command')
@@ -205,9 +205,9 @@ def main():
     need = 2*exe.stat().st_size+2*db.stat().st_size+1073741824+(wal.stat().st_size if wal.exists() else 0)
     require(shutil.disk_usage(exe.parent).free>need,"Insufficient disk space")
     with tempfile.TemporaryDirectory(dir=exe.parent,prefix=".smile-stage-") as directory:
-        new=download(Path(directory))
+        new=download(Path(directory),offline) if offline else download(Path(directory))
         if digest(new)==digest(exe):
-            subprocess.run([exe,"install-menu"],check=True)
+            if not keep_menu or not menu.is_file():subprocess.run([exe,"install-menu"],check=True)
             print("Already installed.")
             return
         backup=Path(tempfile.mkdtemp(dir=exe.parent,prefix=".smile-backup-"))
@@ -220,7 +220,7 @@ def main():
             known=all(k in content for k in (b'VPNUI_BIN',b'/opt/vpn-ui/vpn-ui-amd64',b'item_update()',b'item_password()'))
             if known:backup_copy(legacy,backup/'legacy-menu')
         upgrade(unit,exe,db,ports,new,backup)
-        subprocess.run([exe,"install-menu"],check=True)
+        if not keep_menu or not menu.is_file():subprocess.run([exe,"install-menu"],check=True)
         if known and not legacy.is_symlink() and legacy.read_bytes()==content:
             with tempfile.TemporaryDirectory(dir=legacy.parent) as tmp:
                 alias=Path(tmp)/'vpn-ui'

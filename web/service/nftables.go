@@ -1267,7 +1267,7 @@ func (s *NftService) resetCounter(name string) int64 {
 // traffic multiplier bill at the rate of the inbound the traffic actually came
 // from rather than at whichever inbound the account's single client_traffics row
 // happens to name. A missing or zero entry means "unknown", which the billing
-// treats as "take the max across the account's memberships".
+// handles without applying a premium to ambiguous traffic.
 func (s *NftService) CollectAndResetTraffic(byProto map[string]map[string]string, byProtoInbound map[string]map[string]int) []*xray.ClientTraffic {
 	output, err := exec.Command("nft", "-j", "reset", "counters", "table", "ip", "vpn").Output()
 	if err != nil {

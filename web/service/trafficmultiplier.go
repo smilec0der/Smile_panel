@@ -86,24 +86,8 @@ func multiplyDelta(inb *model.Inbound, currentUpDown, deltaUp, deltaDown int64) 
 // explicitly keeps the 10s tick from loading every inbound's Settings JSON blob.
 var multiplierColumns = []string{"id", "traffic_multiplier_enable", "traffic_multiplier_after", "traffic_multiplier"}
 
-// Which inbound's multiplier bills a byte, now that one account can be on several.
-//
-// The rule is: bill at the multiplier of the inbound the bytes ACTUALLY came
-// from. Where that is knowable it is used directly. Where it is not, the highest
-// multiplier across the account's memberships is used instead, so the ambiguity
-// can only ever over-bill, never hand out free traffic.
-//
-// It is knowable for the nine pool VPN protocols and the two relays: their bytes
-// are counted per tunnel address (nftables) or per account by a single relay
-// daemon, and both resolve to one inbound. The collectors stamp InboundId on the
-// record they emit.
-//
-// It is NOT knowable for the Xray-native protocols, and that is a property of the
-// core rather than something this code can plumb. Xray's per-account counter is
-// named "user>>><email>>>>traffic>>>uplink" with NO inbound component (xray/api.go),
-// so an account on vless AND trojan gets ONE number covering both. There is
-// nothing to attribute. Rather than pretend, those records arrive with InboundId
-// 0 and take the max.
+// The core supplies per-account, per-tag deltas. A legacy record may still
+// need a membership lookup when it does not identify a source.
 
 // anyMultiplierEnabled reports whether ANY inbound on the panel weights traffic.
 //
@@ -149,7 +133,7 @@ func billingInbound(byID map[int]*model.Inbound, sourceInboundId int, memberIds 
 // It takes several id sources because the inbound that BILLS a byte is no longer
 // necessarily the one on the client's row: the collected record may name the
 // inbound it came from, and an unattributable record needs every inbound the
-// account is a member of so the max can be taken across them.
+// account is a member of to check whether there is a single candidate.
 func loadMultiplierInbounds(tx *gorm.DB, idSets ...[]int) (map[int]*model.Inbound, error) {
 	ids := make([]int, 0)
 	seen := make(map[int]struct{})
