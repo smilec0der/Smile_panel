@@ -19,7 +19,7 @@ jobs:
           uname -r
           for m in wireguard ppp_generic ppp_async l2tp_ppp l2tp_netlink nf_tproxy_ipv4 nft_tproxy; do sudo modprobe "$m" || true; done
           ls -l /dev/ppp /dev/net/tun || true
-          gofmt -w web/service/smile_tunnel_test.go
+          go test ./web/service -run 'TestBilling|TestSmileMixedQuota|TestFoldClientTrafficAppliesMultiplier' -count=1 -v
           SMILE_TUNNEL_FIXTURE="$RUNNER_TEMP" go test ./web/service -run '^TestSmileTunnelRates$' -v -count=1
           cp "$RUNNER_TEMP/fixture.json" "$RUNNER_TEMP/normal.json"
           SMILE_RATE_5000=1 SMILE_TUNNEL_FIXTURE="$RUNNER_TEMP" go test ./web/service -run '^TestSmileTunnelRates$' -count=1

@@ -170,14 +170,24 @@ def measure(limited):
         assert proc.poll() is None
         if fixture['policy']['users'][0]['downBps']==5120000:
             from concurrent.futures import ThreadPoolExecutor
+            totals=[]
             def stream(_):
                 for i in range(3):
-                    assert run('curl','-fsS','--noproxy','*','--max-time','25',f'http://{target}:{srv.server_port}/',client=True)==payload
+                    with sp.Popen(peer+['curl','-fsS','--noproxy','*','--max-time','25',f'http://{target}:{srv.server_port}/'],stdout=sp.PIPE) as proc:
+                        received=0
+                        while chunk:=proc.stdout.read(32768):
+                            assert chunk==b'X'*len(chunk)
+                            received+=len(chunk)
+                            totals.append((time.monotonic(),len(chunk)))
+                        assert proc.wait()==0 and received==len(payload)
             start=time.monotonic()
             with ThreadPoolExecutor(max_workers=5) as pool:list(pool.map(stream,range(5)))
             elapsed=time.monotonic()-start
             print('RESULT',proto,'5 downloads 60 MiB elapsed',elapsed,'KiB/s',61440/elapsed,flush=True)
-            if limited:assert 10.7<elapsed<15,elapsed
+            if limited:
+                steady=sum(n for when,n in totals if 2<=when-start<10)/8192
+                print('RESULT steady aggregate KiB/s',proto,steady,flush=True)
+                assert 10.7<elapsed<15 and 4700<steady<5300,(elapsed,steady)
             else:assert elapsed<9,elapsed
             return [],[]
         times=[]
