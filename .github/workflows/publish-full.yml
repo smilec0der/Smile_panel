@@ -1,0 +1,30 @@
+name: Publish verified full installer
+on:
+  push:
+    branches: [smile-full-release]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    if: github.repository == 'smilec0der/Smile_panel'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Publish tested Ubuntu installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          repo=smilec0der/Smile_panel
+          commit=18c822c211b1e47355981272fd9fd515e57b9956
+          for run in 53013301970 53013262249; do
+            test "$(gh api repos/$repo/actions/runs/$run --jq .conclusion)" = success
+            test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "$commit"
+          done
+          gh api repos/$repo/actions/artifacts/18350236271/zip > installer.zip
+          echo 'a9b0eb5fd0aca111f919efe18d45d5a1fcc9655ec093aaa51f50426ae414f8ed  installer.zip' | sha256sum -c
+          unzip -q installer.zip SmileFull.pyz SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+          gh release create v2.4-offline.1 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • Offline Ubuntu installer" --notes "Fresh Ubuntu 24.04 amd64 with systemd and Python 3.12. Verify SHA256SUMS before running sudo python3 SmileFull.pyz --full-offline with existing TLS files, or use --panel-only. Run sudo python3 SmileFull.pyz --activate once Telegram is reachable. Tested without a network adapter. For existing shops use the regular Smile.py --shop-only updater." SmileFull.pyz SHA256SUMS
