@@ -29,6 +29,7 @@ test -s /opt/vpn-ui/vpn-ui.db
 test -f /opt/smile-shop/www/overal-bot/panel/automation.php
 test ! -e /opt/smile-shop/.activated
 curl -fsS --resolve shop.example.org:88:127.0.0.1 https://shop.example.org:88/overal-bot/panel/login.php | grep -qi password
+set +x
 echo VM_TEST_SUCCESS
 EOF
 cloud-localds seed.img user-data
@@ -37,4 +38,4 @@ if [[ -c /dev/kvm ]]; then opts=(-accel kvm -cpu host); fi
 sudo timeout 1200 qemu-system-x86_64 "${opts[@]}" -smp 2 -m 4000 -display none -serial stdio -no-reboot -nic none \
  -drive file="$image",if=virtio,format=qcow2 -drive file=seed.img,if=virtio,format=raw -cdrom app.iso >vm.log 2>&1 || { tail -45 vm.log; exit 1; }
 tail -65 vm.log
-grep -q VM_TEST_SUCCESS vm.log
+grep -q '^VM_TEST_SUCCESS' vm.log
