@@ -131,41 +131,16 @@ func anyMultiplierEnabled(tx *gorm.DB) bool {
 	return count > 0
 }
 
-// maxMultiplierInbound returns the member inbound with the highest effective
-// multiplier, for records whose source cannot be attributed.
-//
-// Ordering by the multiplier is only meaningful among inbounds that HAVE one
-// enabled; an inbound with the policy off bills 1:1 whatever its stored weight,
-// so it is skipped rather than compared.
-func maxMultiplierInbound(candidates []*model.Inbound) *model.Inbound {
-	var best *model.Inbound
-	for _, inb := range candidates {
-		if inb == nil || !inb.TrafficMultiplierEnable || !validMultiplier(inb.TrafficMultiplier) {
-			continue
-		}
-		if best == nil || inb.TrafficMultiplier > best.TrafficMultiplier {
-			best = inb
-		}
-	}
-	return best
-}
-
-// billingInbound picks the inbound whose multiplier applies to one collected
-// record: its stamped source if it has one, otherwise the max across the
-// account's memberships.
+// An unresolved mixed legacy record has no defensible premium. Bill it once
+// at face value; never pick a different membership's multiplier.
 func billingInbound(byID map[int]*model.Inbound, sourceInboundId int, memberIds []int) *model.Inbound {
 	if sourceInboundId != 0 {
-		if inb, ok := byID[sourceInboundId]; ok {
-			return inb
-		}
+		return byID[sourceInboundId]
 	}
-	candidates := make([]*model.Inbound, 0, len(memberIds))
-	for _, id := range memberIds {
-		if inb, ok := byID[id]; ok {
-			candidates = append(candidates, inb)
-		}
+	if len(memberIds) == 1 {
+		return byID[memberIds[0]]
 	}
-	return maxMultiplierInbound(candidates)
+	return nil
 }
 
 // loadMultiplierInbounds batch-loads every inbound whose multiplier could apply

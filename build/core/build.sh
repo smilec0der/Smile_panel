@@ -224,6 +224,12 @@ build_core() {
     # submodule/ref to trigger a rebuild, or set CORE_FORCE=1.
     local srccommit
     srccommit="$(git -C "$src" rev-parse HEAD 2>/dev/null || echo unknown)"
+    local overlay
+    overlay="$(mktemp -d)"
+    python3 "$REPO_ROOT/build/core/tagged.py" "$src" "$overlay"
+    if [[ "$srccommit" != unknown ]]; then
+        srccommit+=":$(sha256sum "$overlay/tagged.go" | cut -d' ' -f1)"
+    fi
     info "pinned Xray core source: $src @ ${srccommit:0:12}"
     for goarch in "${ARCHES[@]}"; do
         local outdir="$OUT_ROOT/$goarch"
@@ -237,12 +243,14 @@ build_core() {
         step "go build xray ($goarch, CGO_ENABLED=0, static)"
         ( cd "$src" && \
           CGO_ENABLED=0 GOOS=linux GOARCH="$goarch" \
-          go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -v -o "$outdir/xray" ./main )
+          go build -overlay="$overlay/overlay.json" -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -v -o "$outdir/xray" ./main )
         chmod 0755 "$outdir/xray"
         echo "$srccommit" > "$marker"
         file "$outdir/xray" || true
         ok "core: $(ls -lh "$outdir/xray" | awk '{print $5, $9}')"
     done
+    rm -f "$overlay/tagged.go" "$overlay/overlay.json"
+    rmdir "$overlay"
 }
 
 fetch_geo

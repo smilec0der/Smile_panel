@@ -8,40 +8,8 @@ import (
 	"gorm.io/gorm"
 )
 
-// Finishing the attribution Xray leaves unfinished.
-//
-// Xray's per-account counter is named "user>>><email>>>>traffic>>>{up,down}" with no
-// inbound in it, so a record collected from the core says how much an account moved
-// and nothing about where. Everything downstream of that - the per-inbound usage
-// figure on the Clients page, which membership's lamp lights up, which inbound's
-// traffic multiplier bills the bytes - then has nothing to work with, and an account
-// on ten inbounds was reported as using, and being online on, all ten of them.
-//
-// The core cannot be made to say it (the stat name is the core's, not the panel's),
-// but it does not have to: the answer is usually forced by what else is true in the
-// same tick.
-//
-//  1. Only an inbound Xray TERMINATES can produce a user stat at all. The nine pool
-//     VPN protocols reach the core through a dokodemo-door with no user identity on
-//     it, so bytes on that record cannot be theirs, however busy those inbounds are.
-//     That leaves the account's Xray-native inbounds plus the two relays, whose
-//     paired socks inbound authenticates by email.
-//
-//  2. When exactly ONE of those is left, the record belongs to it. That is not a
-//     guess: no other inbound of that account is capable of having produced it.
-//
-//  3. When several are left, the SAME tick's per-inbound totals decide. An inbound
-//     that moved no bytes at all this tick moved none of this account's, so a
-//     candidate whose tag is quiet is out. One candidate still standing is the
-//     answer; two or more stays unattributed, and the page goes on saying "shared"
-//     rather than picking one.
-//
-// What stays unattributed still reaches the account total, exactly as before: this
-// only decides whether the bytes ALSO land in the per-inbound breakdown. The failure
-// mode is a figure that reads "shared", never a lost byte.
-
-// coreCandidate is one inbound an account's core-counted bytes could have come
-// through.
+// The embedded core emits one counter per (tag, email, direction).
+// Legacy counters can only be assigned when their source is unambiguous.
 type coreCandidate struct {
 	Id       int
 	Tag      string
@@ -127,13 +95,18 @@ func attributeCoreRecords(tx *gorm.DB, inboundTraffics []*xray.Traffic, records 
 	}
 
 	for key, pendingRecords := range pending {
-		inboundId := attributableInbound(candidates[key], active)
-		if inboundId == 0 {
-			continue
-		}
-		for _, record := range pendingRecords {
-			record.InboundId = inboundId
-		}
+        for _, record := range pendingRecords {
+            if record.SourceTag=="" {
+                record.InboundId=attributableInbound(candidates[key],active)
+                continue
+            }
+            for _, candidate := range candidates[key] {
+                if candidate.Tag==record.SourceTag {
+                    record.InboundId=candidate.Id
+                    break
+                }
+            }
+        }
 	}
 }
 

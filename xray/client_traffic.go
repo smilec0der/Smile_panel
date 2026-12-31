@@ -68,6 +68,7 @@ type ClientTraffic struct {
 	// than guessed, because a record naming no inbound may equally be a VPN session
 	// the collector could not place, and those bytes did NOT come through an Xray
 	// inbound - attributing them to one would be a fiction.
+	SourceTag string `json:"-" gorm:"-"`
 	CoreCounted bool `json:"-" gorm:"-"`
 
 	ExpiryTime int64 `json:"expiryTime" form:"expiryTime"`

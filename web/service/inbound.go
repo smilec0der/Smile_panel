@@ -3469,18 +3469,7 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 			if dbClientTraffics[dbTraffic_index].Email == traffics[traffic_index].Email {
 				rawUp := traffics[traffic_index].Up
 				rawDown := traffics[traffic_index].Down
-				// Bill at the multiplier of the inbound the bytes CAME FROM, which
-				// the collector stamps on the record when it can be known (the nine
-				// pool VPN protocols count per tunnel address, the two relays count
-				// per account inside one daemon). When it cannot be known, the max
-				// across the account's memberships is used, so the ambiguity can only
-				// over-bill and never hand out free traffic.
-				//
-				// It genuinely cannot be known for the Xray-native protocols, and
-				// that is a property of the core rather than something this code can
-				// plumb: Xray's counter is named "user>>><email>>>>traffic" with NO
-				// inbound component, so an account on vless AND trojan gets one number
-				// covering both, with nothing to attribute it by.
+				// Use only the source of this delta or a sole membership.
 				source := billingInbound(
 					multiplierInbounds,
 					traffics[traffic_index].InboundId,

@@ -8,13 +8,6 @@ import (
 	"github.com/mhsanaei/3x-ui/v2/xray"
 )
 
-// One account can now be served on several inbounds with DIFFERENT traffic
-// multipliers, so "which inbound bills this byte" became a real question.
-//
-// The rule: bill at the multiplier of the inbound the bytes actually came from
-// where that is knowable, and at the MAX across the account's memberships where
-// it is not, so ambiguity over-bills rather than handing out free traffic.
-
 func multiplierInbound(t *testing.T, protocol model.Protocol, port int, multiplier float64, clients []map[string]any) *model.Inbound {
 	t.Helper()
 	inbound := seedInboundWithClients(t, protocol, port, clients)
@@ -64,10 +57,7 @@ func TestBillingUsesTheSourceInboundNotTheHomeInbound(t *testing.T) {
 	}
 }
 
-// A record with no source (InboundId 0) is the Xray-native case: the core's
-// counter has no inbound component, so there is genuinely nothing to attribute.
-// It must take the MAX across memberships rather than the home inbound's rate.
-func TestBillingFallsBackToMaxWhenSourceIsUnknown(t *testing.T) {
+func TestBillingUsesRawBytesWhenSourceIsUnknown(t *testing.T) {
 	svc := newInboundDB(t)
 	cheap := multiplierInbound(t, model.VLESS, 47201, 1, []map[string]any{
 		{"id": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "email": "bob@example.com", "enable": true},
@@ -86,8 +76,8 @@ func TestBillingFallsBackToMaxWhenSourceIsUnknown(t *testing.T) {
 	if err := database.GetDB().Where("email = ?", "bob@example.com").First(&row).Error; err != nil {
 		t.Fatalf("read back: %v", err)
 	}
-	if got, want := row.Up+row.Down, 40*mb; got != want {
-		t.Errorf("billed %d bytes, want %d (max across memberships): under-billing here is free traffic", got, want)
+	if got, want := row.Up+row.Down, 10*mb; got != want {
+		t.Errorf("billed %d bytes, want %d for an untagged mixed record", got, want)
 	}
 }
 
@@ -110,21 +100,6 @@ func TestBillingUnchangedForSingleMembership(t *testing.T) {
 	}
 	if got, want := row.Up+row.Down, 30*mb; got != want {
 		t.Errorf("billed %d, want %d", got, want)
-	}
-}
-
-// maxMultiplierInbound must ignore inbounds whose policy is OFF: they bill 1:1
-// whatever weight is stored on the row, so comparing their number would pick a
-// rate that is never actually applied.
-func TestMaxMultiplierInboundIgnoresDisabledPolicy(t *testing.T) {
-	off := &model.Inbound{Id: 1, TrafficMultiplierEnable: false, TrafficMultiplier: 99}
-	on := &model.Inbound{Id: 2, TrafficMultiplierEnable: true, TrafficMultiplier: 2}
-	got := maxMultiplierInbound([]*model.Inbound{off, on})
-	if got == nil || got.Id != 2 {
-		t.Fatalf("picked %+v, want the inbound whose policy is actually on", got)
-	}
-	if maxMultiplierInbound([]*model.Inbound{off}) != nil {
-		t.Error("an inbound with the policy off was chosen as the billing inbound")
 	}
 }
 
