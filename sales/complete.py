@@ -62,7 +62,14 @@ def main():
     parser.add_argument('--apply',action='store_true')
     parser.add_argument('--random-path',action='store_true',help='Rotate the existing shop path and sync Telegram')
     parser.add_argument('--offline',type=Path,help='Read the panel archive from SmileOffline.pyz without running its installer')
+    group.add_argument('--full-offline',action='store_true',help='Install panel and store locally from SmileFull.pyz')
+    group.add_argument('--activate',action='store_true',help='Finish Telegram setup after offline installation')
     args=parser.parse_args()
+    packed=globals().get('local_bundle')
+    if packed and not any((args.activate,args.shop_only,args.panel_only,args.import_xui)):
+        if args.upgrade:parser.error('Use the online updater for upgrades')
+        args.full_offline=True
+    if args.full_offline and not packed:parser.error('Run SmileFull.pyz for full offline setup')
     if args.offline and not args.panel_only:parser.error('Use --panel-only with --offline')
     for key in list(os.environ):
         if key.startswith(('VPNUI_', 'XUI_', 'XRAY_')):os.environ.pop(key)
@@ -92,13 +99,25 @@ def main():
         return
     if args.shop_only:
         return update_store()
-    if not args.panel_only and not sys.stdin.isatty():
+    if args.activate:
+        check((shop['ROOT']/'shop.json').exists(),'Offline shop not installed')
+        return shop['main'](patch['upgrade'])
+    if packed:
+        args.offline=Path(sys.argv[0]).resolve()
+        if args.full_offline and not (shop['ROOT']/'.activated').exists():
+            shop['offline_dir']=packed
+            check(not Path('/etc/apache2/apache2.conf').exists(),'Existing Apache found')
+            if not shop['ROOT'].exists():
+                for item in (shop['C'],shop['D'],shop['LINK'],'/var/lib/mysql','/etc/systemd/system/smile-shop.service'):
+                    check(not os.path.lexists(item),'Existing service or data: '+str(item))
+        install_local_packages(packed,args.full_offline)
+    if not args.panel_only and not packed and not sys.stdin.isatty():
         fd=os.open('/dev/tty',os.O_RDWR)
         os.dup2(fd,0)
         os.close(fd)
         sys.stdin=open(0,'r',closefd=False)
-    include=False
-    if not args.panel_only:
+    include=args.full_offline
+    if not args.panel_only and not args.full_offline:
         answer=input('Install or update Telegram sales bot and Mini App? [y/N] ').strip().lower()
         check(answer in ('','y','n','yes','no'),'Answer y or n')
         include=answer in ('y','yes')
@@ -119,6 +138,7 @@ def main():
     if include:
         if not (shop['ROOT']/'.activated').exists():
             shop['main'](patch['upgrade'])
+            if args.full_offline:return
         patch['upgrade']()
         if fresh:
             print('Before linking the shop, configure trusted TLS and the panel subscription URL. Use smile-panel > 17 for TLS.')

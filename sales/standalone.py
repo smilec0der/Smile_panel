@@ -33,7 +33,7 @@ def matches(host,cert,key):
 def configuration(db):
     host=input('Shop domain (DNS name only): ').strip().lower()
     check(len(host)<254 and re.fullmatch(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}',host),'Invalid domain')
-    socket.getaddrinfo(host,443)
+    if not globals().get('offline_dir'):socket.getaddrinfo(host,443)
     ports=[n for n in (443,8443,88) if free(n)]
     check(ports,'No available Telegram HTTPS port (443, 8443, 88). Existing listeners left intact.')
     port=int(input('Available HTTPS ports '+str(ports)+' [default '+str(ports[0])+']: ') or ports[0])
@@ -47,12 +47,13 @@ def configuration(db):
             if cert and key and os.path.isabs(cert) and os.path.isabs(key):pairs.append((cert,key))
     cert,key=next(((c,k) for c,k in pairs if matches(host,c,k)),('',''))
     if cert:print('Matching TLS certificate:',cert)
-    custom=input('Fullchain PEM path [Enter: '+('use matching certificate' if cert else 'issue via Let’s Encrypt on port 80')+']: ').strip()
+    custom=input('Fullchain PEM path [Enter: '+('use matching certificate' if cert else ('existing certificate required offline' if globals().get('offline_dir') else 'issue via Let’s Encrypt on port 80'))+']: ').strip()
     if custom:
         cert=custom
         key=input('Private key PEM path: ').strip()
         check(os.path.isabs(cert) and os.path.isabs(key) and matches(host,cert,key),'Invalid certificate, domain or chain')
     if not cert:
+        check(not globals().get('offline_dir'),'Offline installation requires a valid fullchain and private key for the shop domain.')
         check(free(80),'Port 80 busy. Provide existing fullchain and key paths. No service stopped.')
         print('Certbot will request a certificate for',host,'using HTTP-01. DNS must point directly to this host.')
     return dict(host=host,port=port,cert=cert,key=key)
@@ -113,7 +114,8 @@ def deploy(conf):
     host,port=conf['host'],conf['port']
     os.chdir(ROOT)
     if not (C/'smile-db-ready').exists():
-        cmd('bash','packages.sh')
+        if not globals().get('offline_dir'):cmd('bash','packages.sh')
+        else:cmd('systemctl','enable','--now','mariadb','cron')
         import pwd
         try:account=pwd.getpwnam('smilebot')
         except KeyError:
@@ -121,6 +123,7 @@ def deploy(conf):
             account=pwd.getpwnam('smilebot')
         check(account.pw_dir==str(D) and account.pw_uid!=0 and account.pw_shell=='/usr/sbin/nologin','Unexpected smilebot account')
     if not conf['cert']:
+        check(not globals().get('offline_dir'),'Missing TLS certificate for offline store')
         cmd('certbot','certonly','--standalone','--preferred-challenges','http','--cert-name',host,'-d',host,'--keep-until-expiring')
         live=Path('/etc/letsencrypt/live')/host
         conf.update(cert=str(live/'fullchain.pem'),key=str(live/'privkey.pem'))
@@ -144,7 +147,7 @@ def main(install_patch=None):
     lock=open('/run/smile-deploy.lock','a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     os.environ.pop('OVERAL_CONFIG',None)
-    if not sys.stdin.isatty():
+    if not sys.stdin.isatty() and not globals().get('offline_dir'):
         tty=os.open('/dev/tty',os.O_RDWR)
         os.dup2(tty,0)
         os.close(tty)
@@ -174,7 +177,10 @@ def main(install_patch=None):
                 cmd('apt-get','install','-y','openssl','ca-certificates')
             conf=configuration(db)
             bundle=Path(work)/ARCHIVE
-            fetch(BASE+ARCHIVE,SHA,bundle)
+            if globals().get('offline_dir'):
+                bundle=offline_dir/ARCHIVE
+                check(hashlib.sha256(bundle.read_bytes()).hexdigest()==SHA,'Invalid store package')
+            else:fetch(BASE+ARCHIVE,SHA,bundle)
             with tempfile.TemporaryDirectory(dir='/opt') as stage:
                 with tarfile.open(bundle) as archive:
                     check(all(m.name.split('/')[0]=='sales' and (m.isfile() or m.isdir()) for m in archive),'Invalid store bundle')
@@ -188,6 +194,9 @@ def main(install_patch=None):
     deploy(conf)
     if install_patch:
         install_patch(initial=True)
+        if globals().get('offline_dir'):
+            print('Store installed offline. Run SmileFull.pyz --activate when Telegram is reachable.')
+            return
         cmd('php',ROOT/'manage.php','first')
         if input('Configure outbound Telegram proxy now? [y/N] ').strip().lower()=='y':
             import getpass
