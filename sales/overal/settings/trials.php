@@ -12,9 +12,9 @@ function sxTrialPlans($rows){
 const SX_TRIAL_SQL="SELECT p.*,s.title location FROM server_plans p JOIN server_info s ON s.id=p.server_id JOIN server_categories c ON c.id=p.catid WHERE p.active=1 AND s.active=1 AND s.state=1 AND c.active=1 AND p.price>0 AND p.smile_base<>'' ORDER BY p.id";
 const SX_TRIAL_DDL="CREATE TABLE IF NOT EXISTS sx_trials (uuid CHAR(36) PRIMARY KEY,uid BIGINT NOT NULL,proto VARCHAR(20) NOT NULL,plan INT NOT NULL,gb DECIMAL(9,3) NOT NULL,created BIGINT NOT NULL,expires BIGINT NOT NULL,url TEXT, INDEX history(uid,created)) ENGINE=InnoDB";
 const SX_GIFT_DDL="CREATE TABLE IF NOT EXISTS sx_gifts (batch CHAR(32),uid BIGINT,uuid CHAR(36) UNIQUE,rule TEXT NOT NULL,message TEXT NOT NULL,state VARCHAR(16) DEFAULT 'queued',url TEXT,expires BIGINT DEFAULT 0,PRIMARY KEY(batch,uid),INDEX(state)) ENGINE=InnoDB";
-function sxIssue($uid,$rule,$key,$expires){
+function sxIssue($uid,$rule,$key,$expires,$gift=false){
     $sid=$rule['sid'];$id=$rule['iid'];
-    $custom=['rates'=>$rule['rates']??[],'inbound_id'=>$id,'smile_base'=>$rule['base'],'limitip'=>1,'smile_ids'=>$rule['ids']??'','smile_protocols'=>$rule['type'],'flow'=>$rule['flow']??''];
+    $custom=['gift'=>$gift,'rates'=>$rule['rates']??[],'inbound_id'=>$id,'smile_base'=>$rule['base'],'limitip'=>1,'smile_ids'=>$rule['ids']??'','smile_protocols'=>$rule['type'],'flow'=>$rule['flow']??''];
     $res=smile_create($sid,$key,$id,$expires*1000,'trial'.substr(str_replace('-','',$key),0,20),$rule['gb'],0,array_keys(sxProtocols($rule['type'])),$custom);
     if(empty($res->success))throw new DomainException('صدور تأیید نشد. دوباره تلاش کنید.');
     return $GLOBALS['smile_created'][$sid][$key];
@@ -96,7 +96,7 @@ function sxGiftBatch($token){
             }else{$key=$r['uuid'];$expires=$r['expires'];}
             try{
                 if(!ov_q("SELECT userid FROM users WHERE userid=? AND COALESCE(step,'')<>'banned'",'s',$uid))throw new RuntimeException();
-                $url=sxIssue($uid,$rule,$key,$expires);
+                $url=sxIssue($uid,$rule,$key,$expires,true);
                 if(!$url)throw new RuntimeException();
             }catch(Throwable $e){ov_q("UPDATE sx_gifts SET state='failed' WHERE uuid=?",'s',$key);continue;}
             if(ov_q("UPDATE sx_gifts SET url=?,state='sending' WHERE uuid=? AND state='issuing'",'ss',$url,$key)!==1)continue;

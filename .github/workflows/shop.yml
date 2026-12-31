@@ -66,6 +66,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node sales/tests/viewport.cjs
+      - run: node sales/tests/wire.cjs
       - run: node sales/tests/expiry.cjs
       - run: |
           python3 -c "import sys; sys.path.insert(0,'sales'); import standalone as s; s.fetch(s.BASE+s.ARCHIVE,s.SHA,s.Path('/tmp/store.tar.gz'))"

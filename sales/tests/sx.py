@@ -4,7 +4,11 @@ from pathlib import Path
 class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         body=self.rfile.read(int(self.headers['content-length']))
-        if 'senddocument' in self.path.lower():Path('/tmp/wire-docs').open('ab').write(body)
+        if 'senddocument' in self.path.lower():
+            if b'wg-1-1.conf' in body and Path('/tmp/reject-second').exists():
+                self.send_response(429);self.end_headers()
+                self.wfile.write(b'{"ok":false,"error_code":429}');return
+            Path('/tmp/wire-docs').open('ab').write(body)
         if 'sendphoto' in self.path.lower():Path('/tmp/sx-caption').write_bytes(body)
         if 'sendmessage' in self.path.lower():
             Path('/tmp/reply').write_bytes(body)
@@ -275,6 +279,14 @@ for ident in (paid,free):
 db(f"UPDATE sx_trials t JOIN smile_sales s ON s.order_key=SHA2(t.uuid,256) SET t.url=s.url WHERE s.sub_id='{free}'; UPDATE sx_wire_docs SET due=IF(sub IN ('{paid}','{free}'),UNIX_TIMESTAMP(),0)")
 docs=Path('/tmp/wire-docs')
 docs.write_bytes(b'')
+db(f"UPDATE orders_list SET userid=12 WHERE id={oid}")
+assert not api('wireDoc','-F','sub='+paid,'-F','key=wgc-1-0')['sent']
+assert not docs.read_bytes()
+db(f"UPDATE orders_list SET userid=11 WHERE id={oid}")
+Path('/tmp/reject-second').touch()
+assert not api('wireDoc','-F','sub='+paid)['sent']
+assert docs.read_bytes().count(b'mock-key')==1
+Path('/tmp/reject-second').unlink()
 assert api('wireDoc','-F','sub='+paid)['sent']
 assert not api('wireDoc','-F','sub='+paid)['sent']
 assert not api('wireDoc','-F','sub='+paid,'-F','key=ovpn-1-tcp')['sent']

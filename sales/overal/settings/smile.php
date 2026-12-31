@@ -97,7 +97,7 @@ function smile_create($sid,$key,$primary,$expiry,$remark,$volume,$planId,$trial=
                 throw new RuntimeException('ایجاد عضویت کامل نشد. حساب را در Clients بررسی کنید. HTTP '.(int)$code);
         }
         if(empty($prior['ready']) && ov_q('UPDATE smile_sales SET ready=1 WHERE sid=? AND order_key=?','is',$sid,$hash)!==1)throw new RuntimeException('ثبت تحویل ناموفق بود.');
-        if(in_array('wg-c',$types,true) && ($planId || $trial!==null))sxWireQueue($sub);
+        if(empty($custom['gift']) && in_array('wg-c',$types,true) && ($planId || $trial!==null))sxWireQueue($sub);
         $GLOBALS['smile_created'][$sid][$key]=$url;
         $url=sxDisplaySub($url);
         $GLOBALS['smile_names'][$url]=implode(' + ',array_unique(array_map(fn($p)=>['wg-c'=>'WireGuard','openconnect'=>'Cisco','awg'=>'Amnezia','openvpn'=>'OpenVPN'][$p]??strtoupper($p),$types)));

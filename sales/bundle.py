@@ -4,6 +4,7 @@ from pathlib import Path
 src=Path(__file__).parent
 manifest={}
 shop49={
+    "overal/settings/trials.php": "06ff5a123acb17defcb95dc2c3e7d8223b0c844bcb203a06df16062737d79665",
     "gifts.php": "08ca8fbbf742b2c8b014c353afea4dbd211c07b0edbc187f194831623f262e0b",
     "overal/settings/smile.php": "c0c30825e21161b5a3555622b9699155c06cac7575ab5728c9289a7376e93aca",
     "overal/settings/miniapp.php": "074200200cada966748ae885c730f54b614c866851469e85aa59d970b770b49e",
