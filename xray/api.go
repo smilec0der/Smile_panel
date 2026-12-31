@@ -452,7 +452,7 @@ func (x *XrayAPI) GetTraffic(reset bool) ([]*Traffic, []*ClientTraffic, error) {
 // A dedicated namespace keeps per-link counters disjoint from legacy email totals.
 func collectTagged(name string, value int64, rows map[string]*ClientTraffic) {
     parts := strings.Split(name, ">>>")
-    if len(parts)!=4 || parts[0]!="smile" || (parts[3]!="uplink" && parts[3]!="downlink") || value<=0 { return }
+    if len(parts)!=4 || parts[0]!="smile" || (parts[3]!="uplink" && parts[3]!="downlink") || value<0 { return }
     tag, err := base64.RawURLEncoding.DecodeString(parts[1])
     if err!=nil { return }
     email, err := base64.RawURLEncoding.DecodeString(parts[2])

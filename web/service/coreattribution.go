@@ -1,6 +1,7 @@
 package service
 
 import (
+	"github.com/mhsanaei/3x-ui/v2/database"
 	"github.com/mhsanaei/3x-ui/v2/database/model"
 	"github.com/mhsanaei/3x-ui/v2/logger"
 	"github.com/mhsanaei/3x-ui/v2/xray"
@@ -32,12 +33,14 @@ func attributeCoreRecords(tx *gorm.DB, inboundTraffics []*xray.Traffic, records 
 		return
 	}
 
+	resolveTagged(tx,records)
+
 	// Only records that (a) came from the core, so their bytes really did enter
 	// through an Xray-terminated inbound, and (b) name no inbound yet. A collector
 	// that already knows its source is never second-guessed.
 	pending := map[string][]*xray.ClientTraffic{}
 	for _, record := range records {
-		if record == nil || !record.CoreCounted || record.InboundId != 0 {
+		if record == nil || !record.CoreCounted || record.InboundId != 0 || record.SourceTag!="" {
 			continue
 		}
 		if record.Up+record.Down <= 0 {
@@ -95,18 +98,9 @@ func attributeCoreRecords(tx *gorm.DB, inboundTraffics []*xray.Traffic, records 
 	}
 
 	for key, pendingRecords := range pending {
-        for _, record := range pendingRecords {
-            if record.SourceTag=="" {
-                record.InboundId=attributableInbound(candidates[key],active)
-                continue
-            }
-            for _, candidate := range candidates[key] {
-                if candidate.Tag==record.SourceTag {
-                    record.InboundId=candidate.Id
-                    break
-                }
-            }
-        }
+		id:=attributableInbound(candidates[key],active)
+		for _,record:=range pendingRecords {record.InboundId=id}
+
 	}
 }
 
@@ -142,4 +136,26 @@ func attributableInbound(candidates []coreCandidate, active map[string]bool) int
 		chosen = candidate.Id
 	}
 	return chosen
+}
+
+// ResolveTaggedCounters includes idle counters for relay deduplication.
+func ResolveTaggedCounters(records []*xray.ClientTraffic) {
+	resolveTagged(database.GetDB(),records)
+}
+
+func resolveTagged(db *gorm.DB, records []*xray.ClientTraffic) {
+	tags:=map[string]int{}
+	for _,row:=range records {
+		if row!=nil && row.CoreCounted && row.SourceTag!="" && row.InboundId==0 {tags[row.SourceTag]=0}
+	}
+	if len(tags)==0 || db==nil {return}
+	var links []coreCandidate
+	if err:=db.Model(&model.Inbound{}).Select("id, tag").Scan(&links).Error;err!=nil {
+		logger.Warning("Cannot resolve traffic source tags: ",err)
+		return
+	}
+	for _,link:=range links {tags[link.Tag]=link.Id}
+	for _,row:=range records {
+		if row!=nil && row.CoreCounted && row.SourceTag!="" && row.InboundId==0 {row.InboundId=tags[row.SourceTag]}
+	}
 }

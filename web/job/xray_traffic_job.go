@@ -65,13 +65,11 @@ func NewXrayTrafficJob(rs *service.RadiusService) *XrayTrafficJob {
 	return j
 }
 
-// appendUnrecorded appends each fallback record whose email has no record in `existing`
 // stampSourceInbound names the inbound each relay record's bytes came from, so
 // the traffic multiplier bills them at that inbound's rate rather than at
 // whichever inbound the account's single client_traffics row happens to name.
 // An account missing from the map (or ambiguous, which the map reports as 0) is
-// left at 0, which the billing reads as "unknown" and handles by taking the max
-// across the account's memberships.
+// left at 0 and billed once at face value.
 func stampSourceInbound(records []*xray.ClientTraffic, idByEmail map[string]int) []*xray.ClientTraffic {
 	if len(records) == 0 || len(idByEmail) == 0 {
 		return records
@@ -85,21 +83,20 @@ func stampSourceInbound(records []*xray.ClientTraffic, idByEmail map[string]int)
 	return records
 }
 
-// yet, and returns the extended slice. It is the de-duplication guard for the relay
-// protocols: see the call site in Run for why presence, not byte count, is the predicate.
+// Both sources can observe a relay. Drop only a duplicate of the same
+// account on the same listener, including zero-valued Xray counters.
 func appendUnrecorded(existing, fallback []*xray.ClientTraffic) []*xray.ClientTraffic {
-	recorded := make(map[string]bool, len(existing))
-	for _, t := range existing {
-		recorded[t.Email] = true
+	if len(fallback)==0 { return existing }
+	type link struct { email string; id int }
+	seen:=make(map[link]bool,len(existing))
+	for _, row:=range existing {
+		seen[link{row.Email,row.InboundId}]=true
 	}
-	for _, t := range fallback {
-		if recorded[t.Email] {
-			continue
-		}
-		// Mark as we go so two relays reporting the same account in one tick contribute
-		// once, not twice.
-		recorded[t.Email] = true
-		existing = append(existing, t)
+	for _, row:=range fallback {
+		key:=link{row.Email,row.InboundId}
+		if seen[key] || seen[link{row.Email,0}] {continue}
+		seen[key]=true
+		existing=append(existing,row)
 	}
 	return existing
 }
@@ -223,27 +220,19 @@ func (j *XrayTrafficJob) Run() {
 	// de-duplication has to be explicit and it belongs here, at the point where the two
 	// sources meet.
 	//
-	// The predicate is "does this account already have a record this tick", NOT "did it
-	// move bytes this tick". The two sources flush on different boundaries: Xray can
-	// report zero for an account whose bytes the relay has already tallied, and report
-	// those same bytes a tick or two later. Gating on a positive byte count therefore
-	// admits the relay copy now and the Xray copy afterwards, billing the transfer twice
-	// (measured: 1.67x on a 100MiB SSH pull). Presence alone is stable, and it is what
-	// the old first-record-wins behaviour effectively tested.
-	//
-	// The relay counters remain a real fallback for an account Xray does not track at all
-	// (no socks user, so no record in any tick), which is what those tallies exist for.
-	//
-	// Both relays now name their own inbound: telemt scrapes per inbound and the SSH
-	// gateway counts per listener, so each record arrives already stamped. The stamp
-	// below is the fallback for a record that still carries none, and it skips any
-	// that does (see stampSourceInbound). SingleInboundIdByEmail returns 0 when two
-	// inbounds of the protocol serve the account, which falls back to the max
-	// multiplier across memberships and contributes nothing to the breakdown.
-	clientTraffics = appendUnrecorded(clientTraffics, stampSourceInbound(
-		j.mtprotoService.CollectTraffic(), j.inboundService.SingleInboundIdByEmail("mtproto")))
-	clientTraffics = appendUnrecorded(clientTraffics, stampSourceInbound(
-		j.sshService.CollectTraffic(), j.inboundService.SingleInboundIdByEmail("ssh")))
+	// Resolve tagged Xray counters before matching fallback rows. The counters
+	// flush at different times, so presence rather than byte count is decisive.
+	relay:=append(stampSourceInbound(j.mtprotoService.CollectTraffic(), j.inboundService.SingleInboundIdByEmail("mtproto")),
+		stampSourceInbound(j.sshService.CollectTraffic(), j.inboundService.SingleInboundIdByEmail("ssh"))...)
+	if len(relay)>0 {
+		service.ResolveTaggedCounters(clientTraffics)
+		clientTraffics=appendUnrecorded(clientTraffics,relay)
+	}
+	activeRows:=clientTraffics[:0]
+	for _, row:=range clientTraffics {
+		if row.SourceTag=="" || row.Up>0 || row.Down>0 {activeRows=append(activeRows,row)}
+	}
+	clientTraffics=activeRows
 
 	// Level-triggered enforcement: disconnect any STILL-connected client that is no
 	// longer allowed (quota/expiry hit, or disabled in settings). The edge-triggered

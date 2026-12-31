@@ -31,8 +31,14 @@ jobs:
           python3 -m py_compile smile-upgrade.py
           git submodule status
           df -h .
+      - name: Verify simultaneous links on the pinned core
+        run: |
+          bash build/core/build.sh amd64
+          go test ./web/job ./web/service ./xray -run 'TestSmile|TestBilling|TestCoreTraffic|TestFoldClientTraffic|TestAddClientTraffic' -count=1
+          go test -c -o /tmp/check-meter ./web/service
+          sudo env GITHUB_ACTIONS=true SMILE_LIVE_METER=1 XRAY="$PWD/corebundle/core/amd64/xray" unshare --net python3 sales/tests/meter.py
       - name: Build panel and embedded daemons
-        run: bash build.sh
+        run: bash build.sh --skip-core
       - name: Verify subscriptions and WireGuard limits
         run: |
           go test ./util/crypto -run TestSmile -count=1

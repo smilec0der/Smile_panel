@@ -195,9 +195,7 @@ func loadMultiplierInbounds(tx *gorm.DB, idSets ...[]int) (map[int]*model.Inboun
 // attributed to in the per-inbound breakdown. 0 means the caller could not tell,
 // and falls back to protocol, which names where the session was served but only
 // resolves when one inbound of that protocol serves the account. If that is
-// ambiguous too, the multiplier takes the max across the account's memberships
-// (over-billing rather than under-billing) and the breakdown takes NOTHING, because
-// a guess there would put another inbound's bytes on this one's row.
+// ambiguous too, the delta is billed once at 1x without a guessed membership.
 func foldClientTraffic(email, protocol string, inboundId int, up, down int64) {
 	if email == "" || (up <= 0 && down <= 0) {
 		return
@@ -227,7 +225,7 @@ func foldClientTraffic(email, protocol string, inboundId int, up, down int64) {
 		}
 		billedUp, billedDown := up, down
 		billingId := sourceInboundId
-		if billingId == 0 {
+		if billingId == 0 && protocol == "" {
 			billingId = ct.InboundId
 		}
 		if billingId != 0 {
