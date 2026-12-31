@@ -18,7 +18,7 @@ jobs:
           gofmt -w web/service/{coreattribution,smile_meter_test}.go xray/{api,client_traffic}.go web/job/{xray_traffic_job,smile_relay_test}.go
           git diff > /tmp/format.patch
           go test -count=1 ./web/service ./web/job ./xray -run 'TestSmile|TestBilling|TestCoreTraffic|TestMultipli|TestFoldClient|TestMembershipUsage|TestCollectAndReset|TestAddClientTraffic'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: gofmt
           path: /tmp/format.patch
