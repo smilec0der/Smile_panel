@@ -21,9 +21,26 @@ function sxRates($post,$suffix='',$idx=null){
 }
 function sxRateForm($rates=[],$suffix=''){
     foreach(['speedLimitDown'=>'دانلود','speedLimitUp'=>'آپلود'] as $name=>$label){
-        echo '<label>سرعت '.$label.' (KB/s)<input type="number" dir="ltr" min="0" max="10000000" step="1" name="'.h($name.$suffix).'" value="'.h($rates[$name]??'').'" placeholder="از اینباند"></label>';
+        echo '<label>سرعت '.$label.' (KB/s)<input data-sx-rate type="number" dir="ltr" min="0" max="10000000" step="1" name="'.h($name.$suffix).'" value="'.h($rates[$name]??'').'" placeholder="از اینباند"><small dir="ltr" class="muted" data-sx-result></small></label>';
     }
-    echo '<small class="full muted">خالی برای استفاده از تنظیم اینباند، صفر برای نامحدود. هر ۱۰۲۴ کیلوبایت بر ثانیه برابر ۱ مگابایت بر ثانیه است.</small>';
+    echo '<small class="full muted">خالی برای استفاده از تنظیم اینباند، صفر برای نامحدود. ۵۰۰۰ کیلوبایت بر ثانیه تقریباً ۴۱ مگابیت بر ثانیه است. سرعت لحظه‌ای شروع اتصال ممکن است بیشتر باشد.</small>';
+    static $printed=false;
+    if(!$printed){
+        $printed=true;
+        ?>
+        <script>
+        (()=>{
+          const refresh=()=>document.querySelectorAll('input[data-sx-rate]').forEach(el=>{
+            const out=el.parentElement.querySelector('[data-sx-result]');
+            out.textContent=el.valueAsNumber>0?' ≈ '+(el.valueAsNumber*0.008192).toFixed(2)+' Mbps':'';
+          });
+          window.addEventListener('load',refresh);
+          document.addEventListener('input',e=>{if(e.target.matches('[data-sx-rate]'))refresh()});
+          document.addEventListener('click',()=>requestAnimationFrame(refresh));
+        })();
+        </script>
+        <?php
+    }
 }
 function sxCleanupPolicy($cfg,$kind){
     $defaults=['enabled'=>true,'time'=>$kind==='trial'?0:7,'timeUnit'=>'days','traffic'=>$kind==='trial'?0:7,'trafficUnit'=>'days'];

@@ -80,6 +80,7 @@ run('php',str(Path(__file__).resolve().with_name('report.php')))
 run('php',str(Path(__file__).resolve().with_name('low.php')))
 run('php',str(Path(__file__).resolve().with_name('lifecycle.php')))
 run('php',str(Path(__file__).resolve().with_name('operations.php')))
+run('php',str(Path(__file__).resolve().with_name('recovery.php')))
 assert 'سهمیه' in api('trial','-F','proto=wg-c')['error']
 assert len(api('trials')['trialLinks'])==1
 assert any(o.get('grant') and o['on'] and o['sub'] and o['left']>0 for o in api('home')['orders'])
@@ -87,8 +88,14 @@ token=db("SELECT sub_id FROM smile_sales WHERE ready=1 AND plan_id>0 ORDER BY su
 mock=Path('mock')
 mock.mkdir(mode=0o755)
 mock.chmod(0o755)
-(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^panel/smile/v1/manage/inbounds/(list|addClient|updateClient/[^/]+|1/resetClientTraffic/[^/]+|1/delClientByEmail/[^/]+)$ gateway.php [END]\n')
+(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^panel/smile/v1/manage/inbounds/(list|update/1|addClient|updateClient/[^/]+|1/resetClientTraffic/[^/]+|1/delClientByEmail/[^/]+)$ gateway.php [END]\n')
 (mock/'gateway.php').write_text('''<?php
+$weight='/tmp/weight.json';
+if(str_ends_with($_SERVER['REQUEST_URI'],'/update/1')){
+ if(count($_POST)!==3)exit;
+ file_put_contents($weight,json_encode(['trafficMultiplierEnable'=>$_POST['trafficMultiplierEnable']==='true','trafficMultiplier'=>(float)$_POST['trafficMultiplier'],'trafficMultiplierAfter'=>(int)$_POST['trafficMultiplierAfter']]));
+}
+$rate=is_file($weight)?json_decode(file_get_contents($weight),true):['trafficMultiplierEnable'=>false,'trafficMultiplierAfter'=>0,'trafficMultiplier'=>1];
 $path='/tmp/sx-clients.json';
 $all=is_file($path)?json_decode(file_get_contents($path),true):[];
 if($_SERVER['REQUEST_METHOD']==='POST'){
@@ -108,7 +115,7 @@ if($all && is_file('/tmp/sx-near')){
  $all[0]['expiryTime']=(time()+3600)*1000;
  $stats[]=['email'=>$all[0]['email'],'enable'=>true,'up'=>0,'down'=>ceil(.90*$all[0]['totalGB'])];
 }
-echo json_encode(['success'=>true,'obj'=>[['id'=>1,'enable'=>true,'protocol'=>'wg-c','settings'=>['clients'=>$all],'clientStats'=>$stats]]]);
+echo json_encode(['success'=>true,'obj'=>[$rate+['port'=>1234,'id'=>1,'enable'=>true,'protocol'=>'wg-c','settings'=>['clients'=>$all],'clientStats'=>$stats]]]);
 ''')
 for path in [mock/'.htaccess',mock/'gateway.php']:path.chmod(0o644)
 db("SET sql_mode='';INSERT INTO server_config (id,panel_url,username,password,type) VALUES(91,'https://shop.example.org:88/overal-bot/mock/','smile-token',REPEAT('b',64),'x-ui');INSERT INTO pays(hash_id,user_id,type,price,state,request_date,plan_id) SELECT 'service1',11,'BUY_SUB',50000,'pending',UNIX_TIMESTAMP(),id FROM server_plans WHERE server_id=91 LIMIT 1")
@@ -211,6 +218,12 @@ html=run('curl','-fsS','-b',opsJar,opsUrl)
 csrf=re.search('name="csrf" value="([^"]+)"',html)[1]
 def submit(params):
     run('curl','-fsS','-b',opsJar,'-F','csrf='+csrf,*[val for key,item in params.items() for val in ['-F',key+'='+str(item)]],opsUrl)
+opsUrl=opsUrl.replace('automation.php','weights.php')
+weightHtml=run('curl','-fsS','-b',opsJar,opsUrl)
+version=re.search('name="version" value="([^"]+)"',weightHtml)[1]
+submit(dict(action='weight',sid=91,iid=1,version=version,rate=2,after=0))
+assert json.loads(Path('/tmp/weight.json').read_text())==dict(trafficMultiplierEnable=True,trafficMultiplier=2,trafficMultiplierAfter=0)
+opsUrl=opsUrl.replace('weights.php','automation.php')
 submit({'action':'cleanup','order[enabled]':1,**{kind+'['+k+']':v for kind in ['trial','order','gift'] for k,v in dict(time=3,timeUnit='hours',traffic=2,trafficUnit='days').items()}})
 policy=json.loads(db("SELECT value FROM setting WHERE type='sx_cleanup'"))
 assert not policy['trial']['enabled'] and policy['order']['time']==3 and policy['gift']['traffic']==2

@@ -122,7 +122,7 @@ const PANEL_NAV = [
     ['', 'عمومی', ['index.php' => ['داشبورد', 'home'], 'users.php' => ['کاربران', 'users'], 'user.php' => ['جزئیات کاربر', 'search'], 'orders.php' => ['سفارش‌ها', 'orders'],
         'servers.php' => ['سرورها', 'server'], 'agents.php' => ['نمایندگی‌ها', 'shield'], 'invoices.php' => ['فاکتور همکاران', 'card'], 'tickets.php' => ['تیکت‌ها', 'ticket'], 'reports.php' => ['گزارش‌ها', 'chart'],
         'stats.php' => ['آمار حرفه‌ای', 'pie'], 'finance.php' => ['بخش مالی', 'wallet'], 'admins.php' => ['ادمین‌ها', 'crown']]],
-    ['shop', 'فروشگاه', ['category.php' => ['دسته‌بندی‌ها', 'cat'], 'trials.php'=>['تست رایگان','gift'], 'automation.php'=>['ساخت انبوه و حذف خودکار','gear'], 'subscription.php'=>['لینک سابسکریپشن','gear'], 'plans.php' => ['پلن‌ها', 'plan'], 'rahgozar.php' => ['پلن رهگذر', 'route'],
+    ['shop', 'فروشگاه', ['category.php' => ['دسته‌بندی‌ها', 'cat'], 'trials.php'=>['تست رایگان','gift'], 'weights.php'=>['ضریب مصرف اینباند','gear'], 'automation.php'=>['ساخت انبوه و حذف خودکار','gear'], 'subscription.php'=>['لینک سابسکریپشن','gear'], 'plans.php' => ['پلن‌ها', 'plan'], 'rahgozar.php' => ['پلن رهگذر', 'route'],
         'volume.php' => ['حجم و زمان اضافه', 'volume'], 'pays.php' => ['پرداخت‌ها', 'pay'], 'gateways.php' => ['درگاه‌های پرداخت', 'card'], 'aireceipt.php' => ['تأیید هوشمند رسید', 'shield'],
         'discount.php' => ['کد تخفیف', 'tag'], 'offers.php' => ['تخفیف ویژه و شگفت‌انگیز', 'bolt'], 'gift.php' => ['هدیه', 'gift'], 'ready.php' => ['کانفیگ آماده', 'box'], 'software.php' => ['نرم‌افزارها', 'app']]],
     ['bot', 'ربات', ['broadcast.php' => ['پیام همگانی', 'megaphone'], 'botsettings.php' => ['تنظیمات ربات', 'sliders'], 'flags.php' => ['وضعیت دکمه‌ها', 'sliders'],

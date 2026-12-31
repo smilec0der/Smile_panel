@@ -51,25 +51,58 @@ function xui_is_offline($sid)
     $s = xui_state($sid);
     return ($s['offline_until'] ?? 0) > time();
 }
+function xui_transition($sid,$fn){
+    $lock=fopen(xui_state_file($sid).'.lock','c');
+    if(!$lock)return;
+    try{if(flock($lock,LOCK_EX))$fn();}finally{fclose($lock);}
+}
+function xui_notify($title,$sid,$suffix){
+    global $admin,$botToken;
+    if(empty($admin))return false;
+    $srv=xui_server($sid);
+    $name=htmlspecialchars((string)($srv['panel_url']??''),ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+    $params=['chat_id'=>$admin,'parse_mode'=>'HTML','text'=>"$title\n━━━━━━━━━━━━━━\nپنل <code>$name</code> $suffix"];
+    if(function_exists('overal_bot_call'))return !empty(overal_bot_call('sendMessage',$params)->ok);
+    if(function_exists('tg')&&!empty($botToken))return !empty(tg($botToken,'sendMessage',$params)['ok']);
+    return false;
+}
 function xui_mark_offline($sid, $why)
 {
-    global $admin, $botToken;
-    $s = xui_state($sid);
-    $s['offline_until'] = time() + XUI_OFFLINE_SECONDS;
-    unset($s['cookie'], $s['csrf']);
-    // tell the bot admin, at most once every 30 minutes per server
-    if (($s['alerted'] ?? 0) < time() - 1800 && !empty($admin) && function_exists('overal_bot_call')) {
-        $s['alerted'] = time();
-        $srv = xui_server($sid);
-        overal_bot_call('sendMessage', ['chat_id' => $admin, 'parse_mode' => 'HTML', 'text' =>
-            "⚠️ <b>سرور در دسترس نیست</b>\n━━━━━━━━━━━━━━\nپنل <code>" . htmlspecialchars((string)($srv['panel_url'] ?? '')) . "</code> جواب نمی‌دهد ({$why}).\n\nتا وقتی دوباره در دسترس شود، دکمه‌های مربوط به این سرور فوراً پیام «سرور موقتاً در دسترس نیست» می‌دهند و ربات کند نمی‌شود."]);
-    }
-    xui_state_save($sid, $s);
+    xui_transition($sid,function()use($sid,$why){
+        $s=xui_state($sid);
+        $s['offline_until']=time()+XUI_OFFLINE_SECONDS;
+        unset($s['cookie'],$s['csrf']);
+        $s['since']??=time();
+        if(($s['alerted']??0)<time()-1800 && xui_notify('⚠️ <b>سرور در دسترس نیست</b>',$sid,
+            'پاسخ نمی‌دهد ('.htmlspecialchars($why).'). اتصال به‌صورت خودکار بررسی می‌شود.'))$s['alerted']=time();
+        xui_state_save($sid,$s);
+    });
 }
 function xui_mark_online($sid)
 {
-    $s = xui_state($sid);
-    if (!empty($s['offline_until'])) { unset($s['offline_until']); xui_state_save($sid, $s); }
+    if(empty(xui_state($sid)['offline_until']))return;
+    xui_transition($sid,function()use($sid){
+        $s=xui_state($sid);
+        if(empty($s['offline_until']))return;
+        $since=$s['since']??$s['alerted']??time();
+        if(!empty($s['alerted'])&&!xui_notify('✅ <b>اتصال سرور برقرار شد</b>',$sid,
+            'دوباره در دسترس است. مدت قطعی حدود '.max(1,ceil((time()-$since)/60)).' دقیقه بود.')){
+            $s['offline_until']=1;
+        }else unset($s['offline_until'],$s['alerted'],$s['since']);
+        xui_state_save($sid,$s);
+    });
+}
+function sxProbeRecoveries(){
+    $start=time();
+    foreach(glob(dirname(xui_state_file(0)).'/*.json')?:[] as $file){
+        $sid=(int)basename($file,'.json');
+        $until=xui_state($sid)['offline_until']??0;
+        if(!$until||$until>time()||!$sid)continue;
+        if((xui_server($sid)['username']??'')==='smile-token'){
+            xui_call($sid,'GET','/panel/api/inbounds/list');
+        }
+        if(time()-$start>25)break;
+    }
 }
 
 /** One HTTP request to the panel. Returns [httpCode, body, setCookies, curlErrno]. */
@@ -118,6 +151,7 @@ function xui_cookie_str(array $c) { $o = []; foreach ($c as $k => $v) $o[] = "$k
 function xui_session($sid, $force = false)
 {
     static $mem = [];
+    if (xui_is_offline($sid)) return ['ok'=>false,'msg'=>'offline','offline'=>true];
     if (!$force && isset($mem[$sid])) return $mem[$sid];
     $srv = xui_server($sid);
     if (!$srv) return ['ok' => false, 'msg' => 'server not found'];
@@ -183,6 +217,7 @@ function xui_call($sid, $method, $path, $body = null, $json = false)
             || ($code === 404 && $trimResp === '')
             || ($code === 200 && $isHtml);
         if ($relogin && $try === 0) { $st = xui_state($sid); unset($st['cookie'], $st['csrf']); xui_state_save($sid, $st); continue; }
+        if($code===200 && !empty(xui_state($sid)['offline_until']) && (json_decode($resp,true)['success']??false)===true)xui_mark_online($sid);
         return [$code, $resp];
     }
     return [0, json_encode(['success' => false, 'msg' => 'login failed', 'obj' => null])];

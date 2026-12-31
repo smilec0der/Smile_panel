@@ -13,3 +13,4 @@ foreach(['ov_tools','xui_compat','smile','trials'] as $name)require_once "$root/
 if(ov_setting('sx_gifts_enabled','')||!empty(ov_json_setting('sx_trials')['direct']))sxGiftBatch($botToken);
 
 sxJobTick();
+sxProbeRecoveries();
