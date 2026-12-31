@@ -117,6 +117,12 @@ if (isset($_GET['api'])) {
     if(!$preview && in_array($act,['sxCard','sxReceipt'],true))sxCard($uid,$act,$out);
     $now = time();
 
+    if($act==='wireDoc'&&!$preview){
+        try{
+            $sent=sxWireSend($botToken,(string)($_POST['sub']??''),$uid,(string)($_POST['key']??''));
+            $out(['sent'=>$sent]);
+        }catch(Throwable $e){$out(['sent'=>false]);}
+    }
     if($act==='trials')$out(['trials'=>sxTrials($uid),'trialLinks'=>sxTrialLinks($uid)]);
     if($act==='trial' && !$preview){
         try{$out(['url'=>sxClaim($uid,(string)($_POST['proto']??''))]);}
@@ -1439,6 +1445,7 @@ async function sxLoadDetails(box){
   const period=seconds>=86400?fa(Math.ceil(seconds/86400))+' روز':seconds>=3600?fa(Math.ceil(seconds/3600))+' ساعت':fa(Math.max(0,Math.ceil(seconds/60)))+' دقیقه';
   const stats=[['حجم باقی‌مانده',data.remaining],['حجم کل',data.total],['دانلود',data.usage[1]],['آپلود',data.usage[2]],['مصرف کل',data.usage[0]],['اعتبار',end==null?'':end===0?'نامحدود':end<0?period+' از اولین اتصال':seconds<=0?'پایان یافته':period]];
   box.innerHTML='<div class="sx-usage">'+stats.filter(x=>x[1]).map(x=>'<div><small>'+x[0]+'</small><b><bdi>'+esc(x[1])+'</bdi></b></div>').join('')+'</div>';
+  let wireStarted=false;
   for(const g of data.groups){
    const title=document.createElement('h3');
    title.textContent=g.name;box.append(title);
@@ -1452,7 +1459,31 @@ async function sxLoadDetails(box){
     if(f.url){
      const u=new URL(f.url);
      if(u.protocol!=='https:'||!u.pathname.endsWith('/'+id+'/configs/'+u.pathname.split('/').pop()))continue;
-     button('دانلود فایل',()=>openUrl(f.url)).classList.add('pri');
+     const wg=u.pathname.match(/\/configs\/(wgc-([0-9]+)-([0-9]+))$/);
+     if(wg){
+      if(!wireStarted){
+       wireStarted=true;
+       api('wireDoc',{sub:id}).then(r=>{if(r.sent)toast('فایل وایرگارد به چت ربات ارسال شد');}).catch(()=>{});
+      }
+      const toChat=async()=>{
+       if(bar.dataset.sending)return;
+       bar.dataset.sending='1';
+       try{
+        const r=await api('wireDoc',{sub:id,key:wg[1]});
+        toast(r.sent?'فایل در چت ربات آماده است':'ارسال انجام نشد، چند لحظه بعد دوباره تلاش کن');
+       }catch(e){fail(e);}finally{delete bar.dataset.sending;}
+      };
+      button('دانلود در تلگرام',()=>{
+       try{
+        if(tg&&tg.downloadFile&&tg.isVersionAtLeast('8.0')){
+         tg.downloadFile({url:u.href,file_name:'wg-'+wg[2]+'-'+wg[3]+'.conf'});
+         return;
+        }
+       }catch(e){}
+       toChat();
+      }).classList.add('pri');
+      button('ارسال به چت',toChat);
+     }else button('دانلود فایل',()=>openUrl(f.url)).classList.add('pri');
     }else{
      const input=document.createElement(!f.secret&&f.value.length>48?'textarea':'input');
      input.readOnly=true;input.value=f.value;input.setAttribute('aria-label',f.label);

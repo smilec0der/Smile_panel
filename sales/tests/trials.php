@@ -1,5 +1,7 @@
 <?php
 define('OVERAL_TENANT_ID',1);
+function overal_conf($k){return ['db_host'=>'localhost','db_user'=>'root','db_pass'=>''][$k];}
+function tenant_db_name($id){return 'smile4_t_1';}
 require 'settings/ov_tools.php';
 require 'settings/trials.php';
 require 'settings/smile.php';

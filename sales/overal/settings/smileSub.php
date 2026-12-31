@@ -26,36 +26,7 @@ $config=$m[3]??'';
 $stats=($_GET['stats']??'')==='1';
 $details=!$stats&&!$config&&($_GET['details']??'')==='1';
 $query=$stats?'?stats=1':(($details||($_GET['html']??'')==='1')?'?html=1':'');
-function sxOriginOK($url,$id,$public){
-    return str_starts_with($url,'https://') && str_ends_with($url,'/'.$id) &&
-        filter_var($url,FILTER_VALIDATE_URL) && !preg_match('/[@?#\s]/',$url) &&
-        !(strcasecmp(parse_url($url,PHP_URL_HOST),parse_url($public,PHP_URL_HOST))===0 &&
-          (parse_url($url,PHP_URL_PORT)?:443)===(parse_url($public,PHP_URL_PORT)?:443) &&
-          preg_match('~/(?:s|t/[0-9]+/s)/[a-f0-9]{32}$~D',parse_url($url,PHP_URL_PATH)));
-}
-// Only an administrator-configured source for this same trial server and
-// inbound may be used. Never accept a destination from the HTTP request.
-function sxTrialSources($db,$sale,$id){
-    if((int)$sale['plan_id']!==0)return [];
-    $q=$db->prepare("SELECT t.proto,s.value FROM sx_trials t JOIN setting s ON s.type='sx_trials'
-        WHERE t.url=? AND SHA2(t.uuid,256)=? LIMIT 1");
-    $q->bind_param('ss',$sale['url'],$sale['order_key']);
-    $q->execute();
-    $t=$q->get_result()->fetch_assoc();
-    if(!$t)return [];
-    $rule=json_decode($t['value'],true)['rules'][$t['proto']]??null;
-    if(!$rule||(int)$rule['sid']!==(int)$sale['sid'])return [];
-    $sources=[rtrim($rule['base'],'/').'/'.$id];
-    $q=$db->prepare("SELECT DISTINCT TRIM(TRAILING '/' FROM smile_base) AS base FROM server_plans
-        WHERE server_id=? AND active=1 AND price>0 AND smile_base LIKE 'https://%'
-        AND (inbound_id=? OR FIND_IN_SET(?,smile_ids)) LIMIT 2");
-    $iid=(int)$rule['iid'];
-    $q->bind_param('iii',$sale['sid'],$iid,$iid);
-    $q->execute();
-    $bases=$q->get_result()->fetch_all(MYSQLI_ASSOC);
-    if(count($bases)===1)$sources[]=$bases[0]['base'].'/'.$id;
-    return $sources;
-}
+require_once __DIR__.'/smileWire.php';
 function sxRequest($dest,$config,$query,$details){
 $ch=curl_init($dest.$config.$query);
 $headers=[];$body='';
@@ -136,7 +107,10 @@ foreach(['subscription-userinfo','profile-title','profile-update-interval','supp
 header('profile-web-page-url: '.$public);
 if($config){
     header('Content-Type: application/octet-stream');
-    header('Content-Disposition: '.($headers['content-disposition']??'attachment'));
+    if(preg_match('~^/configs/wgc-([0-9]+)-([0-9]+)$~D',$config,$wg)){
+        header('Access-Control-Allow-Origin: https://web.telegram.org');
+        header('Content-Disposition: attachment; filename="wg-'.$wg[1].'-'.$wg[2].'.conf"');
+    }else header('Content-Disposition: '.($headers['content-disposition']??'attachment'));
 }elseif($stats){
     header('Access-Control-Allow-Origin: null');
     header('Content-Type: application/json');

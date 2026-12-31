@@ -14,3 +14,4 @@ if(ov_setting('sx_gifts_enabled','')||!empty(ov_json_setting('sx_trials')['direc
 
 sxJobTick();
 sxProbeRecoveries();
+sxWireTick($botToken);

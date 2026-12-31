@@ -4,6 +4,7 @@ from pathlib import Path
 class Mock(BaseHTTPRequestHandler):
     def do_POST(self):
         body=self.rfile.read(int(self.headers['content-length']))
+        if 'senddocument' in self.path.lower():Path('/tmp/wire-docs').open('ab').write(body)
         if 'sendphoto' in self.path.lower():Path('/tmp/sx-caption').write_bytes(body)
         if 'sendmessage' in self.path.lower():
             Path('/tmp/reply').write_bytes(body)
@@ -260,6 +261,30 @@ hosted='https://shop.example.org:88/s/'
 assert run('curl','-fsS','https://shop.example.org:88/overal-bot/t/1/s/'+token)=='mock-sub'
 assert api('trials')['trialLinks'][0]['url'].startswith(hosted)
 assert run('curl','-fsS',hosted+token)=='mock-sub'
+# Simulate real Telegram multipart delivery on the TLS fixture, including two devices.
+paid=db('SELECT sub_id FROM smile_sales s JOIN orders_list o ON s.order_key=SHA2(o.uuid,256) WHERE o.userid=11')
+free=db('SELECT sub_id FROM smile_sales s JOIN sx_trials t ON s.order_key=SHA2(t.uuid,256) WHERE t.uid=11 AND t.expires>UNIX_TIMESTAMP() LIMIT 1')
+assert len(paid)==len(free)==32
+assert db(f"SELECT COUNT(*) FROM sx_wire_docs WHERE sub IN ('{paid}','{free}')")=='2'
+(mock/'.htaccess').write_text('RewriteEngine On\nRewriteRule ^[a-f0-9]{32}/configs/wgc-1-[01]$ demo.conf [END]\nForceType text/html\n')
+(mock/'demo.conf').write_text('[Interface]\nPrivateKey = mock-key\n[Peer]\n')
+(mock/'demo.conf').chmod(0o644)
+for ident in (paid,free):
+    (mock/ident).write_text('<main><article>'+''.join(f'<a class="file" href="/sub/{ident}/configs/wgc-1-{j}"></a>' for j in [0,1])+'</article></main>')
+    (mock/ident).chmod(0o644)
+db(f"UPDATE sx_trials t JOIN smile_sales s ON s.order_key=SHA2(t.uuid,256) SET t.url=s.url WHERE s.sub_id='{free}'; UPDATE sx_wire_docs SET due=IF(sub IN ('{paid}','{free}'),UNIX_TIMESTAMP(),0)")
+docs=Path('/tmp/wire-docs')
+docs.write_bytes(b'')
+assert api('wireDoc','-F','sub='+paid)['sent']
+assert not api('wireDoc','-F','sub='+paid)['sent']
+assert not api('wireDoc','-F','sub='+paid,'-F','key=ovpn-1-tcp')['sent']
+assert docs.read_bytes().count(b'mock-key')==2
+run('runuser','-u','smilebot','--','php','/opt/smile-shop/gifts.php')
+assert docs.read_bytes().count(b'mock-key')==4
+assert docs.read_bytes().count(b'filename="wg-1-0.conf"')==2
+headers=run('curl','-fsS','-D','-',hosted+paid+'/configs/wgc-1-0')
+assert 'https://web.telegram.org' in headers and 'filename="wg-1-0.conf"' in headers
+print('WireGuard paid and trial delivery OK')
 # Serve actual HTML from the tested binary over the fixture HTTPS origin.
 render=Path('/tmp/rendered.html')
 if render.exists():
