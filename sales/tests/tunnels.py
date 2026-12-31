@@ -168,6 +168,18 @@ def measure(limited):
     try:
         time.sleep(2)
         assert proc.poll() is None
+        if fixture['policy']['users'][0]['downBps']==5120000:
+            from concurrent.futures import ThreadPoolExecutor
+            def stream(_):
+                for i in range(3):
+                    assert run('curl','-fsS','--noproxy','*','--max-time','25',f'http://{target}:{srv.server_port}/',client=True)==payload
+            start=time.monotonic()
+            with ThreadPoolExecutor(max_workers=5) as pool:list(pool.map(stream,range(5)))
+            elapsed=time.monotonic()-start
+            print('RESULT',proto,'5 downloads 60 MiB elapsed',elapsed,'KiB/s',61440/elapsed,flush=True)
+            if limited:assert 10.7<elapsed<15,elapsed
+            else:assert elapsed<9,elapsed
+            return [],[]
         times=[]
         for up in (False,True):
             start=time.monotonic()

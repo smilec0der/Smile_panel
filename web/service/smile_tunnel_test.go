@@ -16,6 +16,9 @@ func TestSmileTunnelRates(t *testing.T) {
 		name := string(proto)
 		client := addressedClient(name, 0)
 		client["speedLimitDown"] = 512
+		if os.Getenv("SMILE_RATE_5000") == "1" {
+			client["speedLimitDown"] = 5000
+		}
 		client["speedLimitUp"] = 768
 		subnet := []int{7, 2, 0}[i]
 		in := seedAddressedInbound(t, proto, 29901+i, map[string]any{
@@ -42,7 +45,11 @@ func TestSmileTunnelRates(t *testing.T) {
 		t.Fatalf("policy: %s", raw)
 	}
 	for _, u := range doc.Users {
-		if u.DownBps != 524288 || u.UpBps != 786432 || len(u.IPs) != 1 {
+		want := int64(524288)
+		if os.Getenv("SMILE_RATE_5000") == "1" {
+			want = 5000 * 1024
+		}
+		if u.DownBps != want || u.UpBps != 786432 || len(u.IPs) != 1 {
 			t.Fatalf("rate: %+v", u)
 		}
 	}

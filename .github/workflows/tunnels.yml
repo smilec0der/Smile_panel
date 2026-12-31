@@ -21,7 +21,8 @@ jobs:
           ls -l /dev/ppp /dev/net/tun || true
           gofmt -w web/service/smile_tunnel_test.go
           SMILE_TUNNEL_FIXTURE="$RUNNER_TEMP" go test ./web/service -run '^TestSmileTunnelRates$' -v -count=1
-          cat "$RUNNER_TEMP/fixture.json"
+          cp "$RUNNER_TEMP/fixture.json" "$RUNNER_TEMP/normal.json"
+          SMILE_RATE_5000=1 SMILE_TUNNEL_FIXTURE="$RUNNER_TEMP" go test ./web/service -run '^TestSmileTunnelRates$' -count=1
       - run: |
           python3 -c "import sys; sys.path.insert(0,'sales'); import standalone as s; s.fetch(s.BASE+s.ARCHIVE,s.SHA,s.Path('/tmp/store.tar.gz'))"
           python3 sales/bundle.py /tmp/store.tar.gz /tmp/sx.py /tmp/Smile.py
@@ -53,4 +54,7 @@ jobs:
           done
           for pid in "${pids[@]}"; do wait "$pid" || status=1; done
           for kind in wg-c openvpn l2tp; do tail -80 "$RUNNER_TEMP/$kind.log"; done
-          exit "$status"
+          if [ "$status" -ne 0 ]; then exit 1; fi
+          for kind in wg-c openvpn l2tp; do
+            sudo env GITHUB_ACTIONS=true timeout 125 unshare --net --pid --fork --mount-proc python3 sales/tests/tunnels.py "$RUNNER_TEMP/normal.json" "$kind"
+          done
