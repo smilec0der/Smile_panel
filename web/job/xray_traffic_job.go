@@ -86,17 +86,24 @@ func stampSourceInbound(records []*xray.ClientTraffic, idByEmail map[string]int)
 // Both sources can observe a relay. Drop only a duplicate of the same
 // account on the same listener, including zero-valued Xray counters.
 func appendUnrecorded(existing, fallback []*xray.ClientTraffic) []*xray.ClientTraffic {
-	if len(fallback)==0 { return existing }
-	type link struct { email string; id int }
-	seen:=make(map[link]bool,len(existing))
-	for _, row:=range existing {
-		seen[link{row.Email,row.InboundId}]=true
+	if len(fallback) == 0 {
+		return existing
 	}
-	for _, row:=range fallback {
-		key:=link{row.Email,row.InboundId}
-		if seen[key] || seen[link{row.Email,0}] {continue}
-		seen[key]=true
-		existing=append(existing,row)
+	type link struct {
+		email string
+		id    int
+	}
+	seen := make(map[link]bool, len(existing))
+	for _, row := range existing {
+		seen[link{row.Email, row.InboundId}] = true
+	}
+	for _, row := range fallback {
+		key := link{row.Email, row.InboundId}
+		if seen[key] || seen[link{row.Email, 0}] {
+			continue
+		}
+		seen[key] = true
+		existing = append(existing, row)
 	}
 	return existing
 }
@@ -222,17 +229,19 @@ func (j *XrayTrafficJob) Run() {
 	//
 	// Resolve tagged Xray counters before matching fallback rows. The counters
 	// flush at different times, so presence rather than byte count is decisive.
-	relay:=append(stampSourceInbound(j.mtprotoService.CollectTraffic(), j.inboundService.SingleInboundIdByEmail("mtproto")),
+	relay := append(stampSourceInbound(j.mtprotoService.CollectTraffic(), j.inboundService.SingleInboundIdByEmail("mtproto")),
 		stampSourceInbound(j.sshService.CollectTraffic(), j.inboundService.SingleInboundIdByEmail("ssh"))...)
-	if len(relay)>0 {
+	if len(relay) > 0 {
 		service.ResolveTaggedCounters(clientTraffics)
-		clientTraffics=appendUnrecorded(clientTraffics,relay)
+		clientTraffics = appendUnrecorded(clientTraffics, relay)
 	}
-	activeRows:=clientTraffics[:0]
-	for _, row:=range clientTraffics {
-		if row.SourceTag=="" || row.Up>0 || row.Down>0 {activeRows=append(activeRows,row)}
+	activeRows := clientTraffics[:0]
+	for _, row := range clientTraffics {
+		if row.SourceTag == "" || row.Up > 0 || row.Down > 0 {
+			activeRows = append(activeRows, row)
+		}
 	}
-	clientTraffics=activeRows
+	clientTraffics = activeRows
 
 	// Level-triggered enforcement: disconnect any STILL-connected client that is no
 	// longer allowed (quota/expiry hit, or disabled in settings). The edge-triggered

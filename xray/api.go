@@ -5,12 +5,12 @@ package xray
 
 import (
 	"context"
-	"encoding/json"
 	"encoding/base64"
-	"strings"
+	"encoding/json"
 	"fmt"
 	"math"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v2/logger"
@@ -436,11 +436,11 @@ func (x *XrayAPI) GetTraffic(reset bool) ([]*Traffic, []*ClientTraffic, error) {
 	emailTrafficMap := make(map[string]*ClientTraffic)
 
 	for _, stat := range resp.GetStat() {
-        if strings.HasPrefix(stat.Name, "smile>>>") {
-            collectTagged(stat.Name, stat.Value, emailTrafficMap)
-            continue
-        }
-        if matches := trafficStatRegex.FindStringSubmatch(stat.Name); len(matches) == 4 {
+		if strings.HasPrefix(stat.Name, "smile>>>") {
+			collectTagged(stat.Name, stat.Value, emailTrafficMap)
+			continue
+		}
+		if matches := trafficStatRegex.FindStringSubmatch(stat.Name); len(matches) == 4 {
 			processTraffic(matches, stat.Value, tagTrafficMap)
 		} else if matches := clientTrafficRegex.FindStringSubmatch(stat.Name); len(matches) == 3 {
 			processClientTraffic(matches, stat.Value, emailTrafficMap)
@@ -451,17 +451,27 @@ func (x *XrayAPI) GetTraffic(reset bool) ([]*Traffic, []*ClientTraffic, error) {
 
 // A dedicated namespace keeps per-link counters disjoint from legacy email totals.
 func collectTagged(name string, value int64, rows map[string]*ClientTraffic) {
-    parts := strings.Split(name, ">>>")
-    if len(parts)!=4 || parts[0]!="smile" || (parts[3]!="uplink" && parts[3]!="downlink") || value<0 { return }
-    tag, err := base64.RawURLEncoding.DecodeString(parts[1])
-    if err!=nil { return }
-    email, err := base64.RawURLEncoding.DecodeString(parts[2])
-    if err!=nil || len(email)==0 { return }
-    key := name[:strings.LastIndex(name, ">>>")]
-    if rows[key]==nil {
-        rows[key]=&ClientTraffic{Email:string(email), CoreCounted:true, SourceTag:string(tag)}
-    }
-    if parts[3]=="uplink" { rows[key].Up+=value } else { rows[key].Down+=value }
+	parts := strings.Split(name, ">>>")
+	if len(parts) != 4 || parts[0] != "smile" || (parts[3] != "uplink" && parts[3] != "downlink") || value < 0 {
+		return
+	}
+	tag, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return
+	}
+	email, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil || len(email) == 0 {
+		return
+	}
+	key := name[:strings.LastIndex(name, ">>>")]
+	if rows[key] == nil {
+		rows[key] = &ClientTraffic{Email: string(email), CoreCounted: true, SourceTag: string(tag)}
+	}
+	if parts[3] == "uplink" {
+		rows[key].Up += value
+	} else {
+		rows[key].Down += value
+	}
 }
 
 // trafficStatRegex splits an Xray traffic stat name into direction, tag and link.

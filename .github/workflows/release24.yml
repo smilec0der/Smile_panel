@@ -17,11 +17,12 @@ jobs:
         run: |
           set -eu
           repo=smilec0der/Smile_panel
-          commit=94d97f9469fcee7cc24e86bd150bed9da2967088
-          test "$(gh api repos/$repo/actions/runs/52404631711 --jq .conclusion)" = success
-          gh api repos/$repo/actions/artifacts/18096182096/zip > Smile_panel-linux-amd64.zip
-          echo '8e3d0902b5a87e4e8660727d23c69555bf151cb960b0e02410a051ad95b7d829  Smile_panel-linux-amd64.zip' | sha256sum -c
+          commit=62d78fdef7aa933bb786d80765cd0ad7115cf234
+          test "$(gh api repos/$repo/actions/runs/53023012417 --jq .conclusion)" = success
+          test "$(gh api repos/$repo/actions/runs/53023012417 --jq .head_sha)" = "$commit"
+          gh api repos/$repo/actions/artifacts/18355160258/zip > Smile_panel-linux-amd64.zip
+          echo '2e5c23b57c1d96b186adc7b3d8b970839912fe4e29fbd30519e053d4b78c105e  Smile_panel-linux-amd64.zip' | sha256sum -c
           unzip -q Smile_panel-linux-amd64.zip vpn-ui-amd64 SHA256SUMS
           sha256sum -c SHA256SUMS
           sha256sum Smile_panel-linux-amd64.zip >> SHA256SUMS
-          gh release create v2.4-smilexray.4 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • SmileXray" --notes "Ubuntu 24.04 amd64. Shared subscription limits and expiry display, including delayed activation and live stats. Includes the native updater executable and the verified installer archive. See README for the optional SmileXray store and upgrade procedure. Back up before upgrading." vpn-ui-amd64 Smile_panel-linux-amd64.zip SHA256SUMS
+          gh release create v2.4-smilexray.5 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • SmileXray" --notes "Ubuntu 24.04 amd64. Meter each account and inbound independently during concurrent connections. Requires the matching embedded Xray core. Historical usage is unchanged. Includes the native updater executable and the verified installer archive. See README for the optional SmileXray store and upgrade procedure. Back up before upgrading." vpn-ui-amd64 Smile_panel-linux-amd64.zip SHA256SUMS

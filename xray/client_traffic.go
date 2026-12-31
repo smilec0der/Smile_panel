@@ -59,8 +59,8 @@ type ClientTraffic struct {
 
 	// Collection-only metadata. SourceTag identifies the dispatcher listener;
 	// an empty tag can be reported by older cores.
-	SourceTag string `json:"-" gorm:"-"`
-	CoreCounted bool `json:"-" gorm:"-"`
+	SourceTag   string `json:"-" gorm:"-"`
+	CoreCounted bool   `json:"-" gorm:"-"`
 
 	ExpiryTime int64 `json:"expiryTime" form:"expiryTime"`
 	Total      int64 `json:"total" form:"total"`
