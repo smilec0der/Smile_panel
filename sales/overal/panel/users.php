@@ -4,8 +4,30 @@ require __DIR__ . '/includ/ui.php';
 handle_post(function ($a) {
     global $botToken;
     if ($a === 'reset_tests') {
-        $n = q("UPDATE users SET freetrial=NULL WHERE freetrial IS NOT NULL");
-        flash('ok', 'اکانت تست ' . fa_num($n) . ' کاربر ریست شد؛ همه می‌توانند دوباره تست بگیرند.');
+        global $conn;
+        require_once __DIR__.'/../settings/trials.php';
+        q(SX_TRIAL_DDL);
+        $lock='sx-reset-tests:'.OVERAL_TENANT_ID;
+        if((int)qv('SELECT GET_LOCK(?,2)','s',$lock)!==1)throw new RuntimeException('ریست در حال انجام است.');
+        try{
+            $prior=setting_get('sx_trial_reset','');
+            if(!hash_equals(hash('sha256',$prior),post_str('revision',64)))throw new RuntimeException('ریست قبلاً انجام شده است. صفحه را تازه کنید.');
+            if(!$conn->begin_transaction())throw new RuntimeException('شروع عملیات ممکن نشد.');
+            // Timestamps have second precision. Remember exactly which claims already
+            // existed in the reset second so a new claim immediately consumes quota.
+            $at=time();
+            $ids=array_column(q('SELECT uuid FROM sx_trials WHERE created=?','i',$at),'uuid');
+            $marker=json_encode(['at'=>$at,'ids'=>$ids,'revision'=>bin2hex(random_bytes(8))],JSON_THROW_ON_ERROR);
+            setting_set('sx_trial_reset',$marker);
+            if(setting_get('sx_trial_reset')!==$marker)throw new RuntimeException('ذخیرهٔ زمان ریست انجام نشد.');
+            q('UPDATE users SET freetrial=NULL WHERE freetrial IS NOT NULL');
+            $text="🎁 <b>تست رایگان دوباره در دسترس شماست!</b>\n\nسهمیهٔ تست همهٔ پلن‌ها تازه شد. برای دریافت اشتراک تست، مینی‌اپ SmileXray را باز کنید و از قسمت «تست رایگان» پلن دلخواهتان را انتخاب کنید.";
+            $payload=json_encode(['html'=>$text,'trial_reset'=>true],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+            if(q("INSERT INTO send_list (type,text,state) VALUES ('webhtml',?,1)",'s',$payload)!==1||!$conn->commit())
+                throw new RuntimeException('ثبت ریست و پیام همگانی انجام نشد.');
+        }catch(Throwable $e){$conn->rollback();throw $e;}
+        finally{qv('SELECT RELEASE_LOCK(?)','s',$lock);}
+        flash('ok','سهمیهٔ تست تمام پلن‌ها برای همه ریست شد. اطلاع‌رسانی در صف «پیام همگانی» است.');
         return;
     }
     $id = post_int('id');
@@ -65,7 +87,7 @@ page_head('کاربران');
   <span class="push"></span>
 </form>
 <div class="toolbar-row">
-  <form method="post" data-confirm="اکانت تست همه کاربران ریست شود؟ همه دوباره می‌توانند تست رایگان بگیرند."><?= csrf_field() ?><input type="hidden" name="action" value="reset_tests">
+  <form method="post" data-confirm="سهمیهٔ تست همهٔ پلن‌ها ریست و برای کاربران پیام ارسال شود؟ سرویس‌های فعال باقی می‌مانند."><?= csrf_field() ?><input type="hidden" name="action" value="reset_tests"><input type="hidden" name="revision" value="<?= hash('sha256',setting_get('sx_trial_reset','')) ?>">
     <button class="btn ghost sm"><?= svg(ICONS['refresh'], 15) ?> ریست اکانت‌های تست</button></form>
   <a class="btn ghost sm" href="broadcast.php"><?= svg(ICONS['megaphone'], 15) ?> پیام همگانی</a>
   <a class="btn ghost sm" href="user.php"><?= svg(ICONS['search'], 15) ?> جزئیات کاربر</a>

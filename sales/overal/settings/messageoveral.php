@@ -116,6 +116,8 @@ while (time() - $startedAt < OVB_BUDGET) {
     $ovMeta = ov_send_meta($sendId);
     $ovTarget = $ovMeta['t'] ?? 'all';
     $ovWhere = function_exists('ov_target_where') ? ov_target_where($ovTarget) : '1=1';
+    if($type==='webhtml' && !empty(json_decode($info['text'],true)['trial_reset']))
+        $ovWhere="($ovWhere) AND userid>0 AND (step IS NULL OR step<>'banned')";
     if (empty($ovMeta['start'])) {
         $ovMeta['start'] = time();
         if (empty($ovMeta['n'])) $ovMeta['n'] = (int)($connection->query("SELECT COUNT(*) FROM `users` WHERE $ovWhere")->fetch_row()[0] ?? 0);

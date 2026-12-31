@@ -44,6 +44,19 @@ function sxTrialLinks($uid){
     foreach($rows as &$r)$r['url']=sxDisplaySub($r['url']);
     return $rows;
 }
+function sxTrialUsage($uid,$k,$now,$days){
+    $reset=ov_json_setting('sx_trial_reset');
+    $at=(int)($reset['at']??0);
+    $since=max($now-$days*86400,$at-1);
+    $rows=ov_q('SELECT uuid,created FROM sx_trials WHERE uid=? AND proto=? AND created>? AND (url IS NOT NULL OR expires>?)','ssii',$uid,$k,$since,$now);
+    $excluded=array_flip($reset['ids']??[]);
+    $used=0;
+    foreach($rows as $row){
+        if((int)$row['created']===$at && isset($excluded[$row['uuid']]))continue;
+        $used++;
+    }
+    return $used;
+}
 function sxClaim($uid,$k){
     if(!ctype_digit((string)$uid)||$uid<1)throw new DomainException('کاربر نامعتبر است.');
     $lock='trial:'.OVERAL_TENANT_ID.':'.$uid;
@@ -60,7 +73,7 @@ function sxClaim($uid,$k){
             // Each rule owns its rolling quota. Retry pending issuance under the same lock.
             $days=max(1,(int)($rule['days']??$cfg['days']??30));
             $limit=max(1,(int)($rule['limit']??$cfg['limit']??1));
-            $n=ov_q("SELECT COUNT(*) n FROM sx_trials WHERE uid=? AND proto=? AND created>? AND (url IS NOT NULL OR expires>?)",'ssii',$uid,$k,$now-$days*86400,$now)[0]['n']??PHP_INT_MAX;
+            $n=sxTrialUsage($uid,$k,$now,$days);
             if($n>=$limit)throw new DomainException("سهمیه این پلن در $days روز گذشته تمام شده است. می‌توانید پلن دیگری انتخاب کنید.");
             $h=bin2hex(random_bytes(16));
             $key=substr($h,0,8).'-'.substr($h,8,4).'-4'.substr($h,13,3).'-a'.substr($h,17,3).'-'.substr($h,20);

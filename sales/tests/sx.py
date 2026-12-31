@@ -11,6 +11,9 @@ class Mock(BaseHTTPRequestHandler):
             Path('/tmp/wire-docs').open('ab').write(body)
         if 'sendphoto' in self.path.lower():Path('/tmp/sx-caption').write_bytes(body)
         if 'sendmessage' in self.path.lower():
+            data=urllib.parse.parse_qs(body.decode(errors='ignore'))
+            if 'تست رایگان دوباره' in data.get('text',[''])[0]:
+                Path('/tmp/reset-notified').open('a').write(data['chat_id'][0]+chr(10))
             Path('/tmp/reply').write_bytes(body)
             if b'renewAccount' in body:Path('/tmp/sx-warnings').open('ab').write(body)
         if self.path.startswith('http://') and 'getMe' in self.path:Path('/tmp/proxied').touch()
@@ -379,6 +382,26 @@ page=run('curl','-fsS','-b',jar,broadcast)
 assert 'توقف ارسال' in page and 'منتظر تأیید در ربات' in page
 run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','action=cancel','-F','id='+job,broadcast)
 assert db('SELECT COUNT(*) FROM send_list WHERE id='+job)=='0'
+# Exercise the actual CSRF form, including a replay, and the real broadcast worker.
+users_url=url+'users.php'
+before=db('SELECT uuid,uid,proto,created,expires,url FROM sx_trials ORDER BY uuid')
+assert before
+db("UPDATE users SET freetrial='used' WHERE userid=11")
+users_page=run('curl','-fsS','-b',jar,users_url)
+rev=re.search('name="revision" value="([a-f0-9]{64})"',users_page)[1]
+for _ in range(2):
+    run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','action=reset_tests','-F','revision='+rev,users_url)
+assert db("SELECT COUNT(*) FROM users WHERE freetrial IS NOT NULL")=='0'
+assert db('SELECT uuid,uid,proto,created,expires,url FROM sx_trials ORDER BY uuid')==before
+assert db("SELECT COUNT(*) FROM send_list WHERE state=1 AND text LIKE '%trial_reset%'")=='1'
+assert db("SELECT COUNT(*) FROM setting WHERE type='sx_trial_reset'")=='1'
+check_reset=Path(__file__).resolve().with_name('reset.php')
+run('php',str(check_reset))
+recipients=db("SELECT userid FROM users WHERE userid>0 AND (step IS NULL OR step<>'banned')").split()
+assert '11' in recipients
+run('runuser','-u','smilebot','--','php','core/cron_job.php','1','settings/messageoveral.php')
+assert sorted(Path('/tmp/reset-notified').read_text().split())==sorted(recipients)
+print('Trial reset and broadcast verified')
 def transfer(action,*args):
     run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','key=local-test-1234','-F','action='+action,*args,url+'backup.php')
 transfer('sxExport','-o','/tmp/settings.sxb')
