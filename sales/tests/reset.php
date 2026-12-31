@@ -1,5 +1,6 @@
 <?php
 define('OVERAL_TENANT_ID',1);
+require 'core/master.php';
 require 'settings/ov_tools.php';
 require 'settings/trials.php';
 require 'settings/smile.php';
