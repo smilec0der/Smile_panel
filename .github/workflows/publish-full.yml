@@ -17,14 +17,14 @@ jobs:
         run: |
           set -eu
           repo=smilec0der/Smile_panel
-          commit=6ce5d91f083e975a80208a674ee0aecc5d7d1e63
-          for run in 53026035453 53026047769; do
+          commit=446849fef4981c590f25746c8723d027ceac70b1
+          for run in 53134704268 53134691216; do
             test "$(gh api repos/$repo/actions/runs/$run --jq .conclusion)" = success
             test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "$commit"
           done
-          gh api repos/$repo/actions/artifacts/18353904367/zip > installer.zip
-          echo 'd32d68edffb1ba0b37e787e9f28bec601fc138554e4a56f680e9134fee5f512b  installer.zip' | sha256sum -c
+          gh api repos/$repo/actions/artifacts/18399716977/zip > installer.zip
+          echo '2b3d79485ba8eb7b0adc81a5effb59ad77f240a0ca8b1a1f28d76f33e11a0e83  installer.zip' | sha256sum -c
           unzip -q installer.zip SmileFull.pyz SHA256SUMS
           sha256sum -c SHA256SUMS
           cat SHA256SUMS
-          gh release create v2.4-offline.2 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • Offline Ubuntu installer" --notes "Fresh Ubuntu 24.04 amd64 with systemd and Python 3.12. Verify SHA256SUMS before running sudo python3 SmileFull.pyz --full-offline with existing TLS files, or use --panel-only. Run sudo python3 SmileFull.pyz --activate once Telegram is reachable. Tested without a network adapter. To update just the panel on an existing installation use sudo python3 SmileFull.pyz --upgrade-panel. For existing shops use the regular Smile.py --shop-only updater." SmileFull.pyz SHA256SUMS
+          gh release create v2.4-offline.3 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • Offline Ubuntu installer" --notes "Fresh Ubuntu 24.04 amd64 with systemd and Python 3.12. Verify SHA256SUMS before running sudo python3 SmileFull.pyz --full-offline with existing TLS files, or use --panel-only. Run sudo python3 SmileFull.pyz --activate once Telegram is reachable. Tested without a network adapter. To update just the panel on an existing installation use sudo python3 SmileFull.pyz --upgrade-panel. For existing shops use the regular Smile.py --shop-only updater." SmileFull.pyz SHA256SUMS
