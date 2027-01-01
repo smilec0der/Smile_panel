@@ -1,33 +1,58 @@
 <?php
 require __DIR__ . '/includ/ui.php';
 
+require_once __DIR__.'/../settings/trials.php';
+function sxResetChoices(){
+    $cfg=json_decode(setting_get('sx_trials','{}'),true)?:[];
+    $labels=[];
+    foreach($cfg['rules']??[] as $key=>$rule){
+        $types=implode(' + ',array_column(sxProtocols($rule['type']??$key),0));
+        $title=trim($rule['title']??'');
+        $labels[$key]=($title!==''?$title.' · ':'').($types?:$key).' · '.($rule['gb']??0).' گیگ · '.($rule['hours']??0).' ساعت';
+    }
+    return $labels;
+}
+function sxResetRevision($prior,$labels){
+    return hash('sha256',$prior.json_encode($labels,JSON_THROW_ON_ERROR));
+}
 handle_post(function ($a) {
     global $botToken;
     if ($a === 'reset_tests') {
         global $conn;
-        require_once __DIR__.'/../settings/trials.php';
         q(SX_TRIAL_DDL);
         $lock='sx-reset-tests:'.OVERAL_TENANT_ID;
         if((int)qv('SELECT GET_LOCK(?,2)','s',$lock)!==1)throw new RuntimeException('ریست در حال انجام است.');
         try{
             $prior=setting_get('sx_trial_reset','');
-            if(!hash_equals(hash('sha256',$prior),post_str('revision',64)))throw new RuntimeException('ریست قبلاً انجام شده است. صفحه را تازه کنید.');
+            $labels=sxResetChoices();
+            if(!hash_equals(sxResetRevision($prior,$labels),post_str('revision',64)))throw new RuntimeException('پلن‌ها یا سهمیه‌ها تغییر کرده‌اند. صفحه را تازه کنید.');
+            $chosen=$_POST['plans']??[];
+            if(!is_array($chosen)||!$chosen)throw new RuntimeException('حداقل یک پلن انتخاب کنید.');
+            foreach($chosen as $k)if(!is_string($k)||!isset($labels[$k]))throw new RuntimeException('پلن نامعتبر است.');
+            $selected=array_intersect_key($labels,array_flip($chosen));
+            $template=is_string($_POST['notice']??null)?trim($_POST['notice']):'';
+            $text=str_replace('{plans}',implode("\n",array_values($selected)),$template);
+            if($text===''||mb_strlen($text)>4000)throw new RuntimeException('متن نهایی پیام باید بین ۱ تا ۴۰۰۰ حرف باشد.');
             if(!$conn->begin_transaction())throw new RuntimeException('شروع عملیات ممکن نشد.');
             // Timestamps have second precision. Remember exactly which claims already
             // existed in the reset second so a new claim immediately consumes quota.
             $at=time();
-            $ids=array_column(q('SELECT uuid FROM sx_trials WHERE created=?','i',$at),'uuid');
-            $marker=json_encode(['at'=>$at,'ids'=>$ids,'revision'=>bin2hex(random_bytes(8))],JSON_THROW_ON_ERROR);
+            $reset=$prior===''?[]:json_decode($prior,true,32,JSON_THROW_ON_ERROR);
+            $reset['plans']=array_intersect_key($reset['plans']??[],$labels);
+            $ids=[];
+            foreach(q('SELECT uuid,proto FROM sx_trials WHERE created=?','i',$at) as $row)$ids[$row['proto']][]=$row['uuid'];
+            foreach($selected as $k=>$label)$reset['plans'][$k]=['at'=>$at,'ids'=>$ids[$k]??[]];
+            $reset['revision']=bin2hex(random_bytes(8));
+            $marker=json_encode($reset,JSON_THROW_ON_ERROR);
             setting_set('sx_trial_reset',$marker);
             if(setting_get('sx_trial_reset')!==$marker)throw new RuntimeException('ذخیرهٔ زمان ریست انجام نشد.');
-            q('UPDATE users SET freetrial=NULL WHERE freetrial IS NOT NULL');
-            $text="🎁 <b>تست رایگان دوباره در دسترس شماست!</b>\n\nسهمیهٔ تست همهٔ پلن‌ها تازه شد. برای دریافت اشتراک تست، مینی‌اپ SmileXray را باز کنید و از قسمت «تست رایگان» پلن دلخواهتان را انتخاب کنید.";
-            $payload=json_encode(['html'=>$text,'trial_reset'=>true],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+            if(count($selected)===count($labels))q('UPDATE users SET freetrial=NULL WHERE freetrial IS NOT NULL');
+            $payload=json_encode(['html'=>htmlspecialchars($text,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'),'trial_reset'=>true],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
             if(q("INSERT INTO send_list (type,text,state) VALUES ('webhtml',?,1)",'s',$payload)!==1||!$conn->commit())
                 throw new RuntimeException('ثبت ریست و پیام همگانی انجام نشد.');
         }catch(Throwable $e){$conn->rollback();throw $e;}
         finally{qv('SELECT RELEASE_LOCK(?)','s',$lock);}
-        flash('ok','سهمیهٔ تست تمام پلن‌ها برای همه ریست شد. اطلاع‌رسانی در صف «پیام همگانی» است.');
+        flash('ok','سهمیهٔ تست '.fa_num(count($selected)).' پلن برای همه ریست شد. اطلاع‌رسانی در صف «پیام همگانی» است.');
         return;
     }
     $id = post_int('id');
@@ -87,8 +112,7 @@ page_head('کاربران');
   <span class="push"></span>
 </form>
 <div class="toolbar-row">
-  <form method="post" data-confirm="سهمیهٔ تست همهٔ پلن‌ها ریست و برای کاربران پیام ارسال شود؟ سرویس‌های فعال باقی می‌مانند."><?= csrf_field() ?><input type="hidden" name="action" value="reset_tests"><input type="hidden" name="revision" value="<?= hash('sha256',setting_get('sx_trial_reset','')) ?>">
-    <button class="btn ghost sm"><?= svg(ICONS['refresh'], 15) ?> ریست اکانت‌های تست</button></form>
+  <button type="button" class="btn ghost sm" onclick="document.getElementById('trialReset').showModal()"><?= svg(ICONS['refresh'], 15) ?> ریست اکانت‌های تست</button>
   <a class="btn ghost sm" href="broadcast.php"><?= svg(ICONS['megaphone'], 15) ?> پیام همگانی</a>
   <a class="btn ghost sm" href="user.php"><?= svg(ICONS['search'], 15) ?> جزئیات کاربر</a>
 </div>
@@ -148,4 +172,52 @@ page_head('کاربران');
     <div class="btn-row"><button class="btn primary">ارسال</button><button class="btn ghost" type="button" onclick="this.closest('dialog').close()">انصراف</button></div>
   </form>
 </dialog>
+<?php $trialChoices=sxResetChoices(); ?>
+<dialog class="sheet mini" id="trialReset" style="width:min(540px,94vw);max-height:90dvh;overflow:auto">
+  <form method="post" class="mini-body" data-confirm="سهمیهٔ پلن‌های انتخابی برای همه ریست و پیام همگانی ارسال شود؟">
+    <?= csrf_field() ?><input type="hidden" name="action" value="reset_tests">
+    <input type="hidden" name="revision" value="<?= sxResetRevision(setting_get('sx_trial_reset',''),$trialChoices) ?>">
+    <h3>ریست اکانت‌های تست</h3>
+    <?php if(!$trialChoices): ?>
+      <p>هنوز پلن تستی تعریف نشده است.</p><a href="trials.php" class="btn primary">تنظیم پلن تست</a>
+    <?php else: ?>
+      <p>فقط سهمیهٔ پلن‌های انتخابی برای همه تازه می‌شود. سرویس‌های فعال باقی می‌مانند.</p>
+      <label class="check"><input type="checkbox" id="resetAll"> انتخاب همهٔ پلن‌ها</label>
+      <div style="display:grid;gap:10px;max-height:28vh;overflow:auto;padding:10px 0">
+      <?php foreach($trialChoices as $k=>$label): ?>
+        <label class="check"><input type="checkbox" name="plans[]" value="<?= h($k) ?>" data-label="<?= h($label) ?>"><span><?= h($label) ?></span></label>
+      <?php endforeach ?>
+      </div>
+      <label>متن پیام همگانی<textarea name="notice" rows="5" required maxlength="4000">🎁 تست رایگان دوباره در دسترس شماست!
+
+{plans}
+
+برای دریافت اشتراک، در مینی‌اپ SmileXray وارد بخش «تست رایگان» شوید.</textarea></label>
+      <small>جای <bdi>{plans}</bdi> نام و مشخصات پلن‌های انتخابی قرار می‌گیرد. می‌توانید این عبارت را حذف کنید.</small>
+      <details><summary>پیش‌نمایش پیام</summary><div id="noticePreview" style="white-space:pre-wrap;overflow-wrap:anywhere;padding:12px"></div></details>
+      <div class="btn-row"><button class="btn primary" id="resetSubmit" disabled>ریست و ارسال پیام</button>
+    <?php endif ?>
+    <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">انصراف</button>
+    <?php if($trialChoices): ?></div><?php endif ?>
+  </form>
+</dialog>
+<script>
+(()=>{
+ const f=document.querySelector('#trialReset form'), all=f.querySelector('#resetAll');
+ if(!all)return;
+ const choices=[...f.querySelectorAll('[name="plans[]"]')], notice=f.elements.notice;
+ function update(){
+   const picked=choices.filter(x=>x.checked);
+   all.checked=picked.length===choices.length;
+   all.indeterminate=picked.length>0&&!all.checked;
+   const text=notice.value.trim().split('{plans}').join(picked.map(x=>x.dataset.label).join('\n'));
+   f.querySelector('#noticePreview').textContent=text;
+   notice.setCustomValidity([...text].length>4000?'متن نهایی بیش از ۴۰۰۰ حرف است.':'');
+   f.querySelector('#resetSubmit').disabled=!picked.length||!text;
+ }
+ all.onchange=()=>{choices.forEach(x=>x.checked=all.checked);update()};
+ choices.forEach(x=>x.onchange=update);
+ notice.oninput=update;update();
+})();
+</script>
 <?php page_foot();

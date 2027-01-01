@@ -46,6 +46,7 @@ function sxTrialLinks($uid){
 }
 function sxTrialUsage($uid,$k,$now,$days){
     $reset=ov_json_setting('sx_trial_reset');
+    $reset=$reset['plans'][$k]??$reset; // preserve the previous global reset for untouched plans
     $at=(int)($reset['at']??0);
     $since=max($now-$days*86400,$at-1);
     $rows=ov_q('SELECT uuid,created FROM sx_trials WHERE uid=? AND proto=? AND created>? AND (url IS NOT NULL OR expires>?)','ssii',$uid,$k,$since,$now);

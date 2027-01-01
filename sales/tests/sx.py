@@ -12,7 +12,7 @@ class Mock(BaseHTTPRequestHandler):
         if 'sendphoto' in self.path.lower():Path('/tmp/sx-caption').write_bytes(body)
         if 'sendmessage' in self.path.lower():
             data=urllib.parse.parse_qs(body.decode(errors='ignore'))
-            if 'تست رایگان دوباره' in data.get('text',[''])[0]:
+            if 'هدیه امروز' in data.get('text',[''])[0]:
                 Path('/tmp/reset-notified').open('a').write(data['chat_id'][0]+chr(10))
             Path('/tmp/reply').write_bytes(body)
             if b'renewAccount' in body:Path('/tmp/sx-warnings').open('ab').write(body)
@@ -387,11 +387,22 @@ users_url=url+'users.php'
 before=db('SELECT uuid,uid,proto,created,expires,url FROM sx_trials ORDER BY uuid')
 assert before
 db("UPDATE users SET freetrial='used' WHERE userid=11")
+original_rules=db("SELECT HEX(value) FROM setting WHERE type='sx_trials'")
+reset_rules=json.dumps({'rules':{k:dict(title=k,type='wg-c',gb=1,hours=2) for k in ['new','second','wg-c']}})
+db(f"UPDATE setting SET value='{reset_rules}' WHERE type='sx_trials'")
 users_page=run('curl','-fsS','-b',jar,users_url)
 rev=re.search('name="revision" value="([a-f0-9]{64})"',users_page)[1]
-for _ in range(2):
-    run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','action=reset_tests','-F','revision='+rev,users_url)
-assert db("SELECT COUNT(*) FROM users WHERE freetrial IS NOT NULL")=='0'
+def reset_post(*plans,notice='هدیه امروز <&> {plans}'):
+    run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','action=reset_tests','-F','revision='+rev,'--form-string','notice='+notice,*[v for p in plans for v in ['-F','plans[]='+p]],users_url)
+assert users_page.count('name="plans[]"')==3
+reset_post()
+reset_post('unknown')
+reset_post('new',notice=' ')
+assert db("SELECT COUNT(*) FROM setting WHERE type='sx_trial_reset'")=='0'
+for _ in range(2):reset_post('new','wg-c')
+msg=json.loads(bytes.fromhex(db("SELECT HEX(text) FROM send_list WHERE text LIKE '%trial_reset%' LIMIT 1")))['html']
+assert 'هدیه امروز &lt;&amp;&gt;' in msg and 'new' in msg and 'wg-c' in msg and 'second' not in msg and '{plans}' not in msg
+assert db("SELECT freetrial FROM users WHERE userid=11")=='used'
 assert db('SELECT uuid,uid,proto,created,expires,url FROM sx_trials ORDER BY uuid')==before
 assert db("SELECT COUNT(*) FROM send_list WHERE state=1 AND text LIKE '%trial_reset%'")=='1'
 assert db("SELECT COUNT(*) FROM setting WHERE type='sx_trial_reset'")=='1'
@@ -401,6 +412,7 @@ recipients=db("SELECT userid FROM users WHERE userid>0 AND (step IS NULL OR step
 assert '11' in recipients
 run('runuser','-u','smilebot','--','php','core/cron_job.php','1','settings/messageoveral.php')
 assert sorted(Path('/tmp/reset-notified').read_text().split())==sorted(recipients)
+db(f"UPDATE setting SET value=UNHEX('{original_rules}') WHERE type='sx_trials'")
 print('Trial reset and broadcast verified')
 def transfer(action,*args):
     run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','key=local-test-1234','-F','action='+action,*args,url+'backup.php')
