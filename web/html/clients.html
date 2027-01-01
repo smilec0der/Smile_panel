@@ -70,17 +70,9 @@
                     </a-popover>
                   </a-button-group>
 
-                  <!-- The order. The only sort control on the page: none of these
-                       five is a column, so there are no header arrows to compete
-                       with. The button keeps a fixed label and the menu carries the
-                       tick, because the chosen ordering is a state of the LIST and
-                       reads better beside the other items than as a button that
-                       renames itself.
-                       :trigger="['click']" for the same reason as the row menu: an
-                       a-dropdown opens on HOVER by default. -->
                   <a-dropdown :trigger="['click']">
                     <a-button icon="sort-ascending">
-                      {{ i18n "pages.clients.sortBy" }}
+                      [[ statusKey() ? sortOptions.find(o => o.key === sortKey).label + ' (' + pagination.total + ')' : '{{ i18n "pages.clients.sortBy" }}' ]]
                     </a-button>
                     <a-menu slot="overlay" :class="themeSwitcher.currentTheme"
                       :selected-keys="[sortKey]" @click="e => pickSort(e.key)">
@@ -89,6 +81,11 @@
                       </a-menu-item>
                     </a-menu>
                   </a-dropdown>
+                  <a-button v-if="statusKey()" @click="pickSort('newest')">همه وضعیت‌ها</a-button>
+                  <a-button v-if="sortKey === 'disable'" type="danger" icon="delete"
+                    :loading="disabledBusy" :disabled="!pagination.total || disabledBusy"
+                    @click="confirmDisabled()">حذف همهٔ غیرفعال‌های نتایج ([[ pagination.total ]])</a-button>
+
 
                   <a-dropdown>
                     <a-button icon="ellipsis"></a-button>
@@ -491,6 +488,8 @@
       search: '',
       searchTimer: null,
       selectedEmails: [],
+      disabledBusy: false,
+      listRequest: 0,
       expandedRowKeys: [],
       refreshing: false,
       // Comfortable or compact rows. Remembered, because an operator running a
@@ -824,12 +823,16 @@
         };
       },
 
+      statusKey() {
+        return ['enable','disable','online'].includes(this.sortKey) ? this.sortKey : '';
+      },
       async loadClients() {
+        const seq = ++this.listRequest;
         const q = `?page=${this.pagination.current}&size=${this.pagination.pageSize}`
           + `&search=${encodeURIComponent(this.search || '')}`
-          + `&sort=${encodeURIComponent(this.sortKey)}`;
+          + `&sort=${encodeURIComponent(this.sortKey)}&status=${this.statusKey()}`;
         const msg = await HttpUtil.get('/panel/api/clients/list' + q);
-        if (!msg || !msg.success) return;
+        if (seq !== this.listRequest || !msg || !msg.success) return;
         this.clients = (msg.obj && msg.obj.rows) || [];
         this.pagination.total = (msg.obj && msg.obj.total) || 0;
         // Taken from the ANSWER, not from what was asked. The server falls back to
@@ -977,7 +980,7 @@
       async exportSubs() {
         this.exportingSubs=true;
         const links=new Set(), selected=new Set(this.selectedEmails);
-        const query='&size=500&sort='+encodeURIComponent(this.sortKey)+'&search='+encodeURIComponent(this.search||'');
+        const query='&size=500&status='+this.statusKey()+'&sort='+encodeURIComponent(this.sortKey)+'&search='+encodeURIComponent(this.search||'');
         const append=r=>{if(r.subId)links.add(this.subSettings.subURI+encodeURIComponent(r.subId))};
         try {
           if(selected.size) this.clients.filter(r=>selected.has(r.email)).forEach(append);
@@ -1051,6 +1054,9 @@
       // across a change lands the operator somewhere arbitrary.
       pickSort(key) {
         if (key === this.sortKey) return;
+        this.clearSelection();
+        this.clients = [];
+        this.pagination.total = 0;
         this.sortKey = key;
         localStorage.setItem('clientsSort:{{ .me }}', key);
         this.pagination.current = 1;
@@ -1262,6 +1268,70 @@
         });
       },
 
+      async confirmDisabled() {
+        if (this.disabledBusy || this.sortKey !== 'disable') return;
+        this.disabledBusy = true;
+        const search = this.search || '';
+        const query = '&size=500&sort=disable&status=disable&search=' + encodeURIComponent(search);
+        const records = new Map();
+        const unchanged = () => this.sortKey === 'disable' && (this.search || '') === search;
+        try {
+          let total;
+          for (let page=1; ; page++) {
+            const msg = await HttpUtil.get('/panel/api/clients/list?page='+page+query);
+            const data = msg && msg.obj;
+            if (!unchanged() || !msg.success || !data || data.sort !== 'disable' ||
+                !Array.isArray(data.rows) || !Number.isSafeInteger(data.total) ||
+                (page > 1 && total !== data.total)) throw Error();
+            total = data.total;
+            for (const r of data.rows) {
+              if (r.enable !== false || !r.email || !Number.isSafeInteger(r.id) || records.has(r.id)) throw Error();
+              records.set(r.id, {id:r.id,email:r.email,ids:(r.memberships||[]).map(m=>m.inboundId)});
+            }
+            if (records.size === total) break;
+            if (!data.rows.length || records.size > total) throw Error();
+          }
+          if (!total) throw Error();
+          const rows = Array.from(records.values());
+          this.$confirm({
+            title: 'حذف دائمی ' + total + ' حساب غیرفعال؟',
+            content: 'همهٔ نتایج غیرفعال در تمام صفحات' + (search ? ' برای جستجوی «'+search+'»' : '') +
+              ' از تمام اینباندهایشان حذف می‌شوند. تیک‌های جدول در این عملیات اثری ندارند.',
+            okText: 'حذف '+total+' حساب', cancelText: 'انصراف', okType: 'danger',
+            class: themeSwitcher.currentTheme,
+            onCancel: () => { this.disabledBusy=false; },
+            onOk: async () => {
+              let removed=0;
+              try {
+                for (let i=0;i<rows.length;i+=200) {
+                  if (!unchanged()) throw Error();
+                  const batch=rows.slice(i,i+200), disabledIds=Object.create(null), targets=[];
+                  for (const row of batch) {
+                    disabledIds[row.email]=row.id;
+                    for (const inboundId of (row.ids.length ? row.ids : [0])) targets.push({inboundId,email:row.email});
+                  }
+                  const msg=await HttpUtil.post('/panel/api/inbounds/bulkUpdateClients',
+                    {data:JSON.stringify({op:'deleteDisabled',disabledIds,targets})});
+                  if (!msg || !msg.success || !msg.obj || msg.obj.applied !== batch.length) throw Error();
+                  removed+=batch.length;
+                }
+                this.$message.success(removed+' حساب غیرفعال حذف شد');
+              } catch(e) {
+                this.$error({title:'حذف متوقف شد',content:'حذف '+removed+' از '+total+' حساب تأیید شد. وضعیت حساب‌ها و دسترسی‌ها را بررسی کنید.'});
+              } finally {
+                this.disabledBusy=false;
+                this.clearSelection();
+                this.pagination.current=1;
+                await this.getDBInbounds();
+              }
+            },
+          });
+        } catch(e) {
+          this.disabledBusy=false;
+          this.$message.warning('فهرست تغییر کرده یا دریافت آن کامل نشد. دوباره تلاش کنید.');
+          await this.loadClients();
+        }
+      },
       confirmDelete(row) {
         this.$confirm({
           title: '{{ i18n "pages.clients.deleteTitle" }}',

@@ -2930,6 +2930,7 @@ type BulkClientTarget struct {
 // many inbounds. Op is one of addDays/subDays/addTraffic/subTraffic/enable/disable.
 // Days is used by the day ops; AmountBytes by the traffic ops.
 type BulkClientUpdateRequest struct {
+	DisabledIDs map[string]int `json:"disabledIds,omitempty"`
 	Op            string `json:"op"`
 	Days          int64  `json:"days"`
 	AmountBytes   int64  `json:"amountBytes"`
@@ -2984,6 +2985,10 @@ func (s *InboundService) BulkUpdateClients(req BulkClientUpdateRequest) (BulkCli
 	case "addDays", "subDays", "addTraffic", "subTraffic", "enable", "disable", "delete", "freeze", "unfreeze":
 	default:
 		return result, touched, common.NewError("unknown bulk operation:", req.Op)
+	}
+
+	if req.DisabledIDs != nil {
+		return deleteDisabledAccounts(req)
 	}
 
 	// Group targeted emails by inbound so each inbound is loaded and saved once.

@@ -155,7 +155,7 @@ const (
 //     other sellers' customers too;
 //   - an ordinary admin sees accounts with at least one membership on an inbound
 //     they hold, which is exactly what the Inbounds page already shows them.
-func (s *AccountService) ListAccounts(user *model.User, page, size int, search, sortKey string) (*AccountListResult, error) {
+func (s *AccountService) ListAccounts(user *model.User, page, size int, search, sortKey string, status ...string) (*AccountListResult, error) {
 	if user == nil {
 		// No identity, no rows. Never an unscoped list.
 		return &AccountListResult{Rows: []AccountRow{}, Sort: AccountSortNewest}, nil
@@ -266,12 +266,35 @@ func (s *AccountService) ListAccounts(user *model.User, page, size int, search, 
 	// of meaning: on a box where Xray never started it is empty, and every account
 	// then sorts as offline rather than the call failing.
 	online := map[string]bool{}
-	if sortKey == AccountSortOnline {
+	filter := ""
+	if len(status) > 0 {
+		filter = status[0]
+	}
+	if sortKey == AccountSortOnline || filter == AccountSortOnline {
 		var inboundService InboundService
 		for _, email := range inboundService.GetOnlineClients() {
 			online[accountKey(email)] = true
 		}
 	}
+	filtered := rows[:0]
+	for _, row := range rows {
+		switch filter {
+		case AccountSortDisabled:
+			if row.Enable {
+				continue
+			}
+		case AccountSortEnabled:
+			if !row.Enable {
+				continue
+			}
+		case AccountSortOnline:
+			if !online[accountKey(row.Email)] {
+				continue
+			}
+		}
+		filtered = append(filtered, row)
+	}
+	rows = filtered
 	sortKey = sortAccountRows(rows, createdAt, online, sortKey)
 
 	total := len(rows)

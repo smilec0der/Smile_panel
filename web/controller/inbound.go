@@ -1536,6 +1536,20 @@ func (a *InboundController) bulkUpdateClients(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
+	if req.DisabledIDs != nil {
+		user := session.GetLoginUser(c)
+		if req.Op != "deleteDisabled" || user == nil || !user.Can(model.PermDeleteClient) {
+			jsonMsg(c, I18nWeb(c, "pages.admins.forbidden"), errNotOwned)
+			return
+		}
+		req.Op = "delete"
+		for _, target := range req.Targets {
+			if target.InboundId <= 0 && !user.IsSuperAdmin {
+				jsonMsg(c, I18nWeb(c, "pages.admins.forbidden"), errNotOwned)
+				return
+			}
+		}
+	}
 	// Targets are a JSON array in the body. Reject the whole batch unless the caller
 	// owns every inbound named: a partial apply would be worse than a refusal.
 	ids := make([]int, 0, len(req.Targets))
