@@ -394,7 +394,7 @@ users_page=run('curl','-fsS','-b',jar,users_url)
 rev=re.search('name="revision" value="([a-f0-9]{64})"',users_page)[1]
 def reset_post(*plans,notice='هدیه امروز <&> {plans}'):
     run('curl','-fsS','-b',jar,'-F','csrf='+csrf,'-F','action=reset_tests','-F','revision='+rev,'--form-string','notice='+notice,*[v for p in plans for v in ['-F','plans[]='+p]],users_url)
-assert users_page.count('name="plans[]"')==3
+assert users_page.count('<input type="checkbox" name="plans[]"')==3
 reset_post()
 reset_post('unknown')
 reset_post('new',notice=' ')
