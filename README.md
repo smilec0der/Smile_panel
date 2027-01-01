@@ -22,7 +22,7 @@ sudo apt-get update && sudo apt-get install -y curl ca-certificates python3 && c
 
 ### ۲. نصب کامل آفلاین در ایران
 
-روی دستگاه متصل به اینترنت، [SmileFull.pyz](https://github.com/smilec0der/Smile_panel/releases/download/v2.4-offline.2/SmileFull.pyz) و [SHA256SUMS](https://github.com/smilec0der/Smile_panel/releases/download/v2.4-offline.2/SHA256SUMS) را دانلود کنید. هر دو فایل را به `/root` روی Ubuntu Server 24.04 amd64 با Python 3.12، apt و systemd منتقل کنید. برای فروشگاه، گواهی معتبر دامنه و کلید خصوصی متناظر را هم به‌صورت محلی آماده کنید. فایل کلید را خصوصی نگه دارید.
+روی دستگاه متصل به اینترنت، [SmileFull.pyz](https://github.com/smilec0der/Smile_panel/releases/download/v2.4-offline.3/SmileFull.pyz) و [SHA256SUMS](https://github.com/smilec0der/Smile_panel/releases/download/v2.4-offline.3/SHA256SUMS) را دانلود کنید. هر دو فایل را به `/root` روی Ubuntu Server 24.04 amd64 با Python 3.12، apt و systemd منتقل کنید. برای فروشگاه، گواهی معتبر دامنه و کلید خصوصی متناظر را هم به‌صورت محلی آماده کنید. فایل کلید را خصوصی نگه دارید.
 
 ~~~bash
 cd /root && sha256sum -c SHA256SUMS && sudo python3 /root/SmileFull.pyz --full-offline
@@ -89,13 +89,13 @@ sudo python3 /root/SmileFull.pyz --activate
 
 ## ارتقای نصب موجود
 
-برای اصلاح ضریب مصرف، فقط پنل و هستهٔ آن را ارتقا دهید. این دستور فروشگاه و ربات را تغییر نمی‌دهد. قبل از اجرا نسخهٔ پشتیبان بگیرید و برای راه‌اندازی مجدد پنل، وقفه‌ای کوتاه در نظر بگیرید.
+برای دریافت فیلتر وضعیت کلاینت‌ها و حذف گروهی، فقط پنل و هستهٔ آن را ارتقا دهید. این دستور فروشگاه و ربات را تغییر نمی‌دهد. قبل از اجرا نسخهٔ پشتیبان بگیرید و برای راه‌اندازی مجدد پنل، وقفه‌ای کوتاه در نظر بگیرید.
 
 ~~~bash
-curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/82488dd4023f6f72c57db065743fb744c3232ed9/Smile.py -o /root/Smile.py && sudo python3 /root/Smile.py --upgrade-panel
+curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/1db6557248320ae4e7c6fed0922604f04cbae3d8/Smile.py -o /root/Smile.py && sudo python3 /root/Smile.py --upgrade-panel
 ~~~
 
-برای ارتقای آفلاین، دو فایل نسخهٔ `v2.4-offline.2` را طبق راهنمای نصب آفلاین به سرور منتقل کنید و دستور زیر را اجرا کنید.
+برای ارتقای آفلاین، دو فایل نسخهٔ `v2.4-offline.3` را طبق راهنمای نصب آفلاین به سرور منتقل کنید و دستور زیر را اجرا کنید.
 
 ~~~bash
 cd /root && sha256sum -c SHA256SUMS && sudo python3 /root/SmileFull.pyz --upgrade-panel
@@ -120,6 +120,10 @@ curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-instal
 اگر نصب‌گر تغییر محلی یا نصب ناسازگار تشخیص داد، ابتدا پیام خطا و مسیر فایل‌ها را بررسی کنید. فروشگاه مستقل در `/opt/smile-shop`، تنظیمات در `/etc/smile-shop` و داده‌ها در `/var/lib/smile-shop` هستند. سرویس پنل `vpn-ui.service` و سرویس فروشگاه `smile-shop.service` است.
 
 ## پنل و مشتریان
+
+در صفحهٔ Clients، گزینه‌های Disabled، Enabled و Online فقط حساب‌های همان وضعیت را در تمام صفحات نمایش می‌دهند. «همه وضعیت‌ها» فیلتر را برمی‌دارد. برای محدود کردن نتایج از جستجو استفاده کنید.
+
+در حالت Disabled، «حذف همهٔ غیرفعال‌های نتایج» همهٔ حساب‌های غیرفعال مطابق جستجو را در تمام صفحات از همهٔ اینباندهایشان حذف می‌کند. انتخاب ردیف‌ها با تیک، این عملیات را محدود نمی‌کند. تعداد را قبل از تأیید بررسی کنید. غیرفعال بودن یک اینباند یا آفلاین بودن مشتری به‌تنهایی معیار حذف نیست. این عملیات به دسترسی عملیات گروهی و حذف کلاینت نیاز دارد. سرور پیش از حذف هر دستهٔ حداکثر ۲۰۰ حسابی، شناسه، وضعیت و عضویت‌ها را دوباره بررسی می‌کند. در صورت مغایرت، همان دسته و دسته‌های بعدی حذف نمی‌شوند و دسته‌های تکمیل‌شده برنمی‌گردند.
 
 در تنظیمات، Subscription را با نشانی HTTPS فعال کنید. در Clients برای مشتری شناسهٔ اشتراک یکتا بسازید و «کپی لینک ساب» را بزنید. این نشانی اجازهٔ دانلود فایل‌های شخصی و کلیدهای اتصال را می‌دهد. آن را محرمانه نگه دارید.
 
@@ -182,7 +186,7 @@ curl -fsSL https://raw.githubusercontent.com/smilec0der/Smile_panel/smile-instal
 sudo sha256sum "/proc/$(systemctl show -p MainPID --value vpn-ui.service)/exe"
 ~~~
 
-مقدار را با سطر `vpn-ui-amd64` در [فهرست SHA256 ساخت ۵](https://github.com/smilec0der/Smile_panel/releases/download/v2.4-smilexray.5/SHA256SUMS) مقایسه کنید. نمایش شمارهٔ ۲.۴ به‌تنهایی ساخت ۵ را مشخص نمی‌کند.
+مقدار را با سطر `vpn-ui-amd64` در [فهرست SHA256 ساخت ۶](https://github.com/smilec0der/Smile_panel/releases/download/v2.4-smilexray.6/SHA256SUMS) مقایسه کنید. نمایش شمارهٔ ۲.۴ به‌تنهایی ساخت ۶ را مشخص نمی‌کند.
 
 در ساخت ۵، سهمیه و مصرف حساب مشترک بین چند اینباند یک بار محاسبه می‌شود. در حالت شروع از اولین اتصال، صفحهٔ ساب تا قبل از فعال‌سازی مدت اعتبار را نشان می‌دهد. تاریخ قطعی بعد از اولین اتصال و ثبت زمان شروع، با تازه‌سازی ساب در برنامهٔ مشتری دریافت می‌شود. در حالت انقضای ثابت، زمان باقی‌مانده از ساعت سرور محاسبه می‌شود.
 
