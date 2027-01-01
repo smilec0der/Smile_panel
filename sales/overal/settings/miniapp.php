@@ -1582,7 +1582,7 @@ setInterval(function(){var now=Date.now()/1000;document.querySelectorAll('[data-
   if(t.dataset.short){t.querySelector('span').textContent=x<=0?'تمام شد':d>0?fa(d)+' روز و '+fa(h)+' ساعت':p(h)+':'+p(m)+':'+p(sc);return;}
   var i=t.querySelectorAll('i');if(i.length===3){i[0].textContent=p(d>0?d*24+h:h);i[1].textContent=p(m);i[2].textContent=p(sc);}});},1000);
 var start=Q.get('tab');
-load().then(function(){var sp=$('#splash');setTimeout(function(){sp.classList.add('out');},350);if(start==='buy')cat().then(function(){if(tab==='buy')paint();});home(V[start]?start:'home');})
+load().then(function(){var sp=$('#splash');setTimeout(function(){sp.classList.add('out');},350);if(start==='trial'){goTab('trial');return;}if(start==='buy')cat().then(function(){if(tab==='buy')paint();});home(V[start]?start:'home');})
  .catch(function(e){$('#sp').innerHTML=esc((e&&e.error)||'اتصال برقرار نشد؛ دوباره باز کن.')+'<small>اگه ادامه داشت، از داخل ربات دوباره باز کن.</small>';$('.orb').style.opacity=.4;});
 })();
 </script>

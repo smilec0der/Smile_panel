@@ -35,3 +35,22 @@ for(const platform of ['tdesktop','macos','weba','webk','unigram','unknown',''])
 }
 for(const platform of ['android_x','ios'])assert.equal(fixture(9,'',false,platform).calls.at(-1),'fullscreen');
 console.log('Viewport tests passed');
+
+// Exercise the real startup and navigation code with the Telegram launch URL.
+const route=src.split('\n').find(l=>l.startsWith('function goTab('));
+const boot=src.slice(src.indexOf("var start=Q.get('tab')"),src.indexOf(" .catch(function(e){$('#sp')"));
+async function launch(query){
+ const calls=[];
+ const run=new Function('Q','api','home','paint','load','$','setTimeout','hap','fail',`
+ let tab='trial',stack=[1],V={trial:1,home:1},TR;
+ ${route}
+ ${boot.replace('load().then','return load().then')}
+ `);
+ await run(new URLSearchParams(query),async k=>{calls.push(k);return {trials:{}}},k=>calls.push(k),()=>calls.push('paint'),async()=>{},()=>({}),()=>{},()=>{},assert.fail);
+ return calls;
+}
+(async()=>{
+ assert.deepEqual(await launch('?tab=trial'),['trial','trials','paint']);
+ assert.deepEqual(await launch(''),['home']);
+ console.log('Trial launch and ordinary entry passed');
+})();

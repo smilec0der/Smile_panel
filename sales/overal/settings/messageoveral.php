@@ -69,6 +69,11 @@ function ovb_call($type, array $info, $uid, $keys)
         case 'webhtml':
             $wj = json_decode($text, true) ?: [];
             $wk = !empty($wj['btn_text']) && !empty($wj['btn_url']) ? json_encode(['inline_keyboard' => [[['text' => $wj['btn_text'], 'url' => $wj['btn_url']]]]]) : $keys;
+            if (!empty($wj['trial_reset'])) {
+                $trialUrl = tenant_bot_url(OVERAL_TENANT_ID).'settings/miniapp.php?tab=trial';
+                $button = ['text'=>'دریافت تست رایگان', 'web_app'=>['url'=>$trialUrl]];
+                $wk = json_encode(['inline_keyboard'=>[[$button]]], JSON_UNESCAPED_UNICODE);
+            }
             if (!empty($wj['photo'])) return ['sendPhoto', ['chat_id' => $uid, 'photo' => $wj['photo'], 'caption' => $wj['html'] ?? '', 'parse_mode' => 'HTML', 'reply_markup' => $wk]];
             if (!empty($wj['video'])) return ['sendVideo', ['chat_id' => $uid, 'video' => $wj['video'], 'caption' => $wj['html'] ?? '', 'parse_mode' => 'HTML', 'reply_markup' => $wk]];
             return ['sendMessage', ['chat_id' => $uid, 'text' => $wj['html'] ?? '', 'parse_mode' => 'HTML', 'reply_markup' => $wk, 'disable_web_page_preview' => true]];

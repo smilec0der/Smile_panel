@@ -3,6 +3,10 @@ import base64,zlib,hashlib,tarfile,json,sys
 from pathlib import Path
 src=Path(__file__).parent
 manifest={}
+shop52={
+    "overal/settings/miniapp.php": "1925e510a3532cd00586203c6a16ec018f2c0490bd28bf66c4b2bdc026649d99",
+    "overal/settings/messageoveral.php": "a6efcf51d9e3e0278afe07aed6dc637e06605993e356b42e7f9938120a4351f2"
+}
 shop51={
     "overal/panel/users.php": "dd3754d91c0cd3964c76da0cd56f289ffc61a31cead1d43d7a8f078a20513c4e",
     "overal/settings/trials.php": "1370f85b5826f25922ab9b70444a02b8cf60794c3e8a7f5b9aa4896fd06dab60"
@@ -64,7 +68,7 @@ with tarfile.open(sys.argv[1]) as archive:
             data,old=adjust(data),adjust(old)
         if old==data:continue
         if rel=='overal/core/cron.php':raise RuntimeError('Adapt standalone paths before packaging '+rel)
-        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',shop51.get(rel,''),shop50.get(rel,''),shop49.get(rel,''),shop47.get(rel,''),shop46.get(rel,''),shop45.get(rel,''),shop44.get(rel,''),shop43.get(rel,''),prior.get(rel,''),previous.get(rel,''),last.get(rel,''),base24.get(rel,''),shop25.get(rel,''),shop27.get(rel,''),json.loads((src/'shop40.json').read_text()).get(rel,''),json.loads((src/'shop33.json').read_text()).get(rel,''),json.loads((src/'shop32.json').read_text()).get(rel,''),json.loads((src/'shop31.json').read_text()).get(rel,''),json.loads((src/'shop30.json').read_text()).get(rel,''),json.loads((src/'shop29.json').read_text()).get(rel,''),json.loads((src/'shop28.json').read_text()).get(rel,''),{'overal/panel/trials.php': '424d1ed3cc76ceae26f73f239028403cc6b6713223e3e98b6309d462b534e66f', 'overal/settings/miniapp.php': '51c8ce2b3fde99376da79d6bedbeb8e83bd09f2c953dbe014464cf994e63de06'}.get(rel,'')],base64.b64encode(data).decode()]
+        manifest[rel]=[[hashlib.sha256(old).hexdigest() if old else '',shop52.get(rel,''),shop51.get(rel,''),shop50.get(rel,''),shop49.get(rel,''),shop47.get(rel,''),shop46.get(rel,''),shop45.get(rel,''),shop44.get(rel,''),shop43.get(rel,''),prior.get(rel,''),previous.get(rel,''),last.get(rel,''),base24.get(rel,''),shop25.get(rel,''),shop27.get(rel,''),json.loads((src/'shop40.json').read_text()).get(rel,''),json.loads((src/'shop33.json').read_text()).get(rel,''),json.loads((src/'shop32.json').read_text()).get(rel,''),json.loads((src/'shop31.json').read_text()).get(rel,''),json.loads((src/'shop30.json').read_text()).get(rel,''),json.loads((src/'shop29.json').read_text()).get(rel,''),json.loads((src/'shop28.json').read_text()).get(rel,''),{'overal/panel/trials.php': '424d1ed3cc76ceae26f73f239028403cc6b6713223e3e98b6309d462b534e66f', 'overal/settings/miniapp.php': '51c8ce2b3fde99376da79d6bedbeb8e83bd09f2c953dbe014464cf994e63de06'}.get(rel,'')],base64.b64encode(data).decode()]
 payload=base64.b64encode(zlib.compress(json.dumps(manifest,sort_keys=True).encode(),9)).decode()
 Path(sys.argv[2]).write_text((src/'refresh.py').read_text().replace("PAYLOAD=''","PAYLOAD='"+payload+"'"),newline='\n')
 print('Packaged',len(manifest),'changes')

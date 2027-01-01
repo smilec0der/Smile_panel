@@ -13,6 +13,8 @@ class Mock(BaseHTTPRequestHandler):
         if 'sendmessage' in self.path.lower():
             data=urllib.parse.parse_qs(body.decode(errors='ignore'))
             if 'هدیه امروز' in data.get('text',[''])[0]:
+                markup=json.loads(data['reply_markup'][0])
+                assert markup=={'inline_keyboard':[[{'text':'دریافت تست رایگان','web_app':{'url':'https://shop.example.org:88/overal-bot/t/1/settings/miniapp.php?tab=trial'}}]]}
                 Path('/tmp/reset-notified').open('a').write(data['chat_id'][0]+chr(10))
             Path('/tmp/reply').write_bytes(body)
             if b'renewAccount' in body:Path('/tmp/sx-warnings').open('ab').write(body)
