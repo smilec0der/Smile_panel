@@ -17,12 +17,12 @@ jobs:
         run: |
           set -eu
           repo=smilec0der/Smile_panel
-          commit=62d78fdef7aa933bb786d80765cd0ad7115cf234
-          test "$(gh api repos/$repo/actions/runs/53023012417 --jq .conclusion)" = success
-          test "$(gh api repos/$repo/actions/runs/53023012417 --jq .head_sha)" = "$commit"
-          gh api repos/$repo/actions/artifacts/18355160258/zip > Smile_panel-linux-amd64.zip
-          echo '2e5c23b57c1d96b186adc7b3d8b970839912fe4e29fbd30519e053d4b78c105e  Smile_panel-linux-amd64.zip' | sha256sum -c
+          commit=4dcd8c713ddfaa7f0e5be675ad3390aec49006d8
+          test "$(gh api repos/$repo/actions/runs/53133396933 --jq .conclusion)" = success
+          test "$(gh api repos/$repo/actions/runs/53133396933 --jq .head_sha)" = "$commit"
+          gh api repos/$repo/actions/artifacts/18399820925/zip > Smile_panel-linux-amd64.zip
+          echo 'ad4f5c356fb947a3034923518ac47ee1bd63aa65e02e903fbe91021db7fa479d  Smile_panel-linux-amd64.zip' | sha256sum -c
           unzip -q Smile_panel-linux-amd64.zip vpn-ui-amd64 SHA256SUMS
           sha256sum -c SHA256SUMS
           sha256sum Smile_panel-linux-amd64.zip >> SHA256SUMS
-          gh release create v2.4-smilexray.5 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • SmileXray" --notes "Ubuntu 24.04 amd64. Meter each account and inbound independently during concurrent connections. Requires the matching embedded Xray core. Historical usage is unchanged. Includes the native updater executable and the verified installer archive. See README for the optional SmileXray store and upgrade procedure. Back up before upgrading." vpn-ui-amd64 Smile_panel-linux-amd64.zip SHA256SUMS
+          gh release create v2.4-smilexray.6 -R "$repo" --target "$commit" --prerelease --title "Smile Panel 2.4 • SmileXray" --notes "Ubuntu 24.04 amd64. Filter clients by status before pagination and delete all matching disabled accounts with confirmation and transactional checks per batch. Upgrading alone does not remove accounts. Includes the native updater executable and the verified installer archive. See README for the optional SmileXray store and upgrade procedure. Back up before upgrading." vpn-ui-amd64 Smile_panel-linux-amd64.zip SHA256SUMS
