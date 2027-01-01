@@ -50,7 +50,7 @@ jobs:
           cp smile-upgrade.py LICENSE build/out/
           cd build/out
           sha256sum vpn-ui-amd64 > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Smile_panel-linux-amd64
           path: build/out/
