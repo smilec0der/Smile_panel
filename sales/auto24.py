@@ -5,8 +5,8 @@ from contextlib import closing
 from pathlib import Path
 
 REPO = "smilec0der/Smile_panel"
-RELEASE = "v2.4-smilexray.5"
-ZIP_SHA='2e5c23b57c1d96b186adc7b3d8b970839912fe4e29fbd30519e053d4b78c105e'
+RELEASE = "v2.4-smilexray.6"
+ZIP_SHA='ad4f5c356fb947a3034923518ac47ee1bd63aa65e02e903fbe91021db7fa479d'
 
 def require(ok, msg):
     if not ok:
